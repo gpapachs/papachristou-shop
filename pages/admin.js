@@ -160,6 +160,26 @@ export default function Admin() {
     persist({ ...data, categories: data.categories.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
   };
 
+  const moveCategory = (id, dir) => {
+    const cats = [...data.categories];
+    const i = cats.findIndex((c) => c.id === id), j = i + dir;
+    if (i < 0 || j < 0 || j >= cats.length) return;
+    [cats[i], cats[j]] = [cats[j], cats[i]];
+    persist({ ...data, categories: cats });
+  };
+
+  const moveProduct = (id, dir) => {
+    const prods = [...data.products];
+    const i = prods.findIndex((p) => p.id === id);
+    if (i < 0) return;
+    // επόμενο/προηγούμενο προϊόν της ίδιας κατηγορίας
+    let j = i + dir;
+    while (j >= 0 && j < prods.length && prods[j].categoryId !== prods[i].categoryId) j += dir;
+    if (j < 0 || j >= prods.length) return;
+    [prods[i], prods[j]] = [prods[j], prods[i]];
+    persist({ ...data, products: prods });
+  };
+
   const editProduct = (id, patch) => {
     persist({ ...data, products: data.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
   };
@@ -204,7 +224,7 @@ export default function Admin() {
 
         <ExcelImport data={data} onApply={persist} />
 
-        {data.categories.map((cat) => {
+        {data.categories.map((cat, ci) => {
           const products = data.products.filter((p) => p.categoryId === cat.id);
           return (
             <div key={cat.id} style={{ marginBottom: 26, background: "var(--forest-2)", borderRadius: 10, padding: 16, border: "1px solid var(--line)" }}>
@@ -219,6 +239,8 @@ export default function Admin() {
                   />
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
+                  <button onClick={() => moveCategory(cat.id, -1)} disabled={ci === 0} title="Μετακίνηση πάνω" style={{ ...btnGhost, opacity: ci === 0 ? 0.3 : 1 }}>↑</button>
+                  <button onClick={() => moveCategory(cat.id, 1)} disabled={ci === data.categories.length - 1} title="Μετακίνηση κάτω" style={{ ...btnGhost, opacity: ci === data.categories.length - 1 ? 0.3 : 1 }}>↓</button>
                   <button onClick={() => addProduct(cat.id)} style={btnGhost}>+ Προϊόν</button>
                   <button onClick={() => removeCategory(cat.id)} style={btnDanger}>Διαγραφή κατηγορίας</button>
                 </div>
@@ -227,7 +249,7 @@ export default function Admin() {
               {products.length === 0 && <p style={{ fontSize: 13, opacity: 0.5 }}>Δεν υπάρχουν προϊόντα ακόμα.</p>}
 
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {products.map((p) => (
+                {products.map((p, pi) => (
                   <div key={p.id} style={{ display: "grid", gridTemplateColumns: "56px 1fr auto", gap: 12, background: "var(--forest)", border: "1px solid var(--line)", borderRadius: 8, padding: 12 }}>
                     <div style={{ position: "relative" }}>
                       <div
@@ -297,7 +319,11 @@ export default function Admin() {
                       </label>
                     </div>
 
-                    <button onClick={() => removeProduct(p.id)} style={btnDangerIcon} title="Διαγραφή">✕</button>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "center" }}>
+                      <button onClick={() => removeProduct(p.id)} style={btnDangerIcon} title="Διαγραφή">✕</button>
+                      <button onClick={() => moveProduct(p.id, -1)} disabled={pi === 0} title="Πάνω" style={{ ...btnGhost, padding: "3px 8px", opacity: pi === 0 ? 0.3 : 1 }}>↑</button>
+                      <button onClick={() => moveProduct(p.id, 1)} disabled={pi === products.length - 1} title="Κάτω" style={{ ...btnGhost, padding: "3px 8px", opacity: pi === products.length - 1 ? 0.3 : 1 }}>↓</button>
+                    </div>
                   </div>
                 ))}
               </div>

@@ -5,9 +5,45 @@ import { formatPrice } from "../lib/format";
 import { resolveLang, UI, catName, prodName, prodNote } from "../lib/i18n";
 import CategoryNav from "../components/CategoryNav";
 import Lightbox from "../components/Lightbox";
-import Marquee from "../components/Marquee";
 import LangToggle from "../components/LangToggle";
 import VersionTag from "../components/VersionTag";
+
+const SITE = "https://psitopoleiopapachristou.gr";
+const PHONE = "2431600753";
+const IG = "https://www.instagram.com/psitopoleiopapachristou_/";
+const TT = "https://www.tiktok.com/@psitopoleio.papachristou";
+const MAPS = "https://www.google.com/maps/search/?api=1&query=%CE%A8%CE%B7%CF%84%CE%BF%CF%80%CF%89%CE%BB%CE%B5%CE%AF%CE%BF+%CE%A0%CE%B1%CF%80%CE%B1%CF%87%CF%81%CE%AE%CF%83%CF%84%CE%BF%CF%85+%CE%A4%CF%81%CE%AF%CE%BA%CE%B1%CE%BB%CE%B1";
+
+const TXT = {
+  el: {
+    title: "Κατάλογος — Ψητοπωλείο Παπαχρήστου, Τρίκαλα",
+    desc: "Ο κατάλογος του Ψητοπωλείου Παπαχρήστου στα Τρίκαλα: κοντοσούβλι, σουβλάκια, μερίδες, σαλάτες και ορεκτικά. Τιμές τραπεζιού.",
+    kicker: "ΨΗΤΟΠΩΛΕΙΟ · ΤΡΙΚΑΛΑ",
+    hero: "Ο κατάλογός μας",
+    lede: "Κοντοσούβλι στα κάρβουνα, σουβλάκια και μερίδες της ώρας. Καλή όρεξη!",
+    address: "Χατζηπέτρου & 25ης Μαρτίου, Τρίκαλα",
+    call: "Τηλέφωνο",
+    directions: "Οδηγίες",
+    prices: "Οι τιμές είναι σε ευρώ και περιλαμβάνουν ΦΠΑ.",
+    allergy: "Αν έχετε αλλεργία ή δυσανεξία σε κάποιο τρόφιμο, ενημερώστε μας πριν παραγγείλετε.",
+    inspector: "Υπεύθυνος αγορανομικού ελέγχου",
+    receipt: "Ο καταναλωτής δεν υποχρεούται να πληρώσει αν δεν λάβει το νόμιμο παραστατικό (απόδειξη – τιμολόγιο).",
+  },
+  en: {
+    title: "Menu — Papachristou Grill House, Trikala",
+    desc: "The menu of Papachristou Grill House in Trikala, Greece: kontosouvli, souvlaki, grilled plates, salads and starters. Dine-in prices.",
+    kicker: "GRILL HOUSE · TRIKALA",
+    hero: "Our menu",
+    lede: "Kontosouvli over charcoal, souvlaki and grilled plates cooked to order. Enjoy your meal!",
+    address: "Chatzipetrou & 25is Martiou, Trikala",
+    call: "Phone",
+    directions: "Directions",
+    prices: "Prices are in euros and include VAT.",
+    allergy: "If you have a food allergy or intolerance, please tell us before you order.",
+    inspector: "Person responsible for market inspection",
+    receipt: "You are not obliged to pay if you do not receive a legal receipt or invoice.",
+  },
+};
 
 export async function getServerSideProps({ req, query }) {
   const lang = resolveLang(req, query);
@@ -15,8 +51,43 @@ export async function getServerSideProps({ req, query }) {
   return { props: { data, lang } };
 }
 
+function jsonLd(data, lang) {
+  const cats = data.categories
+    .map((c) => ({
+      "@type": "MenuSection",
+      name: catName(c, lang),
+      hasMenuItem: data.products
+        .filter((p) => p.categoryId === c.id && p.available)
+        .map((p) => ({
+          "@type": "MenuItem",
+          name: prodName(p, lang),
+          ...(prodNote(p, lang) ? { description: prodNote(p, lang) } : {}),
+          offers: { "@type": "Offer", price: (p.priceTableCents / 100).toFixed(2), priceCurrency: "EUR" },
+        })),
+    }))
+    .filter((s) => s.hasMenuItem.length);
+  return {
+    "@context": "https://schema.org",
+    "@type": "Restaurant",
+    name: lang === "en" ? "Papachristou Grill House" : "Ψητοπωλείο Παπαχρήστου",
+    url: SITE,
+    telephone: "+30" + PHONE,
+    servesCuisine: ["Greek", "Grill"],
+    priceRange: "€",
+    address: {
+      "@type": "PostalAddress",
+      streetAddress: "Χατζηπέτρου & 25ης Μαρτίου",
+      addressLocality: "Τρίκαλα",
+      addressCountry: "GR",
+    },
+    sameAs: [IG, TT],
+    hasMenu: { "@type": "Menu", url: SITE + "/katalogos", inLanguage: lang, hasMenuSection: cats },
+  };
+}
+
 export default function Katalogos({ data, lang }) {
   const t = UI[lang];
+  const x = TXT[lang] || TXT.el;
   const [zoom, setZoom] = useState(null);
 
   const visibleCats = useMemo(
@@ -27,63 +98,92 @@ export default function Katalogos({ data, lang }) {
     () => visibleCats.map((c) => ({ id: c.id, name: catName(c, lang) })),
     [visibleCats, lang]
   );
+  const ld = useMemo(() => JSON.stringify(jsonLd(data, lang)).replace(/</g, "\\u003c"), [data, lang]);
 
   return (
     <>
       <Head>
-        <title>{t.catalogTitle}</title>
+        <title>{x.title}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="description" content={x.desc} />
+        <meta property="og:title" content={x.title} />
+        <meta property="og:description" content={x.desc} />
+        <meta property="og:image" content="/katalogos/hero.jpg" />
+        <link rel="alternate" hrefLang="el" href={SITE + "/katalogos?lang=el"} />
+        <link rel="alternate" hrefLang="en" href={SITE + "/katalogos?lang=en"} />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
       </Head>
-      <Marquee text={t.marquee} />
-      <div className="wrap" style={{ paddingBottom: 60 }}>
-        <nav>
-          <div className="brand">
-            ΠΑΠΑΧΡΗΣΤΟΥ
-            <span className="sub">{t.brandSub}</span>
-          </div>
-          <div className="nav-right">
+
+      <header className="mn-hero">
+        <div className="mn-hero-img" />
+        <div className="mn-hero-in wrap">
+          <div className="mn-top">
+            <img className="mn-logo" src="/katalogos/logo-light.svg" alt="Ψητοπωλείο Παπαχρήστου" />
             <LangToggle lang={lang} />
           </div>
-        </nav>
+          <div className="mn-kicker">{x.kicker}</div>
+          <h1>{x.hero}</h1>
+          <p>{x.lede}</p>
+          <div className="mn-actions">
+            <a href={"tel:+30" + PHONE}>☎ {PHONE.replace(/(\d{4})(\d{6})/, "$1 $2")}</a>
+            <a href={MAPS} target="_blank" rel="noreferrer">⌖ {x.directions}</a>
+          </div>
+        </div>
+      </header>
 
+      <div className="wrap" style={{ paddingBottom: 40 }}>
         <CategoryNav categories={navCats} />
 
-        <section className="hero">
-          <h1>{t.catalogHero}</h1>
-          <p>{t.catalogLede}</p>
-        </section>
-
-        {visibleCats.map((cat) => {
-          const products = data.products.filter((p) => p.categoryId === cat.id);
-          return (
-            <div className="category" id={"cat-" + cat.id} key={cat.id}>
-              <h2>{catName(cat, lang)}</h2>
-              {products.map((p) => {
-                const name = prodName(p, lang);
-                const note = prodNote(p, lang);
-                return (
-                  <div className="product" key={p.id} style={{ gridTemplateColumns: "auto 1fr auto", opacity: p.available ? 1 : 0.45 }}>
-                    {p.image ? (
-                      <img src={p.image} alt={name} onClick={() => setZoom({ src: p.image, name })} />
-                    ) : (
-                      <div className="ph" />
-                    )}
-                    <div>
-                      <div className="name">{name}{!p.available && "  " + t.unavailableParen}</div>
-                      {note && <div className="note">{note}</div>}
+        <div className="mn-cats">
+          {visibleCats.map((cat) => {
+            const products = data.products.filter((p) => p.categoryId === cat.id);
+            return (
+              <section className="mn-cat" id={"cat-" + cat.id} key={cat.id}>
+                <h2>{catName(cat, lang)}</h2>
+                {products.map((p) => {
+                  const name = prodName(p, lang);
+                  const note = prodNote(p, lang);
+                  return (
+                    <div className={"mn-item" + (p.available ? "" : " off")} key={p.id}>
+                      {p.image && (
+                        <img src={p.image} alt={name} onClick={() => setZoom({ src: p.image, name })} />
+                      )}
+                      <div className="mn-body">
+                        <div className="mn-line">
+                          <span className="mn-name">{name}</span>
+                          <span className="mn-dots" aria-hidden="true" />
+                          <span className="mn-price">{p.available ? formatPrice(p.priceTableCents, lang) : t.unavailable}</span>
+                        </div>
+                        {note && <div className="mn-note">{note}</div>}
+                      </div>
                     </div>
-                    <div className="price">{formatPrice(p.priceTableCents, lang)}</div>
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
+                  );
+                })}
+              </section>
+            );
+          })}
+        </div>
 
-        <footer>
-          {t.footer}
-          <br />
-          <VersionTag />
+        <footer className="mn-foot">
+          <div className="mn-foot-grid">
+            <div>
+              <div className="mn-foot-name">{lang === "en" ? "Papachristou Grill House" : "Ψητοπωλείο Παπαχρήστου"}</div>
+              <div>{x.address}</div>
+              <div>{x.call}: <a href={"tel:+30" + PHONE}>{PHONE}</a></div>
+              <div className="mn-social">
+                <a href={IG} target="_blank" rel="noreferrer">Instagram</a>
+                <a href={TT} target="_blank" rel="noreferrer">TikTok</a>
+                <a href={MAPS} target="_blank" rel="noreferrer">Google Maps</a>
+              </div>
+            </div>
+            <div className="mn-legal">
+              <div>{x.prices}</div>
+              <div>{x.allergy}</div>
+              <div>{x.receipt}</div>
+              <div><b>{x.inspector}:</b> {lang === "en" ? "Georgios Papachristos" : "Παπαχρήστος Γεώργιος"}</div>
+            </div>
+          </div>
+          <div className="mn-ver"><VersionTag /></div>
         </footer>
       </div>
 

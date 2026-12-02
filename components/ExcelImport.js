@@ -12,9 +12,17 @@ export default function ExcelImport({ data, onApply }) {
   const [error, setError] = useState(null);
   const [done, setDone] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [replace, setReplace] = useState(false);
+  const [rows, setRows] = useState(null);
   const inputRef = useRef(null);
 
+  function toggleReplace(v) {
+    setReplace(v);
+    if (rows) setPlan(buildImportPlan(rows, data, { replace: v }));
+  }
+
   function reset() {
+    setRows(null);
     setPlan(null);
     setFileName("");
     setError(null);
@@ -36,8 +44,9 @@ export default function ExcelImport({ data, onApply }) {
     setBusy(true);
     try {
       const { default: readXlsxFile } = await import("read-excel-file");
-      const rows = await readXlsxFile(file); // πρώτη σελίδα του αρχείου
-      setPlan(buildImportPlan(rows, data));
+      const r = await readXlsxFile(file); // πρώτη σελίδα του αρχείου
+      setRows(r);
+      setPlan(buildImportPlan(r, data, { replace }));
     } catch (e) {
       setError("Δεν μπόρεσα να διαβάσω το αρχείο. Βεβαιώσου ότι είναι έγκυρο .xlsx και ότι η σελίδα «Προϊόντα» είναι πρώτη.");
     } finally {
@@ -47,13 +56,16 @@ export default function ExcelImport({ data, onApply }) {
 
   function apply() {
     if (!plan?.result) return;
+    if (plan.replace && !window.confirm(`Το μενού θα γίνει ακριβώς όπως το Excel (${plan.add.length} προϊόντα). ${plan.removed.length} προϊόντα που δεν υπάρχουν στο αρχείο θα αφαιρεθούν. Συνέχεια;`)) return;
     const n = plan.add.length + changedUpdates(plan).length;
     onApply(plan.result);
-    setDone(`Έγινε εισαγωγή: ${plan.add.length} νέα, ${changedUpdates(plan).length} ενημερωμένα (${n} αλλαγές συνολικά).`);
+    setDone(plan.replace
+      ? `Το μενού αντικαταστάθηκε: ${plan.add.length} προϊόντα, ${plan.removed.length} αφαιρέθηκαν.`
+      : `Έγινε εισαγωγή: ${plan.add.length} νέα, ${changedUpdates(plan).length} ενημερωμένα (${n} αλλαγές συνολικά).`);
     reset();
   }
 
-  const canApply = plan && plan.add.length + changedUpdates(plan).length + plan.categoryEnUpdates.length > 0;
+  const canApply = plan && (plan.replace ? plan.add.length > 0 : plan.add.length + changedUpdates(plan).length + plan.categoryEnUpdates.length > 0);
 
   return (
     <div style={box}>
@@ -101,6 +113,14 @@ export default function ExcelImport({ data, onApply }) {
             {fileName && !busy && <span style={{ fontSize: 12, opacity: 0.6 }}>{fileName}</span>}
           </div>
 
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", marginTop: 12, fontSize: 13, lineHeight: 1.45, cursor: "pointer" }}>
+            <input type="checkbox" checked={replace} onChange={(e) => toggleReplace(e.target.checked)} style={{ marginTop: 3 }} />
+            <span>
+              <b>Αντικατάσταση όλου του μενού</b> — το μενού γίνεται ακριβώς όπως το Excel, με τη σειρά του αρχείου.
+              Ό,τι δεν υπάρχει στο αρχείο αφαιρείται (οι φωτογραφίες κρατιούνται όταν το όνομα είναι ίδιο).
+            </span>
+          </label>
+
           {error && <div style={{ ...note, color: "#E08A7D" }}>{error}</div>}
 
           {plan && (
@@ -111,6 +131,7 @@ export default function ExcelImport({ data, onApply }) {
                 {plan.update.length - changedUpdates(plan).length > 0 && (
                   <Chip color="#999">{plan.update.length - changedUpdates(plan).length} αμετάβλητα</Chip>
                 )}
+                {plan.replace && plan.removed.length > 0 && <Chip color="#E08A7D">{plan.removed.length} θα αφαιρεθούν</Chip>}
                 {plan.errors.length > 0 && <Chip color="#E08A7D">{plan.errors.length} με πρόβλημα</Chip>}
                 {plan.newCategories.length > 0 && <Chip color="#E0C87D">νέες κατηγορίες: {plan.newCategories.join(", ")}</Chip>}
                 {plan.categoryEnUpdates.length > 0 && <Chip color="#E0C87D">αγγλικό όνομα κατηγορίας: {plan.categoryEnUpdates.join(", ")}</Chip>}
@@ -133,6 +154,12 @@ export default function ExcelImport({ data, onApply }) {
                 </Section>
               )}
 
+              {plan.replace && plan.removed.length > 0 && (
+                <Section title="Θα αφαιρεθούν (δεν υπάρχουν στο Excel)" danger>
+                  {plan.removed.map((r, i) => <Row key={i} left={r.name} right={r.category} />)}
+                </Section>
+              )}
+
               {plan.errors.length > 0 && (
                 <Section title="Θα παραλειφθούν (διόρθωσέ τα στο Excel αν θες να μπουν)" danger>
                   {plan.errors.map((e, i) => (
@@ -143,7 +170,7 @@ export default function ExcelImport({ data, onApply }) {
 
               <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
                 <button className="btn" onClick={apply} disabled={!canApply}>
-                  {canApply ? "Εφαρμογή αλλαγών" : "Δεν υπάρχει τίποτα να εφαρμοστεί"}
+                  {canApply ? (plan.replace ? "Αντικατάσταση μενού" : "Εφαρμογή αλλαγών") : "Δεν υπάρχει τίποτα να εφαρμοστεί"}
                 </button>
                 <button onClick={reset} style={btnGhost}>Ακύρωση</button>
               </div>
