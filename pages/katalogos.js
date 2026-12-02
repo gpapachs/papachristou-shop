@@ -159,6 +159,14 @@ export default function Katalogos({ data, lang }) {
                     </div>
                   );
                 })}
+                {(cat.photos || []).length > 0 && (
+                  <div className={"mn-pics n" + cat.photos.length}>
+                    {cat.photos.map((ph, i) => {
+                      const alt = (lang === "en" ? ph.altEn || ph.alt : ph.alt) || catName(cat, lang);
+                      return <img key={i} src={ph.src} alt={alt} loading="lazy" onClick={() => setZoom({ src: ph.src, name: alt })} />;
+                    })}
+                  </div>
+                )}
               </section>
             );
           })}

@@ -188,6 +188,26 @@ export default function Admin() {
     persist({ ...data, products: data.products.filter((p) => p.id !== id) });
   };
 
+  // Φωτογραφίες κατηγορίας (έως 3, φαίνονται κάτω από την κατηγορία στον κατάλογο)
+  const addCategoryPhoto = async (catId, file) => {
+    if (!file) return;
+    setBusyImg("cat-" + catId);
+    try {
+      const b64 = await resizeImageFile(file, 900, 0.72);
+      const cat = data.categories.find((c) => c.id === catId);
+      const photos = [...(cat.photos || []), { src: b64, alt: "", altEn: "" }].slice(0, 3);
+      editCategory(catId, { photos });
+    } catch {
+      window.alert("Η εικόνα δεν φορτώθηκε.");
+    } finally {
+      setBusyImg(null);
+    }
+  };
+  const removeCategoryPhoto = (catId, i) => {
+    const cat = data.categories.find((c) => c.id === catId);
+    editCategory(catId, { photos: (cat.photos || []).filter((_, j) => j !== i) });
+  };
+
   const onPickImage = async (id, file) => {
     if (!file) return;
     setBusyImg(id);
@@ -244,6 +264,23 @@ export default function Admin() {
                   <button onClick={() => addProduct(cat.id)} style={btnGhost}>+ Προϊόν</button>
                   <button onClick={() => removeCategory(cat.id)} style={btnDanger}>Διαγραφή κατηγορίας</button>
                 </div>
+              </div>
+
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
+                <span style={{ fontSize: 12, opacity: 0.7 }}>Φωτογραφίες κατηγορίας (έως 3):</span>
+                {(cat.photos || []).map((ph, i) => (
+                  <div key={i} style={{ position: "relative", width: 56, height: 56 }}>
+                    <img src={ph.src} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 6, border: "1px solid var(--line)" }} />
+                    <button onClick={() => removeCategoryPhoto(cat.id, i)} title="Αφαίρεση" style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: 10, border: "none", background: "#B5524A", color: "#fff", fontSize: 11, cursor: "pointer", padding: 0 }}>✕</button>
+                  </div>
+                ))}
+                {(cat.photos || []).length < 3 && (
+                  <label style={{ ...btnGhost, padding: "6px 10px", fontSize: 12, cursor: busyImg === "cat-" + cat.id ? "wait" : "pointer" }}>
+                    {busyImg === "cat-" + cat.id ? "..." : "+ Φωτογραφία"}
+                    <input type="file" accept="image/*" style={{ display: "none" }}
+                      onChange={(e) => { addCategoryPhoto(cat.id, e.target.files?.[0]); e.target.value = ""; }} />
+                  </label>
+                )}
               </div>
 
               {products.length === 0 && <p style={{ fontSize: 13, opacity: 0.5 }}>Δεν υπάρχουν προϊόντα ακόμα.</p>}
