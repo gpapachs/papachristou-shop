@@ -3,6 +3,7 @@ import { useRouter } from "next/router";
 import LangToggle from "./LangToggle";
 import VersionTag from "./VersionTag";
 import { SHOP } from "../lib/site";
+import SocialIcons from "./SocialIcons";
 
 // Κοινό «κέλυφος» της ιστοσελίδας: πλαϊνό μενού (σε υπολογιστή μόνιμο αριστερά,
 // σε κινητό ανοίγει από το ☰) και υποσέλιδο.
@@ -59,7 +60,7 @@ export default function SiteShell({ lang, site, children }) {
         <a href="/" className="sh-logo"><img src="/katalogos/logo-light.svg" alt={SHOP.name} /></a>
         <nav className="sh-nav">
           {NAV.map((n) => (
-            <a key={n.href} href={n.href} className={(path === n.href ? "on" : "") + (n.hot ? " hot" : "")} aria-current={path === n.href ? "page" : undefined}>
+            <a key={n.href} href={n.href} className={(path === n.href || (path === "/menu" && n.href === "/katalogos") ? "on" : "") + (n.hot ? " hot" : "")} aria-current={path === n.href ? "page" : undefined}>
               {lang === "en" ? n.en : n.el}
             </a>
           ))}
@@ -68,11 +69,7 @@ export default function SiteShell({ lang, site, children }) {
           <a href="/kratisi" className="sh-book">{lang === "en" ? "Book a table online" : "Κλείσε τραπέζι online"}</a>
           <a href={tel} className="sh-call">☎ {telText}</a>
           <div className="sh-addr">{lang === "en" ? SHOP.addressEn : SHOP.address}</div>
-          <div className="sh-social">
-            <a href={SHOP.instagram} target="_blank" rel="noreferrer">Instagram</a>
-            <a href={SHOP.facebook} target="_blank" rel="noreferrer">Facebook</a>
-            <a href={SHOP.tiktok} target="_blank" rel="noreferrer">TikTok</a>
-          </div>
+          <SocialIcons site={site} size={34} className="sh-soc" />
           <LangToggle lang={lang} />
         </div>
       </aside>
@@ -86,6 +83,7 @@ export default function SiteShell({ lang, site, children }) {
           </div>
         )}
         {children}
+        <SocialIcons site={site} size={46} className="sh-foot-soc" />
         <footer className="sh-foot">
           <span>{lang === "en" ? SHOP.nameEn : SHOP.name} · {lang === "en" ? SHOP.addressEn : SHOP.address} · <a href={tel}>{telText}</a></span>
           <span>

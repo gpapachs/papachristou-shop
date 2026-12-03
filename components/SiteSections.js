@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Head from "next/head";
 import { SHOP } from "../lib/site";
 import BookingForm from "./BookingForm";
+import SocialIcons from "./SocialIcons";
 
 export const L = (obj, key, lang) => (lang === "en" && obj[key + "En"]) || obj[key] || "";
 export const telHref = "tel:+30" + SHOP.phone;
@@ -127,9 +128,7 @@ export function Reviews({ site, lang }) {
 
       <div className="rv-social">
         <span>{en ? "Find us on" : "Βρες μας στα social:"}</span>
-        <a href={SHOP.facebook} target="_blank" rel="noreferrer">Facebook</a>
-        <a href={SHOP.instagram} target="_blank" rel="noreferrer">Instagram</a>
-        <a href={SHOP.tiktok} target="_blank" rel="noreferrer">TikTok</a>
+        <SocialIcons site={site} size={42} />
       </div>
     </section>
   );
@@ -176,7 +175,7 @@ export function Find({ site, lang }) {
   );
 }
 
-export function ReviewUs({ lang }) {
+export function ReviewUs({ lang, site }) {
   const en = lang === "en";
   return (
     <div className="st-cards">
@@ -188,21 +187,19 @@ export function ReviewUs({ lang }) {
           <a className="st-btn" href={SHOP.tripadvisorReview} target="_blank" rel="noreferrer">★ Tripadvisor</a>
         </div>
       </div>
-      <FindUsCard lang={lang} />
+      <FindUsCard lang={lang} site={site} />
     </div>
   );
 }
 
-export function FindUsCard({ lang }) {
+export function FindUsCard({ lang, site }) {
   const en = lang === "en";
   return (
     <div className="st-card">
       <h3>{en ? "Find us on" : "Βρες μας στα social"}</h3>
       <p>{en ? "Photos, videos and news from the spits." : "Φωτογραφίες, βίντεο και τα νέα μας από τις σούβλες."}</p>
       <div className="st-cta">
-        <a className="st-btn" href={SHOP.facebook} target="_blank" rel="noreferrer">Facebook</a>
-        <a className="st-btn" href={SHOP.instagram} target="_blank" rel="noreferrer">Instagram</a>
-        <a className="st-btn" href={SHOP.tiktok} target="_blank" rel="noreferrer">TikTok</a>
+        <SocialIcons site={site} size={42} />
       </div>
     </div>
   );

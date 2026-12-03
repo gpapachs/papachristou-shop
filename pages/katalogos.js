@@ -7,7 +7,9 @@ import { resolveLang, UI, catName, prodName, prodNote } from "../lib/i18n";
 import CategoryNav from "../components/CategoryNav";
 import Lightbox from "../components/Lightbox";
 import SiteShell from "../components/SiteShell";
+import LangToggle from "../components/LangToggle";
 import VersionTag from "../components/VersionTag";
+import SocialIcons from "../components/SocialIcons";
 
 const SITE = "https://psitopoleiopapachristou.gr";
 const PHONE = "2431600753";
@@ -46,13 +48,15 @@ const TXT = {
   },
 };
 
-export async function getServerSideProps({ req, query }) {
-  const lang = resolveLang(req, query);
+export async function catalogueProps({ req, query }, fallback = "el", path = "/katalogos") {
+  const lang = resolveLang(req, query, fallback);
   const data = await getMenu();
   let saved = null;
   try { saved = await getSiteContent(); } catch (e) { console.error(e); }
-  return { props: { data, lang, site: mergeSite(saved) } };
+  return { props: { data, lang, site: mergeSite(saved), path } };
 }
+
+export const getServerSideProps = (ctx) => catalogueProps(ctx, "el", "/katalogos");
 
 function jsonLd(data, lang) {
   const cats = data.categories
@@ -88,7 +92,7 @@ function jsonLd(data, lang) {
   };
 }
 
-export default function Katalogos({ data, lang, site }) {
+export default function Katalogos({ data, lang, site, path = "/katalogos" }) {
   const t = UI[lang];
   const x = TXT[lang] || TXT.el;
   const [zoom, setZoom] = useState(null);
@@ -120,14 +124,19 @@ export default function Katalogos({ data, lang, site }) {
         <meta property="og:title" content={x.title} />
         <meta property="og:description" content={x.desc} />
         <meta property="og:image" content="/katalogos/hero.jpg" />
-        <link rel="alternate" hrefLang="el" href={SITE + "/katalogos?lang=el"} />
-        <link rel="alternate" hrefLang="en" href={SITE + "/katalogos?lang=en"} />
+        <link rel="canonical" href={SITE + path + "?lang=" + lang} />
+        <link rel="alternate" hrefLang="el" href={SITE + path + "?lang=el"} />
+        <link rel="alternate" hrefLang="en" href={SITE + path + "?lang=en"} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
       </Head>
 
       <header className="mn-hero">
         <div className="mn-hero-img" />
         <div className="mn-hero-in wrap">
+          <div className="mn-langbar">
+            <span>{lang === "en" ? "Language" : "Γλώσσα"}:</span>
+            <LangToggle lang={lang} big />
+          </div>
           <div className="mn-kicker">{x.kicker}</div>
           <h1>{x.hero}</h1>
           <p>{x.lede}</p>
@@ -191,11 +200,7 @@ export default function Katalogos({ data, lang, site }) {
               <div className="mn-foot-name">{lang === "en" ? "Papachristou Grill House" : "Ψητοπωλείο Παπαχρήστου"}</div>
               <div>{x.address}</div>
               <div>{x.call}: <a href={"tel:+30" + PHONE}>{PHONE}</a></div>
-              <div className="mn-social">
-                <a href={IG} target="_blank" rel="noreferrer">Instagram</a>
-                <a href={TT} target="_blank" rel="noreferrer">TikTok</a>
-                <a href={MAPS} target="_blank" rel="noreferrer">Google Maps</a>
-              </div>
+              <SocialIcons site={site} size={40} className="mn-soc" />
             </div>
             <div className="mn-legal">
               <div>{x.prices}</div>

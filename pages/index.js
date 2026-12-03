@@ -2,6 +2,7 @@ import SiteShell from "../components/SiteShell";
 import { PageHead, L, telHref, telText } from "../components/SiteSections";
 import { siteProps } from "../lib/siteProps";
 import { SHOP } from "../lib/site";
+import SocialIcons from "../components/SocialIcons";
 
 export const getServerSideProps = siteProps;
 
@@ -29,7 +30,7 @@ function jsonLd(site) {
     menu: SHOP.site + "/katalogos",
     hasMap: SHOP.maps,
     address: { "@type": "PostalAddress", streetAddress: "Χατζηπέτρου & 25ης Μαρτίου", addressLocality: "Τρίκαλα", postalCode: "42100", addressCountry: "GR" },
-    sameAs: [SHOP.instagram, SHOP.tiktok, SHOP.facebook],
+    sameAs: (site.links || []).filter((l) => l.on !== false && l.url && /facebook|instagram|tiktok|tripadvisor/.test(l.url)).map((l) => l.url),
     openingHoursSpecification: spec,
   };
 }
@@ -61,11 +62,7 @@ export default function Home({ site, lang }) {
             <a href={telHref} className="st-btn">☎ {telText}</a>
           </div>
           <div className="hm-social">
-            <span>{en ? "Find us on" : "Βρες μας"}</span>
-            <a href={SHOP.facebook} target="_blank" rel="noreferrer">Facebook</a>
-            <a href={SHOP.instagram} target="_blank" rel="noreferrer">Instagram</a>
-            <a href={SHOP.tiktok} target="_blank" rel="noreferrer">TikTok</a>
-            <a href="/kritikes">{en ? "Write a review" : "Γράψε κριτική"}</a>
+            <SocialIcons site={site} size={44} />
           </div>
         </div>
       </section>

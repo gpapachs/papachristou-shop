@@ -2,7 +2,7 @@ import { useRouter } from "next/router";
 
 // Κουμπί ΕΛ | EN. Θυμάται την επιλογή (cookie) και ξαναφορτώνει τα δεδομένα της σελίδας
 // στη νέα γλώσσα χωρίς να χάνεται το καλάθι ή η θέση που έχεις φτάσει.
-export default function LangToggle({ lang }) {
+export default function LangToggle({ lang, big }) {
   const router = useRouter();
 
   function choose(next) {
@@ -15,7 +15,7 @@ export default function LangToggle({ lang }) {
   }
 
   return (
-    <div className="lang-toggle" role="group" aria-label="Language / Γλώσσα">
+    <div className={"lang-toggle" + (big ? " lang-big" : "")} role="group" aria-label="Language / Γλώσσα">
       {["el", "en"].map((l) => (
         <button
           key={l}
@@ -25,7 +25,7 @@ export default function LangToggle({ lang }) {
           aria-pressed={l === lang}
           onClick={() => choose(l)}
         >
-          {l === "el" ? "ΕΛ" : "EN"}
+          {big ? (l === "el" ? "🇬🇷 Ελληνικά" : "🇬🇧 English") : l === "el" ? "ΕΛ" : "EN"}
         </button>
       ))}
     </div>

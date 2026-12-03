@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { SOCIAL_KINDS, DEFAULT_LINKS } from "../lib/site";
+import { SocialIcon } from "./SocialIcons";
 
 // Καρτέλα «Ιστοσελίδα» στο διαχειριστικό: κείμενα, ωράριο, φωτογραφίες και κριτικές της αρχικής.
 // Αποθηκεύεται με το κουμπί «Αποθήκευση» (όχι αυτόματα, για να μη γράφει σε κάθε γράμμα).
@@ -90,6 +92,38 @@ export default function SiteEditor() {
           <Field label="Κείμενο (EN)"><textarea style={ta(2)} value={c.announcementEn || ""} onChange={(e) => set({ announcementEn: e.target.value })} /></Field>
           <Field label="Σύνδεσμος όταν το πατάνε (προαιρετικό, π.χ. /kratisi ή /katalogos)"><input style={inp} value={c.announcementLink || ""} onChange={(e) => set({ announcementLink: e.target.value })} /></Field>
         </Two>
+      </Box>
+
+      <Box title={`Εικονίδια & σύνδεσμοι (${(c.links || []).length})`} hint="Τα στρογγυλά εικονίδια (Facebook, Google, Tripadvisor, Instagram, BOX, Wolt, e-food…). Φαίνονται στο πλαϊνό μενού, στο κάτω μέρος κάθε σελίδας, στην αρχική, στις κριτικές και στον κατάλογο. Η σειρά εδώ είναι η σειρά στη σελίδα.">
+        {(c.links || []).map((l, i) => (
+          <div key={i} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", background: "var(--forest)", border: "1px solid var(--line)", borderRadius: 8, padding: 8, marginBottom: 8, opacity: l.on === false ? 0.5 : 1 }}>
+            <SocialIcon link={l} size={36} />
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12.5 }}>
+              <input type="checkbox" checked={l.on !== false} onChange={(e) => setIn("links", i, { on: e.target.checked })} /> Εμφάνιση
+            </label>
+            <select style={{ ...inp, width: 130 }} value={l.kind || "other"} onChange={(e) => setIn("links", i, { kind: e.target.value, label: l.label || SOCIAL_KINDS[e.target.value].label })}>
+              {Object.entries(SOCIAL_KINDS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </select>
+            <input style={{ ...inp, width: 120 }} value={l.label || ""} placeholder="Όνομα" onChange={(e) => setIn("links", i, { label: e.target.value })} />
+            <input style={{ ...inp, flex: "1 1 260px" }} value={l.url || ""} placeholder="https://…" onChange={(e) => setIn("links", i, { url: e.target.value.trim() })} />
+            <input type="color" title="Χρώμα κύκλου" value={l.color || (SOCIAL_KINDS[l.kind] || SOCIAL_KINDS.other).color} onChange={(e) => setIn("links", i, { color: e.target.value })} style={{ width: 36, height: 32, border: "none", background: "none", padding: 0 }} />
+            <label style={{ ...ghostSm, cursor: "pointer" }} title="Δική σου εικόνα αντί για το έτοιμο εικονίδιο">
+              {l.image ? "Άλλαξε εικόνα" : "Δική μου εικόνα"}
+              <input type="file" accept="image/*" style={{ display: "none" }} onChange={async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) { try { setIn("links", i, { image: await resize(f, 128, 0.9) }); } catch {} } }} />
+            </label>
+            {l.image && <button style={ghostSm} onClick={() => setIn("links", i, { image: "" })}>Έτοιμο εικονίδιο</button>}
+            {l.url && <a href={l.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, textDecoration: "underline" }}>δοκιμή ↗</a>}
+            <span style={{ marginLeft: "auto", display: "flex", gap: 4 }}>
+              <button style={ghostSm} onClick={() => move("links", i, -1)}>↑</button>
+              <button style={ghostSm} onClick={() => move("links", i, 1)}>↓</button>
+              <button style={{ ...ghostSm, color: "#E08A7D" }} onClick={() => removeAt("links", i)}>✕</button>
+            </span>
+          </div>
+        ))}
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button style={ghost} onClick={() => set({ links: [...(c.links || []), { kind: "other", label: "", url: "", on: true }] })}>+ Νέο εικονίδιο</button>
+          <button style={ghost} onClick={() => { if (confirm("Επαναφορά στα αρχικά εικονίδια και συνδέσμους;")) set({ links: DEFAULT_LINKS }); }}>Επαναφορά αρχικών</button>
+        </div>
       </Box>
 
       <Box title="Αρχική σελίδα" hint="Άφησε μια κενή γραμμή για νέα παράγραφο.">
