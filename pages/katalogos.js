@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Head from "next/head";
-import { getMenu, getSiteContent } from "../lib/store";
-import { mergeSite } from "../lib/site";
+import { catalogueProps } from "../lib/catalogueProps";
 import { formatPrice } from "../lib/format";
-import { resolveLang, UI, catName, prodName, prodNote } from "../lib/i18n";
+import { UI, catName, prodName, prodNote } from "../lib/i18n";
 import CategoryNav from "../components/CategoryNav";
 import Lightbox from "../components/Lightbox";
 import SiteShell from "../components/SiteShell";
@@ -47,14 +46,6 @@ const TXT = {
     receipt: "You are not obliged to pay if you do not receive a legal receipt or invoice.",
   },
 };
-
-export async function catalogueProps({ req, query }, fallback = "el", path = "/katalogos") {
-  const lang = resolveLang(req, query, fallback);
-  const data = await getMenu();
-  let saved = null;
-  try { saved = await getSiteContent(); } catch (e) { console.error(e); }
-  return { props: { data, lang, site: mergeSite(saved), path } };
-}
 
 export const getServerSideProps = (ctx) => catalogueProps(ctx, "el", "/katalogos");
 
