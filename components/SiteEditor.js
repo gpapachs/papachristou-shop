@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SaveBar, Switch, toast } from "./admin/ui";
 import { SOCIAL_KINDS, DEFAULT_LINKS } from "../lib/site";
 import { SocialIcon } from "./SocialIcons";
 
@@ -30,20 +31,17 @@ export default function SiteEditor() {
   const [c, setC] = useState(null);
   const [state, setState] = useState("idle"); // idle | dirty | saving | saved | error
   const [err, setErr] = useState("");
+  const [orig, setOrig] = useState(null);
 
   useEffect(() => {
-    fetch("/api/admin/site").then((r) => r.json()).then(setC).catch(() => setErr("Δεν φορτώθηκε το περιεχόμενο."));
+    fetch("/api/admin/site").then((r) => r.json()).then((j) => { setC(j); setOrig(JSON.stringify(j)); }).catch(() => setErr("Δεν φορτώθηκε το περιεχόμενο."));
   }, []);
 
-  useEffect(() => {
-    const warn = (e) => { if (state === "dirty") { e.preventDefault(); e.returnValue = ""; } };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [state]);
 
   if (!c) return <p style={{ opacity: 0.6 }}>{err || "Φόρτωση..."}</p>;
 
   const set = (patch) => { setC({ ...c, ...patch }); setState("dirty"); };
+  const reset = () => { setC(JSON.parse(orig)); setState("idle"); };
   const setIn = (key, i, patch) => set({ [key]: c[key].map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   const removeAt = (key, i) => set({ [key]: c[key].filter((_, j) => j !== i) });
   const move = (key, i, d) => {
@@ -57,9 +55,9 @@ export default function SiteEditor() {
     try {
       const r = await fetch("/api/admin/site", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Σφάλμα");
-      setState("saved");
+      setState("saved"); setOrig(JSON.stringify(c)); toast("✓ Η ιστοσελίδα ενημερώθηκε");
     } catch (e) {
-      setState("error"); setErr(e.message);
+      setState("error"); setErr(e.message); toast("Απέτυχε: " + e.message, "bad");
     }
   }
 
@@ -73,20 +71,10 @@ export default function SiteEditor() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
-      <div style={{ position: "sticky", top: 0, zIndex: 5, display: "flex", alignItems: "center", gap: 12, background: "var(--forest)", padding: "10px 0", borderBottom: "1px solid var(--line)" }}>
-        <button onClick={save} className="btn" disabled={state === "saving"}>{state === "saving" ? "Αποθήκευση..." : "Αποθήκευση"}</button>
-        <span style={{ fontSize: 13, color: state === "error" ? "#E08A7D" : state === "saved" ? "#8FBF8A" : "var(--rose-bright)" }}>
-          {state === "dirty" && "Έχεις αλλαγές που δεν αποθηκεύτηκαν"}
-          {state === "saved" && "✓ Αποθηκεύτηκε — φαίνεται αμέσως στην ιστοσελίδα"}
-          {state === "error" && "Απέτυχε: " + err}
-        </span>
-        <a href="/" target="_blank" rel="noreferrer" style={{ marginLeft: "auto", fontSize: 13, textDecoration: "underline" }}>Δες την ιστοσελίδα ↗</a>
-      </div>
+      <SaveBar dirty={state === "dirty" || state === "error"} saving={state === "saving"} onSave={save} onReset={reset} />
 
       <Box title="Ανακοίνωση" hint="Λωρίδα στην κορυφή όλων των σελίδων (π.χ. γιορτινό ωράριο, κλειστά, κάτι νέο).">
-        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, marginBottom: 6 }}>
-          <input type="checkbox" checked={!!c.announcementOn} onChange={(e) => set({ announcementOn: e.target.checked })} /> Να εμφανίζεται
-        </label>
+        <Switch checked={!!c.announcementOn} onChange={(v) => set({ announcementOn: v })} label="Να εμφανίζεται" />
         <Two>
           <Field label="Κείμενο (ΕΛ)"><textarea style={ta(2)} value={c.announcement || ""} onChange={(e) => set({ announcement: e.target.value })} /></Field>
           <Field label="Κείμενο (EN)"><textarea style={ta(2)} value={c.announcementEn || ""} onChange={(e) => set({ announcementEn: e.target.value })} /></Field>
@@ -96,7 +84,7 @@ export default function SiteEditor() {
 
       <Box title={`Εικονίδια & σύνδεσμοι (${(c.links || []).length})`} hint="Τα στρογγυλά εικονίδια (Facebook, Google, Tripadvisor, Instagram, BOX, Wolt, e-food…). Φαίνονται στο πλαϊνό μενού, στο κάτω μέρος κάθε σελίδας, στην αρχική, στις κριτικές και στον κατάλογο. Η σειρά εδώ είναι η σειρά στη σελίδα.">
         {(c.links || []).map((l, i) => (
-          <div key={i} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", background: "var(--forest)", border: "1px solid var(--line)", borderRadius: 8, padding: 8, marginBottom: 8, opacity: l.on === false ? 0.5 : 1 }}>
+          <div key={i} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", background: "var(--a-bg)", border: "1px solid var(--a-line)", borderRadius: 12, padding: 8, marginBottom: 8, opacity: l.on === false ? 0.5 : 1 }}>
             <SocialIcon link={l} size={36} />
             <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12.5 }}>
               <input type="checkbox" checked={l.on !== false} onChange={(e) => setIn("links", i, { on: e.target.checked })} /> Εμφάνιση
@@ -168,7 +156,7 @@ export default function SiteEditor() {
       <Box title={`Φωτογραφίες (${c.gallery.length})`} hint="Η σειρά εδώ είναι η σειρά στη σελίδα. Καλύτερα 8 ή 12.">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 10 }}>
           {c.gallery.map((g, i) => (
-            <div key={i} style={{ background: "var(--forest)", border: "1px solid var(--line)", borderRadius: 8, padding: 6, display: "flex", flexDirection: "column", gap: 6 }}>
+            <div key={i} style={{ background: "var(--a-bg)", border: "1px solid var(--a-line)", borderRadius: 12, padding: 6, display: "flex", flexDirection: "column", gap: 6 }}>
               <img src={g.src} alt="" style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 6 }} />
               <input style={{ ...inp, fontSize: 12, padding: "5px 7px" }} value={g.alt} placeholder="Περιγραφή" onChange={(e) => setIn("gallery", i, { alt: e.target.value })} />
               <div style={{ display: "flex", gap: 4 }}>
@@ -193,7 +181,7 @@ export default function SiteEditor() {
           <Field label="Πλήθος κριτικών Tripadvisor"><input style={inp} value={c.taCount || ""} onChange={(e) => set({ taCount: e.target.value })} /></Field>
         </Two>
         {c.reviews.map((r, i) => (
-          <div key={i} style={{ background: "var(--forest)", border: "1px solid var(--line)", borderRadius: 8, padding: 10, marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+          <div key={i} style={{ background: "var(--a-bg)", border: "1px solid var(--a-line)", borderRadius: 12, padding: 10, marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ display: "flex", gap: 8 }}>
               <input style={{ ...inp, flex: 1 }} value={r.name} placeholder="Όνομα" onChange={(e) => setIn("reviews", i, { name: e.target.value })} />
               <select style={{ ...inp, width: 120 }} value={r.source || "Google"} onChange={(e) => setIn("reviews", i, { source: e.target.value })}>
@@ -218,8 +206,8 @@ export default function SiteEditor() {
 
 function Box({ title, hint, children }) {
   return (
-    <div style={{ background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 10, padding: 16 }}>
-      <h2 style={{ fontFamily: "'Fraunces', serif", fontSize: 17, color: "var(--rose-bright)", margin: "0 0 4px" }}>{title}</h2>
+    <div className="adm-card">
+      <h2 style={{ fontSize: 16.5, color: "var(--rose-bright)", margin: "0 0 4px" }}>{title}</h2>
       {hint && <p style={{ fontSize: 12, opacity: 0.6, margin: "0 0 10px" }}>{hint}</p>}
       {children}
     </div>
@@ -227,7 +215,7 @@ function Box({ title, hint, children }) {
 }
 const Two = ({ children }) => <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10, marginTop: 8 }}>{children}</div>;
 const Field = ({ label, children }) => <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, opacity: 0.85 }}>{label}{children}</label>;
-const inp = { background: "var(--forest)", border: "1px solid var(--line)", borderRadius: 6, padding: "8px 10px", fontSize: 13.5, color: "var(--cream)", outline: "none", fontFamily: "inherit" };
+const inp = { background: "var(--a-bg)", border: "1px solid var(--a-line)", borderRadius: 10, colorScheme: "dark", padding: "8px 10px", fontSize: 13.5, color: "var(--cream)", outline: "none", fontFamily: "inherit" };
 const ta = (rows) => ({ ...inp, minHeight: rows * 22, resize: "vertical", lineHeight: 1.5 });
-const ghost = { background: "transparent", border: "1px solid var(--line)", color: "var(--cream)", borderRadius: 6, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" };
+const ghost = { background: "rgba(255,255,255,.06)", border: "1px solid var(--a-line)", color: "var(--cream)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" };
 const ghostSm = { ...ghost, padding: "3px 8px" };

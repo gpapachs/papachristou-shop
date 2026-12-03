@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { SaveBar, Switch, toast } from "./admin/ui";
 
 // Καρτέλα «Κρατήσεις» στο διαχειριστικό. Οι ρυθμίσεις είναι ΚΟΙΝΕΣ με την εφαρμογή «Κρατήσεις»:
 // ό,τι αλλάζει εδώ ισχύει και εκεί (και αντίστροφα).
@@ -42,11 +43,20 @@ export default function ResSettings() {
   }
   async function save() {
     setState("saving"); setErr("");
-    try { await post({ action: "save", settings: s }); setState("saved"); }
-    catch (e) { setState("error"); setErr(e.message); }
+    try { await post({ action: "save", settings: s }); setState("saved"); setD({ ...d, settings: JSON.parse(JSON.stringify(s)) }); toast("✓ Οι ρυθμίσεις αποθηκεύτηκαν — ισχύουν και στην εφαρμογή Κρατήσεων"); }
+    catch (e) { setState("error"); setErr(e.message); toast("Απέτυχε: " + e.message, "bad"); }
+  }
+  // Κλεισίματα online: αποθηκεύονται αμέσως (μόνο αυτό το κομμάτι)
+  async function saveBlocks(blocked, msg) {
+    setS({ ...s, online: { ...s.online, blocked } });
+    try {
+      await post({ action: "save", settings: { online: { ...d.settings.online, blocked } } });
+      setD({ ...d, settings: { ...d.settings, online: { ...d.settings.online, blocked } } });
+      toast(msg);
+    } catch (e) { toast("Απέτυχε: " + e.message, "bad"); }
   }
   async function closure(action, day, note) {
-    try { await post({ action, day, note }); await load(); } catch (e) { setErr(e.message); }
+    try { await post({ action, day, note }); await load(); toast(action === "addClosure" ? "✓ Η μέρα σημειώθηκε κλειστή" : "Η κλειστή μέρα αφαιρέθηκε"); } catch (e) { setErr(e.message); toast("Απέτυχε: " + e.message, "bad"); }
   }
 
   const today = d.today;
@@ -55,23 +65,15 @@ export default function ResSettings() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-      <div style={{ position: "sticky", top: 0, zIndex: 5, display: "flex", alignItems: "center", gap: 12, background: "var(--forest)", padding: "10px 0", borderBottom: "1px solid var(--line)", flexWrap: "wrap" }}>
-        <button onClick={save} className="btn" disabled={state === "saving"}>{state === "saving" ? "Αποθήκευση..." : "Αποθήκευση"}</button>
-        <span style={{ fontSize: 13, color: state === "error" ? "#E08A7D" : state === "saved" ? "#8FBF8A" : "var(--rose-bright)" }}>
-          {state === "dirty" && "Έχεις αλλαγές που δεν αποθηκεύτηκαν"}
-          {state === "saved" && "✓ Αποθηκεύτηκε — ισχύει και στην εφαρμογή Κρατήσεων"}
-          {state === "error" && "Απέτυχε: " + err}
-        </span>
-        <a href="/kratisi" target="_blank" rel="noreferrer" style={{ marginLeft: "auto", fontSize: 13, textDecoration: "underline" }}>Δες τη φόρμα κράτησης ↗</a>
-      </div>
+      <SaveBar dirty={state === "dirty" || state === "error"} saving={state === "saving"} onSave={save} onReset={() => { setS(JSON.parse(JSON.stringify(d.settings))); setState("idle"); }} />
 
-      <div style={{ fontSize: 13, opacity: 0.75, background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 8, padding: "10px 14px" }}>
+      <div style={{ fontSize: 13, color: "var(--a-mute)", background: "rgba(221,167,162,.08)", border: "1px solid rgba(221,167,162,.2)", borderRadius: 12, padding: "10px 14px" }}>
         Οι ρυθμίσεις εδώ είναι οι ίδιες με της εφαρμογής «Κρατήσεις» — αλλάζεις σε ένα σημείο και ισχύει και στα δύο.
-        Τα online αιτήματα εμφανίζονται στην εφαρμογή Κρατήσεων ως <b>«Αίτημα online»</b> με κουμπιά Αποδοχή / Απόρριψη (και στέλνεται SMS στον πελάτη).
+        Τα online αιτήματα εμφανίζονται στην εφαρμογή Κρατήσεων ως <b>«Αίτημα online»</b> με κουμπιά Αποδοχή / Απόρριψη (και στέλνεται SMS στον πελάτη). <a href="/kratisi" target="_blank" rel="noreferrer" style={{ textDecoration: "underline" }}>Δες τη φόρμα ↗</a>
       </div>
 
       <Box title="Online κρατήσεις από την ιστοσελίδα">
-        <label style={row}><input type="checkbox" checked={!!s.online.enabled} onChange={(e) => setOn({ enabled: e.target.checked })} /> <b>Ανοιχτές online κρατήσεις</b></label>
+        <Switch checked={!!s.online.enabled} onChange={(v) => setOn({ enabled: v })} label={<b>Ανοιχτές online κρατήσεις</b>} />
         <div style={{ display: "flex", gap: 18, flexWrap: "wrap", margin: "8px 0 4px" }}>
           <label style={row}><input type="radio" checked={s.online.mode !== "auto"} onChange={() => setOn({ mode: "request" })} /> Αίτημα — το εγκρίνει το προσωπικό</label>
           <label style={row}><input type="radio" checked={s.online.mode === "auto"} onChange={() => setOn({ mode: "auto" })} /> Αυτόματη επιβεβαίωση</label>
@@ -95,11 +97,11 @@ export default function ResSettings() {
         </Grid>
 
         <h4 style={h4}>Κλειστές online κρατήσεις για συγκεκριμένες μέρες / ώρες</h4>
-        <p style={hint}>Το μαγαζί μένει ανοιχτό· απλώς η ιστοσελίδα δεν δέχεται κρατήσεις τότε. Βάλε μία μέρα ή διάστημα (Από – Έως). Αν βάλεις ώρες (π.χ. 12:00–18:00), κλείνουν μόνο αυτές οι ώρες κάθε μέρα του διαστήματος· κενές ώρες = όλη τη μέρα.</p>
+        <p style={hint}>Το μαγαζί μένει ανοιχτό· απλώς η ιστοσελίδα δεν δέχεται κρατήσεις τότε. Βάλε μία μέρα ή διάστημα (Από – Έως). Αν βάλεις ώρες (π.χ. 12:00–18:00), κλείνουν μόνο αυτές οι ώρες κάθε μέρα του διαστήματος· κενές ώρες = όλη τη μέρα. Αποθηκεύεται αμέσως.</p>
         {blocks.map((b) => (
           <div key={b.i} style={listRow}>
             <span><b>{dow(b.date)} {GR(b.date)}{b.date_to && b.date_to > b.date ? ` – ${dow(b.date_to)} ${GR(b.date_to)}` : ""}</b> · {b.from || b.to ? `${b.from || "αρχή"}–${b.to || "τέλος"}` : "όλη τη μέρα"}{b.note ? " · " + b.note : ""}</span>
-            <button style={ghost} onClick={() => setOn({ blocked: s.online.blocked.filter((_, j) => j !== b.i) })}>✕</button>
+            <button style={ghost} onClick={() => saveBlocks(s.online.blocked.filter((_, j) => j !== b.i), "Το κλείσιμο αφαιρέθηκε")}>✕</button>
           </div>
         ))}
         <div style={addRow}>
@@ -108,7 +110,7 @@ export default function ResSettings() {
           <label style={{ ...row, fontSize: 12 }} title="Κενές ώρες = όλη τη μέρα">ώρες<input type="time" style={inp} value={newBlock.from} onChange={(e) => setNewBlock({ ...newBlock, from: e.target.value })} /></label>
           –<input type="time" style={inp} value={newBlock.to} onChange={(e) => setNewBlock({ ...newBlock, to: e.target.value })} />
           <input style={{ ...inp, flex: 1, minWidth: 140 }} placeholder="Σημείωση (π.χ. εκδήλωση)" value={newBlock.note} onChange={(e) => setNewBlock({ ...newBlock, note: e.target.value })} />
-          <button style={ghost} disabled={!newBlock.date} onClick={() => { setOn({ blocked: [...(s.online.blocked || []), newBlock] }); setNewBlock({ date: "", date_to: "", from: "", to: "", note: "" }); }}>+ Πρόσθεσε</button>
+          <button style={ghost} disabled={!newBlock.date} onClick={() => { saveBlocks([...(s.online.blocked || []), newBlock], "✓ Το κλείσιμο αποθηκεύτηκε"); setNewBlock({ date: "", date_to: "", from: "", to: "", note: "" }); }}>+ Πρόσθεσε</button>
         </div>
       </Box>
 
@@ -193,8 +195,8 @@ export default function ResSettings() {
 
 function Box({ title, children }) {
   return (
-    <div style={{ background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 10, padding: 16 }}>
-      <h3 style={{ fontSize: 16, color: "var(--rose-bright)", margin: "0 0 10px" }}>{title}</h3>
+    <div className="adm-card">
+      <h3 style={{ fontSize: 16.5, color: "var(--rose-bright)", margin: "0 0 10px" }}>{title}</h3>
       {children}
     </div>
   );
@@ -208,12 +210,12 @@ function Num({ label, value, onChange, allowEmpty }) {
     </Field>
   );
 }
-const inp = { background: "var(--forest)", border: "1px solid var(--line)", borderRadius: 6, padding: "8px 10px", fontSize: 13.5, color: "var(--cream)", outline: "none", fontFamily: "inherit", colorScheme: "dark" };
+const inp = { background: "var(--a-bg)", border: "1px solid var(--a-line)", borderRadius: 10, padding: "8px 10px", fontSize: 13.5, color: "var(--cream)", outline: "none", fontFamily: "inherit", colorScheme: "dark" };
 const inpSm = { ...inp, padding: "5px 6px", fontSize: 13 };
-const ghost = { background: "transparent", border: "1px solid var(--line)", color: "var(--cream)", borderRadius: 6, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" };
+const ghost = { background: "rgba(255,255,255,.06)", border: "1px solid var(--a-line)", color: "var(--cream)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" };
 const ghostSm = { ...ghost, padding: "3px 8px" };
 const row = { display: "inline-flex", gap: 6, alignItems: "center", fontSize: 14, cursor: "pointer" };
-const listRow = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "7px 0", borderBottom: "1px solid var(--line)", fontSize: 14 };
+const listRow = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "7px 0", borderBottom: "1px solid var(--a-line)", fontSize: 14 };
 const addRow = { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10, alignItems: "center" };
 const h4 = { margin: "20px 0 4px", fontSize: 14 };
 const hint = { fontSize: 12, opacity: 0.6, margin: "0 0 8px" };

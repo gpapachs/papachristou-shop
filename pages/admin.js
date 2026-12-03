@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Head from "next/head";
 import { formatPrice } from "../lib/format";
 import ExcelImport from "../components/ExcelImport";
 import SiteEditor from "../components/SiteEditor";
 import Stats from "../components/Stats";
 import ResSettings from "../components/ResSettings";
+import Dashboard from "../components/admin/Dashboard";
+import { Icon, Switch, Toasts, toast } from "../components/admin/ui";
 import VersionTag from "../components/VersionTag";
 import { defaultEnglish } from "../lib/i18n";
 
@@ -35,26 +37,38 @@ function resizeImageFile(file, maxWidth = 800, quality = 0.7) {
 
 // Οι υπόλοιπες εφαρμογές του καταστήματος (η καθεμία με δικό της login).
 const APPS = [
-  { name: "Κρατήσεις", url: "https://kratiseis.psitopoleiopapachristou.gr/", short: "/kratiseis", desc: "Βιβλίο κρατήσεων, τραπέζια, αιτήματα online, SMS." },
-  { name: "Έσοδα – Έξοδα", url: "https://kratiseis.psitopoleiopapachristou.gr/esoda-exoda/", short: "/esoda", desc: "Έσοδα, έξοδα και ΦΠΑ από το myDATA." },
-  { name: "Κοστολόγηση", url: "https://kostologisi.psitopoleiopapachristou.gr/", short: "/kostologisi", desc: "Υλικά, συνταγές, food cost." },
-  { name: "Παραγγελίες προμηθευτών", url: "https://paraggelies.psitopoleiopapachristou.gr/", short: "/paraggelies", desc: "Καθημερινές παραγγελίες σε προμηθευτές." },
-  { name: "HACCP Logbook", url: "https://haccp.psitopoleiopapachristou.gr/", short: "/haccp", desc: "Θερμοκρασίες ψυγείων και πλάνο καθαρισμού." },
+  { name: "Κρατήσεις", url: "https://kratiseis.psitopoleiopapachristou.gr/", short: "/kratiseis", desc: "Βιβλίο κρατήσεων, τραπέζια, αιτήματα online, SMS.", icon: "res" },
+  { name: "Έσοδα – Έξοδα", url: "https://kratiseis.psitopoleiopapachristou.gr/esoda-exoda/", short: "/esoda", desc: "Έσοδα, έξοδα και ΦΠΑ από το myDATA.", icon: "stats" },
+  { name: "Κοστολόγηση", url: "https://kostologisi.psitopoleiopapachristou.gr/", short: "/kostologisi", desc: "Υλικά, συνταγές, food cost.", icon: "menu" },
+  { name: "Παραγγελίες προμηθευτών", url: "https://paraggelies.psitopoleiopapachristou.gr/", short: "/paraggelies", desc: "Καθημερινές παραγγελίες σε προμηθευτές.", icon: "edit" },
+  { name: "HACCP Logbook", url: "https://haccp.psitopoleiopapachristou.gr/", short: "/haccp", desc: "Θερμοκρασίες ψυγείων και πλάνο καθαρισμού.", icon: "site" },
 ];
 
 function Apps() {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 12 }}>
+    <div className="adm-grid">
       {APPS.map((a) => (
-        <a key={a.url} href={a.url} target="_blank" rel="noreferrer" style={{ background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 10, padding: 16, display: "flex", flexDirection: "column", gap: 6 }}>
-          <b style={{ color: "var(--rose-bright)", fontSize: 16 }}>{a.name} ↗</b>
-          <span style={{ fontSize: 13, opacity: 0.8 }}>{a.desc}</span>
-          <span style={{ fontSize: 12, opacity: 0.6 }}>psitopoleiopapachristou.gr{a.short}</span>
+        <a key={a.url} href={a.url} target="_blank" rel="noreferrer" className="adm-card" style={{ textDecoration: "none", display: "flex", flexDirection: "column", gap: 8 }}>
+          <span style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--rose-bright)", fontWeight: 700, fontSize: 16 }}>
+            <span style={{ width: 38, height: 38, borderRadius: 12, background: "rgba(221,167,162,.14)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}><Icon name={a.icon} size={20} /></span>
+            {a.name}<Icon name="ext" size={15} style={{ marginLeft: "auto", opacity: 0.6 }} />
+          </span>
+          <span style={{ fontSize: 13.5, color: "var(--a-mute)" }}>{a.desc}</span>
+          <span style={{ fontSize: 12, opacity: 0.55 }}>psitopoleiopapachristou.gr{a.short}</span>
         </a>
       ))}
     </div>
   );
 }
+
+const TABS = [
+  ["home", "Αρχική", "home", "Τα βασικά της ημέρας με μια ματιά."],
+  ["menu", "Μενού & τιμές", "menu", "Προϊόντα, τιμές, διαθεσιμότητα και φωτογραφίες. Οι αλλαγές αποθηκεύονται αυτόματα."],
+  ["res", "Κρατήσεις", "res", "Online κρατήσεις, ωράριο, κλειστές μέρες. Κοινές ρυθμίσεις με την εφαρμογή Κρατήσεων."],
+  ["site", "Ιστοσελίδα", "site", "Κείμενα, ανακοίνωση, φωτογραφίες, κριτικές και εικονίδια."],
+  ["stats", "Στατιστικά", "stats", "Επισκέψεις στην ιστοσελίδα (χωρίς cookies)."],
+  ["apps", "Εφαρμογές", "apps", "Οι υπόλοιπες εφαρμογές του καταστήματος."],
+];
 
 export default function Admin() {
   const [authed, setAuthed] = useState(false);
@@ -66,21 +80,28 @@ export default function Admin() {
   const [saveState, setSaveState] = useState("idle");
   const [newCatName, setNewCatName] = useState("");
   const [busyImg, setBusyImg] = useState(null);
-  const [tab, setTab] = useState("menu");
+  const [tab, setTab] = useState("home");
+  const [pending, setPending] = useState(0);
+  const [q, setQ] = useState("");
+  const [openCats, setOpenCats] = useState({});
+  const [details, setDetails] = useState(false);
   const fileInputs = useRef({});
+  const saveTimer = useRef(null);
+  const latest = useRef(null);
 
-  // Δοκιμάζουμε να φορτώσουμε το μενού· αν γυρίσει 401 σημαίνει ότι
-  // χρειάζεται login.
+  // Θυμάται την καρτέλα στο link (#menu, #res …) ώστε το «πίσω» και το refresh να μένουν εκεί
+  useEffect(() => {
+    const h = (location.hash || "").slice(1);
+    if (TABS.some((t) => t[0] === h)) setTab(h);
+  }, []);
+  const go = (k) => { setTab(k); try { history.replaceState(null, "", "#" + k); } catch {} window.scrollTo({ top: 0 }); };
+
   useEffect(() => {
     (async () => {
       try {
         const res = await fetch("/api/admin/menu");
-        if (res.status === 401) {
-          setAuthed(false);
-        } else if (res.ok) {
-          setAuthed(true);
-          setData(await res.json());
-        }
+        if (res.status === 401) setAuthed(false);
+        else if (res.ok) { setAuthed(true); setData(await res.json()); }
       } finally {
         setChecking(false);
       }
@@ -90,11 +111,7 @@ export default function Admin() {
   async function login(e) {
     e.preventDefault();
     setLoginError(null);
-    const res = await fetch("/api/admin/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password }),
-    });
+    const res = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
     if (!res.ok) {
       const j = await res.json().catch(() => ({}));
       setLoginError(j.error || "Κάτι πήγε στραβά.");
@@ -111,355 +128,307 @@ export default function Admin() {
     setData(null);
   }
 
-  async function persist(next) {
-    setData(next);
+  // Αποθήκευση μενού: η οθόνη αλλάζει αμέσως, η βάση γράφεται 0,8″ μετά την τελευταία πληκτρολόγηση
+  async function flush() {
+    clearTimeout(saveTimer.current); saveTimer.current = null;
+    const next = latest.current;
+    if (!next) return;
+    latest.current = null;
     setSaveState("saving");
     try {
-      const res = await fetch("/api/admin/menu", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(next),
-      });
+      const res = await fetch("/api/admin/menu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) });
       if (!res.ok) throw new Error();
-      setSaveState("saved");
-      setTimeout(() => setSaveState("idle"), 1200);
+      setSaveState(latest.current ? "saving" : "saved");
     } catch {
       setSaveState("error");
+      toast("Απέτυχε η αποθήκευση του μενού. Ξαναδοκίμασε.", "bad");
     }
   }
-
-  if (checking) {
-    return <Centered>Έλεγχος σύνδεσης...</Centered>;
+  function persist(next, immediate) {
+    setData(next);
+    latest.current = next;
+    setSaveState("pending");
+    clearTimeout(saveTimer.current);
+    if (immediate) flush();
+    else saveTimer.current = setTimeout(flush, 800);
   }
+  useEffect(() => {
+    const warn = (e) => { if (latest.current) { flush(); e.preventDefault(); e.returnValue = ""; } };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  });
+
+  const filtered = useMemo(() => {
+    if (!data) return null;
+    const term = q.trim().toLowerCase();
+    if (!term) return null;
+    const n = (x) => (x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+    const t = n(term);
+    return new Set(data.products.filter((p) => n(p.name).includes(t) || n(p.nameEn).includes(t) || n(p.note).includes(t)).map((p) => p.id));
+  }, [data, q]);
+
+  if (checking) return <Centered>Έλεγχος σύνδεσης…</Centered>;
 
   if (!authed) {
     return (
-      <>
+      <div className="adm" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
         <Head><title>Σύνδεση διαχειριστικού</title></Head>
-        <div className="wrap" style={{ maxWidth: 380, paddingTop: 100 }}>
-          <h1 style={{ fontFamily: "'Fraunces', serif", fontSize: 26, marginBottom: 6 }}>Διαχειριστικό</h1>
-          <p style={{ opacity: 0.6, fontSize: 14, marginBottom: 24 }}>Ψητοπωλείο Παπαχρήστου</p>
-          <form onSubmit={login} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <input
-              type="password"
-              placeholder="Κωδικός"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoFocus
-              style={inputStyle}
-            />
-            {loginError && <div style={{ color: "#E08A7D", fontSize: 13 }}>{loginError}</div>}
-            <button className="btn" type="submit">Σύνδεση</button>
-          </form>
-        </div>
-      </>
+        <form onSubmit={login} className="adm-card" style={{ width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 14 }}>
+          <img src="/katalogos/logo-light.svg" alt="Ψητοπωλείο Παπαχρήστου" style={{ height: 54, alignSelf: "center" }} />
+          <h1 style={{ margin: 0, fontSize: 22, textAlign: "center" }}>Διαχειριστικό</h1>
+          <input type="password" className="adm-in" placeholder="Κωδικός" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+          {loginError && <div style={{ color: "var(--a-bad)", fontSize: 13 }}>{loginError}</div>}
+          <button className="adm-btn" type="submit">Σύνδεση</button>
+        </form>
+      </div>
     );
   }
 
-  if (!data) return <Centered>Φόρτωση μενού...</Centered>;
+  if (!data) return <Centered>Φόρτωση…</Centered>;
 
   const addCategory = () => {
     const name = newCatName.trim();
     if (!name) return;
-    persist({ ...data, categories: [...data.categories, { id: uid(), name }] });
+    const id = uid();
+    persist({ ...data, categories: [...data.categories, { id, name }] }, true);
+    setOpenCats({ ...openCats, [id]: true });
     setNewCatName("");
+    toast("✓ Νέα κατηγορία: " + name);
   };
-
   const removeCategory = (catId) => {
     if (!window.confirm("Διαγραφή κατηγορίας και όλων των προϊόντων της;")) return;
-    persist({
-      categories: data.categories.filter((c) => c.id !== catId),
-      products: data.products.filter((p) => p.categoryId !== catId),
-    });
+    persist({ categories: data.categories.filter((c) => c.id !== catId), products: data.products.filter((p) => p.categoryId !== catId) }, true);
   };
-
   const addProduct = (categoryId) => {
-    persist({
-      ...data,
-      products: [
-        ...data.products,
-        { id: uid(), categoryId, name: "Νέο προϊόν", note: "", available: true, priceTableCents: 0, priceDeliveryCents: 0, image: null },
-      ],
-    });
+    persist({ ...data, products: [...data.products, { id: uid(), categoryId, name: "Νέο προϊόν", note: "", available: true, priceTableCents: 0, priceDeliveryCents: 0, image: null }] }, true);
+    setOpenCats({ ...openCats, [categoryId]: true });
   };
-
-  const editCategory = (id, patch) => {
-    persist({ ...data, categories: data.categories.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
-  };
-
+  const editCategory = (id, patch, now) => persist({ ...data, categories: data.categories.map((c) => (c.id === id ? { ...c, ...patch } : c)) }, now);
   const moveCategory = (id, dir) => {
     const cats = [...data.categories];
     const i = cats.findIndex((c) => c.id === id), j = i + dir;
     if (i < 0 || j < 0 || j >= cats.length) return;
     [cats[i], cats[j]] = [cats[j], cats[i]];
-    persist({ ...data, categories: cats });
+    persist({ ...data, categories: cats }, true);
   };
-
   const moveProduct = (id, dir) => {
     const prods = [...data.products];
     const i = prods.findIndex((p) => p.id === id);
     if (i < 0) return;
-    // επόμενο/προηγούμενο προϊόν της ίδιας κατηγορίας
     let j = i + dir;
     while (j >= 0 && j < prods.length && prods[j].categoryId !== prods[i].categoryId) j += dir;
     if (j < 0 || j >= prods.length) return;
     [prods[i], prods[j]] = [prods[j], prods[i]];
-    persist({ ...data, products: prods });
+    persist({ ...data, products: prods }, true);
   };
-
-  const editProduct = (id, patch) => {
-    persist({ ...data, products: data.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
-  };
-
+  const editProduct = (id, patch, now) => persist({ ...data, products: data.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) }, now);
   const removeProduct = (id) => {
-    persist({ ...data, products: data.products.filter((p) => p.id !== id) });
+    const p = data.products.find((x) => x.id === id);
+    if (!window.confirm(`Διαγραφή «${p?.name}»;`)) return;
+    persist({ ...data, products: data.products.filter((x) => x.id !== id) }, true);
   };
 
-  // Φωτογραφίες κατηγορίας (έως 3, φαίνονται κάτω από την κατηγορία στον κατάλογο)
   const addCategoryPhoto = async (catId, file) => {
     if (!file) return;
     setBusyImg("cat-" + catId);
     try {
       const b64 = await resizeImageFile(file, 900, 0.72);
       const cat = data.categories.find((c) => c.id === catId);
-      const photos = [...(cat.photos || []), { src: b64, alt: "", altEn: "" }].slice(0, 3);
-      editCategory(catId, { photos });
-    } catch {
-      window.alert("Η εικόνα δεν φορτώθηκε.");
-    } finally {
-      setBusyImg(null);
-    }
+      editCategory(catId, { photos: [...(cat.photos || []), { src: b64, alt: "", altEn: "" }].slice(0, 3) }, true);
+    } catch { toast("Η εικόνα δεν φορτώθηκε.", "bad"); } finally { setBusyImg(null); }
   };
   const removeCategoryPhoto = (catId, i) => {
     const cat = data.categories.find((c) => c.id === catId);
-    editCategory(catId, { photos: (cat.photos || []).filter((_, j) => j !== i) });
+    editCategory(catId, { photos: (cat.photos || []).filter((_, j) => j !== i) }, true);
   };
-
   const onPickImage = async (id, file) => {
     if (!file) return;
     setBusyImg(id);
-    try {
-      const b64 = await resizeImageFile(file);
-      editProduct(id, { image: b64 });
-    } catch {
-      window.alert("Η εικόνα δεν φορτώθηκε.");
-    } finally {
-      setBusyImg(null);
-    }
+    try { editProduct(id, { image: await resizeImageFile(file) }, true); }
+    catch { toast("Η εικόνα δεν φορτώθηκε.", "bad"); } finally { setBusyImg(null); }
   };
 
-  return (
-    <>
-      <Head><title>Διαχειριστικό — Παπαχρήστου</title></Head>
-      <div className="wrap" style={{ paddingTop: 28, paddingBottom: 60 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 22 }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: "0.12em", color: "var(--rose-bright)", fontWeight: 600 }}>ΠΑΠΑΧΡΗΣΤΟΥ · ΔΙΑΧΕΙΡΙΣΤΙΚΟ · <VersionTag /></div>
-            <h1 style={{ fontFamily: "'Fraunces', serif", fontSize: 24, margin: "4px 0 0" }}>Διαχείριση</h1>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <SaveBadge state={saveState} />
-            <a href="/katalogos" target="_blank" rel="noreferrer" style={{ fontSize: 13, textDecoration: "underline" }}>Δες τον κατάλογο ↗</a>
-            <a href="/paraggelia" target="_blank" rel="noreferrer" style={{ fontSize: 13, textDecoration: "underline" }}>Δες την παραγγελιοληψία ↗</a>
-            <a href="/" target="_blank" rel="noreferrer" style={{ fontSize: 13, textDecoration: "underline" }}>Δες την ιστοσελίδα ↗</a>
-            <button onClick={logout} style={btnGhost}>Αποσύνδεση</button>
-          </div>
-        </div>
+  const cur = TABS.find((t) => t[0] === tab) || TABS[0];
+  const priceIn = (cents, onCh) => (
+    <input type="number" inputMode="decimal" step="0.10" min="0" className="adm-in" defaultValue={(cents / 100).toFixed(2)} key={cents}
+      onBlur={(e) => { const v = Math.round(parseFloat(String(e.target.value).replace(",", ".") || 0) * 100); if (v !== cents) onCh(v); }}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+  );
+  const totalOff = data.products.filter((p) => !p.available).length;
 
-        <div style={{ display: "flex", gap: 6, marginBottom: 22, borderBottom: "1px solid var(--line)" }}>
-          {[["menu", "Μενού & τιμές"], ["site", "Ιστοσελίδα"], ["res", "Κρατήσεις"], ["stats", "Στατιστικά"], ["apps", "Εφαρμογές"]].map(([k, label]) => (
-            <button key={k} onClick={() => setTab(k)}
-              style={{ background: "none", border: "none", borderBottom: tab === k ? "2px solid var(--rose-bright)" : "2px solid transparent", color: tab === k ? "var(--rose-bright)" : "var(--cream)", opacity: tab === k ? 1 : 0.7, padding: "10px 14px", fontSize: 15, fontWeight: 700, cursor: "pointer", marginBottom: -1 }}>
-              {label}
+  return (
+    <div className="adm">
+      <Head><title>{cur[1]} — Διαχειριστικό Παπαχρήστου</title></Head>
+      <Toasts />
+
+      <aside className="adm-side">
+        <div className="adm-brand">
+          <img src="/katalogos/logo-light.svg" alt="" />
+          <div><small>ΔΙΑΧΕΙΡΙΣΤΙΚΟ</small><span style={{ fontSize: 11, opacity: 0.5 }}><VersionTag /></span></div>
+        </div>
+        <nav className="adm-nav">
+          {TABS.map(([k, label, icon]) => (
+            <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
+              <Icon name={icon} />{label}
+              {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
             </button>
           ))}
+        </nav>
+        <div className="adm-side-foot">
+          <a href="/" target="_blank" rel="noreferrer">↗ Ιστοσελίδα</a>
+          <a href="/menu" target="_blank" rel="noreferrer">↗ Κατάλογος (QR)</a>
+          <a href="/paraggelia" target="_blank" rel="noreferrer">↗ Παραγγελιοληψία</a>
+          <button onClick={logout}>⎋ Αποσύνδεση</button>
+        </div>
+      </aside>
+
+      <nav className="adm-mbar">
+        {TABS.filter((t) => t[0] !== "apps").map(([k, label, icon]) => (
+          <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
+            <Icon name={icon} />{label.split(" ")[0]}
+            {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
+          </button>
+        ))}
+      </nav>
+
+      <main className="adm-main">
+        <div className="adm-top">
+          <div>
+            <h1>{cur[1]}</h1>
+            <p>{cur[3]}</p>
+          </div>
+          {tab === "menu" && <SaveBadge state={saveState} />}
+          <button className="adm-btn ghost sm adm-monly" onClick={logout}>Αποσύνδεση</button>
         </div>
 
+        {tab === "home" && <Dashboard go={go} onPending={setPending} />}
         {tab === "site" && <SiteEditor />}
         {tab === "res" && <ResSettings />}
         {tab === "stats" && <Stats />}
         {tab === "apps" && <Apps />}
 
         {tab === "menu" && <>
-        <div style={{ background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 8, padding: "12px 16px", fontSize: 13, opacity: 0.75, marginBottom: 26 }}>
-          Κάθε προϊόν έχει <strong>δύο τιμές</strong>: την τιμή που βλέπει ο πελάτης στο τραπέζι (online κατάλογος) και την τιμή παραγγελίας/διανομής — μπορούν να διαφέρουν. Τα πεδία «EN» είναι τα αγγλικά ονόματα/σημειώσεις· αν μείνουν κενά, το site δείχνει έτοιμη μετάφραση όπου υπάρχει (το γκρι κείμενο μέσα στο πεδίο) αλλιώς το ελληνικό.
-        </div>
-
-        <ExcelImport data={data} onApply={persist} />
-
-        {data.categories.map((cat, ci) => {
-          const products = data.products.filter((p) => p.categoryId === cat.id);
-          return (
-            <div key={cat.id} style={{ marginBottom: 26, background: "var(--forest-2)", borderRadius: 10, padding: 16, border: "1px solid var(--line)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                  <h2 style={{ fontFamily: "'Fraunces', serif", fontSize: 16, color: "var(--rose-bright)", margin: 0 }}>{cat.name}</h2>
-                  <input
-                    value={cat.nameEn || ""}
-                    onChange={(e) => editCategory(cat.id, { nameEn: e.target.value })}
-                    placeholder={"EN: " + (defaultEnglish("category", cat.name) || "English name")}
-                    style={{ ...inputStyle, width: 180, fontSize: 12, padding: "5px 8px" }}
-                  />
-                </div>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button onClick={() => moveCategory(cat.id, -1)} disabled={ci === 0} title="Μετακίνηση πάνω" style={{ ...btnGhost, opacity: ci === 0 ? 0.3 : 1 }}>↑</button>
-                  <button onClick={() => moveCategory(cat.id, 1)} disabled={ci === data.categories.length - 1} title="Μετακίνηση κάτω" style={{ ...btnGhost, opacity: ci === data.categories.length - 1 ? 0.3 : 1 }}>↓</button>
-                  <button onClick={() => addProduct(cat.id)} style={btnGhost}>+ Προϊόν</button>
-                  <button onClick={() => removeCategory(cat.id)} style={btnDanger}>Διαγραφή κατηγορίας</button>
-                </div>
-              </div>
-
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 12 }}>
-                <span style={{ fontSize: 12, opacity: 0.7 }}>Φωτογραφίες κατηγορίας (έως 3):</span>
-                {(cat.photos || []).map((ph, i) => (
-                  <div key={i} style={{ position: "relative", width: 56, height: 56 }}>
-                    <img src={ph.src} alt="" style={{ width: 56, height: 56, objectFit: "cover", borderRadius: 6, border: "1px solid var(--line)" }} />
-                    <button onClick={() => removeCategoryPhoto(cat.id, i)} title="Αφαίρεση" style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: 10, border: "none", background: "#B5524A", color: "#fff", fontSize: 11, cursor: "pointer", padding: 0 }}>✕</button>
-                  </div>
-                ))}
-                {(cat.photos || []).length < 3 && (
-                  <label style={{ ...btnGhost, padding: "6px 10px", fontSize: 12, cursor: busyImg === "cat-" + cat.id ? "wait" : "pointer" }}>
-                    {busyImg === "cat-" + cat.id ? "..." : "+ Φωτογραφία"}
-                    <input type="file" accept="image/*" style={{ display: "none" }}
-                      onChange={(e) => { addCategoryPhoto(cat.id, e.target.files?.[0]); e.target.value = ""; }} />
-                  </label>
-                )}
-              </div>
-
-              {products.length === 0 && <p style={{ fontSize: 13, opacity: 0.5 }}>Δεν υπάρχουν προϊόντα ακόμα.</p>}
-
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                {products.map((p, pi) => (
-                  <div key={p.id} style={{ display: "grid", gridTemplateColumns: "56px 1fr auto", gap: 12, background: "var(--forest)", border: "1px solid var(--line)", borderRadius: 8, padding: 12 }}>
-                    <div style={{ position: "relative" }}>
-                      <div
-                        onClick={() => fileInputs.current[p.id]?.click()}
-                        style={{ width: 56, height: 56, borderRadius: 6, background: "var(--forest-2)", border: "1px dashed var(--line)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", overflow: "hidden" }}
-                        title="Αλλαγή φωτογραφίας"
-                      >
-                        {busyImg === p.id ? (
-                          <span style={{ fontSize: 10, opacity: 0.6 }}>...</span>
-                        ) : p.image ? (
-                          <img src={p.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                        ) : (
-                          <span style={{ fontSize: 10, opacity: 0.4 }}>φωτό</span>
-                        )}
-                      </div>
-                      <input
-                        ref={(el) => (fileInputs.current[p.id] = el)}
-                        type="file"
-                        accept="image/*"
-                        style={{ display: "none" }}
-                        onChange={(e) => onPickImage(p.id, e.target.files?.[0])}
-                      />
-                    </div>
-
-                    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        <input value={p.name} onChange={(e) => editProduct(p.id, { name: e.target.value })} placeholder="Όνομα" style={{ ...inputStyle, flex: "1 1 180px", fontWeight: 600 }} />
-                      </div>
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        <label style={fieldLabel}>
-                          Τιμή τραπεζιού
-                          <input
-                            type="number" step="0.10" min="0"
-                            value={(p.priceTableCents / 100).toFixed(2)}
-                            onChange={(e) => editProduct(p.id, { priceTableCents: Math.round(parseFloat(e.target.value || 0) * 100) })}
-                            style={{ ...inputStyle, width: 100 }}
-                          />
-                        </label>
-                        <label style={fieldLabel}>
-                          Τιμή διανομής
-                          <input
-                            type="number" step="0.10" min="0"
-                            value={(p.priceDeliveryCents / 100).toFixed(2)}
-                            onChange={(e) => editProduct(p.id, { priceDeliveryCents: Math.round(parseFloat(e.target.value || 0) * 100) })}
-                            style={{ ...inputStyle, width: 100 }}
-                          />
-                        </label>
-                      </div>
-                      <input value={p.note} onChange={(e) => editProduct(p.id, { note: e.target.value })} placeholder="Σημείωση (προαιρετικό)" style={inputStyle} />
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                        <input
-                          value={p.nameEn || ""}
-                          onChange={(e) => editProduct(p.id, { nameEn: e.target.value })}
-                          placeholder={"EN όνομα: " + (defaultEnglish("product", p.name) || "English name (optional)")}
-                          style={{ ...inputStyle, flex: "1 1 180px", fontSize: 12.5 }}
-                        />
-                        <input
-                          value={p.noteEn || ""}
-                          onChange={(e) => editProduct(p.id, { noteEn: e.target.value })}
-                          placeholder={"EN σημείωση: " + (defaultEnglish("note", p.note) || "English note (optional)")}
-                          style={{ ...inputStyle, flex: "2 1 220px", fontSize: 12.5 }}
-                        />
-                      </div>
-                      <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, opacity: 0.8 }}>
-                        <input type="checkbox" checked={p.available} onChange={(e) => editProduct(p.id, { available: e.target.checked })} />
-                        Διαθέσιμο
-                      </label>
-                    </div>
-
-                    <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "center" }}>
-                      <button onClick={() => removeProduct(p.id)} style={btnDangerIcon} title="Διαγραφή">✕</button>
-                      <button onClick={() => moveProduct(p.id, -1)} disabled={pi === 0} title="Πάνω" style={{ ...btnGhost, padding: "3px 8px", opacity: pi === 0 ? 0.3 : 1 }}>↑</button>
-                      <button onClick={() => moveProduct(p.id, 1)} disabled={pi === products.length - 1} title="Κάτω" style={{ ...btnGhost, padding: "3px 8px", opacity: pi === products.length - 1 ? 0.3 : 1 }}>↓</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+          <div className="adm-toolbar">
+            <div style={{ position: "relative", flex: "1 1 220px" }}>
+              <Icon name="search" size={16} style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", opacity: 0.55 }} />
+              <input className="adm-in" style={{ width: "100%", paddingLeft: 34 }} placeholder="Αναζήτηση προϊόντος…" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-          );
-        })}
+            <Switch checked={details} onChange={setDetails} label="Σημειώσεις & αγγλικά" />
+            <button className="adm-btn ghost sm" onClick={() => { const all = data.categories.every((c) => openCats[c.id]); const n = {}; data.categories.forEach((c) => (n[c.id] = !all)); setOpenCats(n); }}>
+              {data.categories.every((c) => openCats[c.id]) ? "Κλείσιμο όλων" : "Άνοιγμα όλων"}
+            </button>
+          </div>
 
-        <div style={{ display: "flex", gap: 8 }}>
-          <input value={newCatName} onChange={(e) => setNewCatName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCategory()} placeholder="Όνομα νέας κατηγορίας" style={inputStyle} />
-          <button onClick={addCategory} className="btn">+ Κατηγορία</button>
-        </div>
+          <div style={{ fontSize: 12.5, color: "var(--a-mute)", margin: "-6px 0 14px" }}>
+            {data.products.length} προϊόντα σε {data.categories.length} κατηγορίες{totalOff ? ` · ${totalOff} μη διαθέσιμα` : ""}. «Τραπέζι» = τιμή καταλόγου · «Διανομή» = τιμή παραγγελίας.
+          </div>
+
+          <div className="adm-stack" style={{ gap: 12 }}>
+            {data.categories.map((cat, ci) => {
+              const all = data.products.filter((p) => p.categoryId === cat.id);
+              const products = filtered ? all.filter((p) => filtered.has(p.id)) : all;
+              if (filtered && products.length === 0) return null;
+              const open = filtered ? true : !!openCats[cat.id];
+              const off = all.filter((p) => !p.available).length;
+              return (
+                <section key={cat.id} className={"adm-card adm-cat" + (open ? " open" : "")}>
+                  <div className="adm-cat-h" onClick={() => !filtered && setOpenCats({ ...openCats, [cat.id]: !open })}>
+                    <Icon name="chev" size={18} style={{ opacity: 0.7, transition: "transform .2s", transform: open ? "rotate(90deg)" : "none" }} />
+                    <h3>{cat.name}</h3>
+                    <span className="adm-pill">{all.length}</span>
+                    {off > 0 && <span className="adm-pill bad">{off} εκτός</span>}
+                    <span style={{ marginLeft: "auto", display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
+                      <button className="adm-btn ghost icon" title="Πάνω" disabled={ci === 0} onClick={() => moveCategory(cat.id, -1)}><Icon name="up" size={16} /></button>
+                      <button className="adm-btn ghost icon" title="Κάτω" disabled={ci === data.categories.length - 1} onClick={() => moveCategory(cat.id, 1)}><Icon name="down" size={16} /></button>
+                      <button className="adm-btn sm" onClick={() => addProduct(cat.id)}><Icon name="plus" size={14} /> Προϊόν</button>
+                    </span>
+                  </div>
+                  {open && (
+                    <div className="adm-cat-b">
+                      <div className="adm-row" style={{ padding: "10px 0", gap: 8 }}>
+                        <input className="adm-in" style={{ width: 200 }} value={cat.name} onChange={(e) => editCategory(cat.id, { name: e.target.value })} title="Όνομα κατηγορίας" />
+                        <input className="adm-in" style={{ width: 200 }} value={cat.nameEn || ""} onChange={(e) => editCategory(cat.id, { nameEn: e.target.value })} placeholder={"EN: " + (defaultEnglish("category", cat.name) || "English name")} />
+                        {(cat.photos || []).map((ph, i) => (
+                          <span key={i} style={{ position: "relative", width: 44, height: 44 }}>
+                            <img src={ph.src} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 10 }} />
+                            <button onClick={() => removeCategoryPhoto(cat.id, i)} title="Αφαίρεση" style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: 10, border: "none", background: "#B5524A", color: "#fff", fontSize: 11, cursor: "pointer", padding: 0 }}>✕</button>
+                          </span>
+                        ))}
+                        {(cat.photos || []).length < 3 && (
+                          <label className="adm-btn ghost sm" style={{ cursor: "pointer" }}>
+                            {busyImg === "cat-" + cat.id ? "…" : "+ Φωτογραφία κατηγορίας"}
+                            <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { addCategoryPhoto(cat.id, e.target.files?.[0]); e.target.value = ""; }} />
+                          </label>
+                        )}
+                        <button className="adm-btn danger sm" style={{ marginLeft: "auto" }} onClick={() => removeCategory(cat.id)}><Icon name="trash" size={14} /> Κατηγορία</button>
+                      </div>
+
+                      {products.length === 0 && <p style={{ fontSize: 13, color: "var(--a-mute)" }}>Δεν υπάρχουν προϊόντα ακόμα.</p>}
+                      {products.length > 0 && (
+                        <div className="adm-prod" style={{ borderBottom: "none", paddingBottom: 0 }}>
+                          <span /><span className="adm-mini-h" style={{ textAlign: "left" }}>Προϊόν</span>
+                          <span className="adm-mini-h">Τραπέζι</span><span className="adm-mini-h del">Διανομή</span><span className="adm-mini-h">Διαθ.</span>
+                        </div>
+                      )}
+                      {products.map((p, pi) => (
+                        <div key={p.id} className={"adm-prod" + (p.available ? "" : " off")}>
+                          <div className="adm-thumb" onClick={() => fileInputs.current[p.id]?.click()} title="Φωτογραφία προϊόντος">
+                            {busyImg === p.id ? "…" : p.image ? <img src={p.image} alt="" /> : "φωτό"}
+                            <input ref={(el) => (fileInputs.current[p.id] = el)} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { onPickImage(p.id, e.target.files?.[0]); e.target.value = ""; }} />
+                          </div>
+                          <input className="adm-in adm-pname" value={p.name} onChange={(e) => editProduct(p.id, { name: e.target.value })} />
+                          <div className="adm-price">{priceIn(p.priceTableCents, (v) => editProduct(p.id, { priceTableCents: v }, true))}</div>
+                          <div className="adm-price del">{priceIn(p.priceDeliveryCents, (v) => editProduct(p.id, { priceDeliveryCents: v }, true))}</div>
+                          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                            <Switch checked={p.available} onChange={(v) => { editProduct(p.id, { available: v }, true); toast(v ? `✓ «${p.name}» διαθέσιμο` : `«${p.name}» εκτός`); }} />
+                            <button className="adm-btn ghost icon adm-mv" title="Πάνω" disabled={pi === 0 || !!filtered} onClick={() => moveProduct(p.id, -1)}><Icon name="up" size={15} /></button>
+                            <button className="adm-btn ghost icon adm-mv" title="Κάτω" disabled={pi === products.length - 1 || !!filtered} onClick={() => moveProduct(p.id, 1)}><Icon name="down" size={15} /></button>
+                            <button className="adm-btn danger icon" title="Διαγραφή" onClick={() => removeProduct(p.id)}><Icon name="trash" size={15} /></button>
+                          </span>
+                          {details && (
+                            <div className="adm-prod-x">
+                              <input className="adm-in" value={p.note || ""} onChange={(e) => editProduct(p.id, { note: e.target.value })} placeholder="Σημείωση / περιγραφή (ΕΛ)" />
+                              <input className="adm-in" value={p.noteEn || ""} onChange={(e) => editProduct(p.id, { noteEn: e.target.value })} placeholder={"EN: " + (defaultEnglish("note", p.note) || "Description")} />
+                              <input className="adm-in" value={p.nameEn || ""} onChange={(e) => editProduct(p.id, { nameEn: e.target.value })} placeholder={"EN όνομα: " + (defaultEnglish("product", p.name) || "English name")} />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+
+          <div className="adm-card" style={{ marginTop: 16 }}>
+            <div className="adm-row">
+              <input className="adm-in" style={{ flex: "1 1 220px" }} value={newCatName} onChange={(e) => setNewCatName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCategory()} placeholder="Όνομα νέας κατηγορίας" />
+              <button onClick={addCategory} className="adm-btn"><Icon name="plus" size={16} /> Κατηγορία</button>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <ExcelImport data={data} onApply={(n) => persist(n, true)} />
+          </div>
         </>}
-      </div>
-    </>
+      </main>
+    </div>
   );
 }
 
 function Centered({ children }) {
-  return <div className="wrap" style={{ paddingTop: 100, textAlign: "center", opacity: 0.7 }}>{children}</div>;
+  return <div className="adm" style={{ display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.75 }}>{children}</div>;
 }
 
 function SaveBadge({ state }) {
   const map = {
-    saving: { text: "Αποθήκευση...", color: "var(--rose-bright)" },
-    saved: { text: "✓ Αποθηκεύτηκε", color: "#8FBF8A" },
-    error: { text: "Απέτυχε η αποθήκευση", color: "#E08A7D" },
+    pending: { text: "● Αλλαγές…", cls: "warn" },
+    saving: { text: "Αποθήκευση…", cls: "warn" },
+    saved: { text: "✓ Αποθηκεύτηκαν όλα", cls: "ok" },
+    error: { text: "✕ Απέτυχε η αποθήκευση", cls: "bad" },
   };
   const cfg = map[state];
-  if (!cfg) return null;
-  return <span style={{ fontSize: 12, color: cfg.color }}>{cfg.text}</span>;
+  if (!cfg) return <span className="adm-pill ok">✓ Αποθήκευση αυτόματα</span>;
+  return <span className={"adm-pill " + cfg.cls}>{cfg.text}</span>;
 }
-
-const inputStyle = {
-  background: "var(--forest-2)",
-  border: "1px solid var(--line)",
-  borderRadius: 6,
-  padding: "8px 10px",
-  fontSize: 13.5,
-  color: "var(--cream)",
-  outline: "none",
-  fontFamily: "inherit",
-};
-
-const fieldLabel = { display: "flex", flexDirection: "column", gap: 4, fontSize: 11, opacity: 0.7 };
-
-const btnGhost = {
-  background: "transparent", border: "1px solid var(--line)", color: "var(--cream)",
-  borderRadius: 6, padding: "6px 12px", fontSize: 12.5, cursor: "pointer",
-};
-
-const btnDanger = {
-  background: "transparent", border: "1px solid var(--line)", color: "#E08A7D",
-  borderRadius: 6, padding: "6px 12px", fontSize: 12.5, cursor: "pointer",
-};
-
-const btnDangerIcon = {
-  background: "transparent", border: "1px solid var(--line)", color: "#E08A7D",
-  borderRadius: 6, width: 30, height: 30, cursor: "pointer",
-};

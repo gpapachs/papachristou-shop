@@ -15,10 +15,13 @@ export default async function handler(req, res) {
       const upcoming = await listReservationsFor(today, addDays(today, 60));
       const pending = upcoming.filter((r) => r.status === "pending").sort((a, b) => (a.res_date + a.res_time).localeCompare(b.res_date + b.res_time));
       const onlineCount = upcoming.filter((r) => r.created_by === "online" && r.status !== "cancelled").length;
+      const todays = upcoming.filter((r) => r.res_date === today && !["cancelled", "noshow"].includes(r.status));
+      const todayCount = todays.length;
+      const todayCovers = todays.reduce((n, r) => n + (Number(r.party_size) || 0), 0);
       const out = {};
       for (const k of EDITABLE) out[k] = settings[k];
       out.online = onlineCfg(settings);
-      return res.status(200).json({ settings: out, closures, pending, onlineCount, today });
+      return res.status(200).json({ settings: out, closures, pending, onlineCount, today, todayCount, todayCovers });
     }
     if (req.method === "POST") {
       const b = req.body || {};

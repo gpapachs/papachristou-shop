@@ -228,7 +228,7 @@ function Row({ left, right }) {
   );
 }
 
-const box = { background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 10, padding: 16, marginBottom: 26 };
+const box = { background: "var(--a-panel)", border: "1px solid var(--a-line)", borderRadius: 16, padding: 16, marginBottom: 0 };
 const toggle = { width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "transparent", border: "none", color: "var(--cream)", fontSize: 15, fontWeight: 700, cursor: "pointer", padding: 0, fontFamily: "inherit" };
 const note = { marginTop: 12, fontSize: 13, lineHeight: 1.5 };
 const th = { background: "#22372A", border: "1px solid var(--line)", padding: "6px 10px", textAlign: "left", whiteSpace: "nowrap" };

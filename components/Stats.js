@@ -55,7 +55,7 @@ export default function Stats() {
 
 function Tile({ label, a, b }) {
   return (
-    <div style={{ background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 10, padding: "14px 16px" }}>
+    <div style={{ background: "var(--a-panel)", border: "1px solid var(--a-line)", borderRadius: 16, padding: "16px 18px" }}>
       <div style={{ fontSize: 12, opacity: 0.65 }}>{label}</div>
       <div style={{ fontSize: 28, fontWeight: 700, color: "var(--rose-bright)", fontVariantNumeric: "tabular-nums" }}>{a}</div>
       <div style={{ fontSize: 12, opacity: 0.65 }}>επισκέψεις · {b} προβολές σελίδων</div>
@@ -64,7 +64,7 @@ function Tile({ label, a, b }) {
 }
 function Box({ title, children }) {
   return (
-    <div style={{ background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 10, padding: 16 }}>
+    <div style={{ background: "var(--a-panel)", border: "1px solid var(--a-line)", borderRadius: 16, padding: 18 }}>
       <h3 style={{ margin: "0 0 12px", fontSize: 15, color: "var(--rose-bright)" }}>{title}</h3>
       {children}
     </div>
