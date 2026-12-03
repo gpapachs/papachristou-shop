@@ -1,0 +1,85 @@
+import { useEffect, useState } from "react";
+import { Card, Switch, SaveBar, toast } from "./ui";
+
+// Ρυθμίσεις online παραγγελιών: τρόποι, περιοχές διανομής, χρόνοι, πληρωμές.
+const toC = (v) => Math.round(parseFloat(String(v).replace(",", ".") || 0) * 100);
+const fromC = (c) => (c == null ? "" : (c / 100).toFixed(2).replace(".", ","));
+
+export default function OrderSettings() {
+  const [c, setC] = useState(null);
+  const [orig, setOrig] = useState("");
+  const [meta, setMeta] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/admin/order-settings").then((r) => r.json()).then((j) => { setC(j.cfg); setOrig(JSON.stringify(j.cfg)); setMeta({ viva: j.viva, demo: j.vivaDemo }); });
+  }, []);
+  if (!c) return <p style={{ opacity: 0.6 }}>Φόρτωση…</p>;
+  const dirty = JSON.stringify(c) !== orig;
+  const set = (p) => setC({ ...c, ...p });
+  const setZone = (i, p) => set({ zones: c.zones.map((z, j) => (j === i ? { ...z, ...p } : z)) });
+
+  async function save() {
+    setSaving(true);
+    try {
+      const r = await fetch("/api/admin/order-settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(c) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Σφάλμα");
+      setOrig(JSON.stringify(c)); toast("✓ Οι ρυθμίσεις παραγγελιών αποθηκεύτηκαν");
+    } catch (e) { toast("Απέτυχε: " + e.message, "bad"); }
+    setSaving(false);
+  }
+
+  return (
+    <div className="adm-stack">
+      <SaveBar dirty={dirty} saving={saving} onSave={save} onReset={() => setC(JSON.parse(orig))} />
+
+      <div className="adm-grid">
+        <Card title="Βασικά" sub="Το ωράριο παραγγελιών ακολουθεί το ωράριο του καταστήματος (καρτέλα Κρατήσεις → ωράριο / έκτακτο / κλειστές μέρες).">
+          <div className="adm-stack" style={{ gap: 12 }}>
+            <Switch checked={c.enabled} onChange={(v) => set({ enabled: v })} label={<b>Ανοιχτές online παραγγελίες</b>} />
+            <Switch checked={c.pickup} onChange={(v) => set({ pickup: v })} label="Παραλαβή από το κατάστημα" />
+            <Switch checked={c.delivery} onChange={(v) => set({ delivery: v })} label="Διανομή" />
+            <Switch checked={c.allow_schedule} onChange={(v) => set({ allow_schedule: v })} label="Ο πελάτης μπορεί να διαλέξει ώρα αργότερα σήμερα" />
+          </div>
+        </Card>
+
+        <Card title="Πληρωμές" sub={meta.viva ? (meta.demo ? "Το Viva είναι συνδεδεμένο σε ΔΟΚΙΜΑΣΤΙΚΗ λειτουργία (demo) — δεν χρεώνονται αληθινές κάρτες." : "✓ Το Viva είναι συνδεδεμένο.") : "Το Viva δεν έχει συνδεθεί ακόμα — η κάρτα δεν θα εμφανίζεται μέχρι να μπουν τα κλειδιά στο Vercel."}>
+          <div className="adm-stack" style={{ gap: 12 }}>
+            <Switch checked={c.card} onChange={(v) => set({ card: v })} label="Κάρτα online (Viva)" />
+            <Switch checked={c.cash} onChange={(v) => set({ cash: v })} label="Μετρητά στην παραλαβή / στον διανομέα" />
+          </div>
+        </Card>
+
+        <Card title="Χρόνοι">
+          <div className="adm-grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <label className="adm-lbl">Ετοιμασία για παραλαβή (λεπτά)<input className="adm-in" type="number" min="5" value={c.prep_min} onChange={(e) => set({ prep_min: Number(e.target.value) })} /></label>
+            <label className="adm-lbl">Χρόνος διανομής (λεπτά)<input className="adm-in" type="number" min="5" value={c.delivery_time_min} onChange={(e) => set({ delivery_time_min: Number(e.target.value) })} /></label>
+            <label className="adm-lbl">Τελευταία παραγγελία πριν κλείσει (λεπτά)<input className="adm-in" type="number" min="0" value={c.last_before_close_min} onChange={(e) => set({ last_before_close_min: Number(e.target.value) })} /></label>
+            <label className="adm-lbl">Ελάχιστη για παραλαβή (€)<input className="adm-in" inputMode="decimal" defaultValue={fromC(c.pickup_min_cents)} onBlur={(e) => set({ pickup_min_cents: toC(e.target.value) })} /></label>
+          </div>
+        </Card>
+
+        <Card title="Μήνυμα στη σελίδα παραγγελίας">
+          <div className="adm-stack" style={{ gap: 8 }}>
+            <textarea className="adm-in" rows={2} placeholder="π.χ. Δωρεάν διανομή για παραγγελίες άνω των 15 €" value={c.note || ""} onChange={(e) => set({ note: e.target.value })} />
+            <textarea className="adm-in" rows={2} placeholder="English" value={c.note_en || ""} onChange={(e) => set({ note_en: e.target.value })} />
+          </div>
+        </Card>
+      </div>
+
+      <Card title={`Περιοχές διανομής (${c.zones.length})`} sub="Ο πελάτης διαλέγει περιοχή· η καθεμία έχει δικό της κόστος, ελάχιστη παραγγελία και (προαιρετικά) δωρεάν διανομή πάνω από ένα ποσό.">
+        <div className="adm-zone adm-zone-h"><span>Περιοχή</span><span>Κόστος €</span><span>Ελάχιστη €</span><span>Δωρεάν από €</span><span /></div>
+        {c.zones.map((z, i) => (
+          <div key={i} className="adm-zone">
+            <input className="adm-in" value={z.name} onChange={(e) => setZone(i, { name: e.target.value })} placeholder="π.χ. Κέντρο" />
+            <input className="adm-in" inputMode="decimal" defaultValue={fromC(z.fee_cents)} onBlur={(e) => setZone(i, { fee_cents: toC(e.target.value) })} />
+            <input className="adm-in" inputMode="decimal" defaultValue={fromC(z.min_cents)} onBlur={(e) => setZone(i, { min_cents: toC(e.target.value) })} />
+            <input className="adm-in" inputMode="decimal" defaultValue={fromC(z.free_above_cents)} placeholder="—" onBlur={(e) => setZone(i, { free_above_cents: e.target.value.trim() ? toC(e.target.value) : null })} />
+            <button className="adm-btn danger icon" onClick={() => set({ zones: c.zones.filter((_, j) => j !== i) })}>✕</button>
+          </div>
+        ))}
+        <button className="adm-btn ghost sm" style={{ marginTop: 10 }} onClick={() => set({ zones: [...c.zones, { name: "", fee_cents: 0, min_cents: 1000, free_above_cents: null }] })}>+ Περιοχή</button>
+      </Card>
+    </div>
+  );
+}

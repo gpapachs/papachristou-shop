@@ -1,30 +1,31 @@
-// Το Viva λειτουργεί λίγο διαφορετικά από το Stripe:
-// 1) Όταν καταχωρείς αυτό το URL ως webhook στο Viva dashboard, σου δείχνει
-//    ένα "Verification Key". Το βάζεις στο VIVA_WEBHOOK_VERIFICATION_KEY.
-// 2) Το Viva κάνει ένα GET σε αυτό το URL για να επιβεβαιώσει ότι το ελέγχεις —
-//    πρέπει να απαντήσουμε με { "Key": "<το ίδιο κλειδί>" }.
-// 3) Μετά, για κάθε πληρωμή, το Viva στέλνει POST με τα στοιχεία της συναλλαγής.
-// Έγγραφα: https://developer.viva.com/webhooks-for-payments/
+import { getOrder, updateOrder, bumpCustomer } from "../../lib/orders";
 
+// Viva webhook:
+// 1) Στο Viva dashboard (Settings → API Access → Webhooks) βάζεις URL https://psitopoleiopapachristou.gr/api/webhook
+//    και Event «Transaction Payment Created». Το Viva κάνει GET εδώ και περιμένει { Key: <verification key> }.
+// 2) Για κάθε επιτυχημένη πληρωμή στέλνει POST (EventTypeId 1796) → σημειώνουμε την παραγγελία πληρωμένη.
 export default async function handler(req, res) {
   if (req.method === "GET") {
-    return res.status(200).json({ Key: process.env.VIVA_WEBHOOK_VERIFICATION_KEY });
+    return res.status(200).json({ Key: process.env.VIVA_WEBHOOK_VERIFICATION_KEY || "" });
   }
-
   if (req.method === "POST") {
-    const event = req.body;
-
-    // EventTypeId 1796 = Transaction Payment Created (επιτυχής πληρωμή)
-    if (event?.EventTypeId === 1796) {
-      const { OrderCode, Amount, Email, FullName } = event.EventData || {};
-      // ΕΔΩ μπαίνει ό,τι θες να γίνεται όταν επιβεβαιωθεί μια παραγγελία:
-      // π.χ. ειδοποίηση στο κατάστημα (email/SMS/Slack/Telegram),
-      // καταγραφή σε βάση δεδομένων κ.λπ. Προς το παρόν απλώς το καταγράφουμε.
-      console.log("Νέα πληρωμένη παραγγελία:", { OrderCode, Amount, Email, FullName });
+    const ev = req.body || {};
+    try {
+      if (ev.EventTypeId === 1796) {
+        const d = ev.EventData || {};
+        const o = await getOrder({ viva: d.OrderCode });
+        if (o && !o.paid && d.StatusId === "F") {
+          const amountCents = Math.round(Number(d.Amount) * 100);
+          if (amountCents >= o.total_cents) {
+            await updateOrder(o.id, { paid: true, viva_tx_id: d.TransactionId, status: o.status === "awaiting_payment" ? "new" : o.status });
+            if (o.status === "awaiting_payment") await bumpCustomer(o.customer_id, o.total_cents);
+          }
+        }
+      }
+    } catch (e) {
+      console.error("webhook", e);
     }
-
     return res.status(200).json({ received: true });
   }
-
   res.status(405).end();
 }

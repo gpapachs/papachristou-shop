@@ -18,6 +18,8 @@ const P = {
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
   plus: "M12 5v14M5 12h14",
   edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
+  cart: "M3 4h2l2.4 11h11l2-8H6.2M9 20h.01M17 20h.01",
+  users: "M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7M18 14a5 5 0 0 1 4 5v2",
 };
 
 export function Icon({ name, size = 18, style }) {

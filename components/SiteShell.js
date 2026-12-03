@@ -15,6 +15,7 @@ export const NAV = [
   { href: "/fotografies", el: "Φωτογραφίες", en: "Photos" },
   { href: "/kritikes", el: "Κριτικές", en: "Reviews" },
   { href: "/kratisi", el: "Online κράτηση", en: "Book online", hot: true },
+  { href: "/paraggelia", el: "Παραγγελία online", en: "Order online", hot: true, orders: true },
   { href: "/topothesia", el: "Πού θα μας βρείτε", en: "Find us" },
 ];
 
@@ -59,8 +60,8 @@ export default function SiteShell({ lang, site, children }) {
         <button className="sh-close" onClick={() => setOpen(false)} aria-label={lang === "en" ? "Close" : "Κλείσιμο"}>✕</button>
         <a href="/" className="sh-logo"><img src="/katalogos/logo-light.svg" alt={SHOP.name} /></a>
         <nav className="sh-nav">
-          {NAV.map((n) => (
-            <a key={n.href} href={n.href} className={(path === n.href || (path === "/menu" && n.href === "/katalogos") ? "on" : "") + (n.hot ? " hot" : "")} aria-current={path === n.href ? "page" : undefined}>
+          {NAV.filter((n) => !n.orders || (site && site.ordersOn) || path.startsWith("/paraggelia")).map((n) => (
+            <a key={n.href} href={n.href} className={(path === n.href || (n.href === "/paraggelia" && path.startsWith("/paraggelia")) || (path === "/menu" && n.href === "/katalogos") ? "on" : "") + (n.hot ? " hot" : "")} aria-current={path === n.href ? "page" : undefined}>
               {lang === "en" ? n.en : n.el}
             </a>
           ))}

@@ -6,6 +6,9 @@ import SiteEditor from "../components/SiteEditor";
 import Stats from "../components/Stats";
 import ResSettings from "../components/ResSettings";
 import Dashboard from "../components/admin/Dashboard";
+import OrdersBoard from "../components/admin/OrdersBoard";
+import OrderSettings from "../components/admin/OrderSettings";
+import Customers from "../components/admin/Customers";
 import { Icon, Switch, Toasts, toast } from "../components/admin/ui";
 import VersionTag from "../components/VersionTag";
 import { defaultEnglish } from "../lib/i18n";
@@ -63,9 +66,11 @@ function Apps() {
 
 const TABS = [
   ["home", "Αρχική", "home", "Τα βασικά της ημέρας με μια ματιά."],
+  ["orders", "Παραγγελίες", "cart", "Online παραγγελίες: νέες με ήχο, αποδοχή, εκτύπωση. Αφήστε την ανοιχτή σε PC/tablet του καταστήματος."],
   ["menu", "Μενού & τιμές", "menu", "Προϊόντα, τιμές, διαθεσιμότητα και φωτογραφίες. Οι αλλαγές αποθηκεύονται αυτόματα."],
   ["res", "Κρατήσεις", "res", "Online κρατήσεις, ωράριο, κλειστές μέρες. Κοινές ρυθμίσεις με την εφαρμογή Κρατήσεων."],
   ["site", "Ιστοσελίδα", "site", "Κείμενα, ανακοίνωση, φωτογραφίες, κριτικές και εικονίδια."],
+  ["customers", "Πελάτες", "users", "Πελάτες online παραγγελιών, ιστορικό και σημειώσεις."],
   ["stats", "Στατιστικά", "stats", "Επισκέψεις στην ιστοσελίδα (χωρίς cookies)."],
   ["apps", "Εφαρμογές", "apps", "Οι υπόλοιπες εφαρμογές του καταστήματος."],
 ];
@@ -82,6 +87,8 @@ export default function Admin() {
   const [busyImg, setBusyImg] = useState(null);
   const [tab, setTab] = useState("home");
   const [pending, setPending] = useState(0);
+  const [newOrders, setNewOrders] = useState(0);
+  const [ordTab, setOrdTab] = useState("board");
   const [q, setQ] = useState("");
   const [openCats, setOpenCats] = useState({});
   const [details, setDetails] = useState(false);
@@ -271,6 +278,7 @@ export default function Admin() {
             <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
               <Icon name={icon} />{label}
               {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
+              {k === "orders" && newOrders > 0 && <span className="adm-badge">{newOrders}</span>}
             </button>
           ))}
         </nav>
@@ -283,10 +291,11 @@ export default function Admin() {
       </aside>
 
       <nav className="adm-mbar">
-        {TABS.filter((t) => t[0] !== "apps").map(([k, label, icon]) => (
+        {TABS.map(([k, label, icon]) => (
           <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
             <Icon name={icon} />{label.split(" ")[0]}
             {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
+            {k === "orders" && newOrders > 0 && <span className="adm-badge">{newOrders}</span>}
           </button>
         ))}
       </nav>
@@ -302,6 +311,16 @@ export default function Admin() {
         </div>
 
         {tab === "home" && <Dashboard go={go} onPending={setPending} />}
+        {tab === "orders" && (
+          <>
+            <div className="adm-row" style={{ gap: 6, marginBottom: 14 }}>
+              <button className={"adm-btn sm " + (ordTab === "board" ? "" : "ghost")} onClick={() => setOrdTab("board")}>Οθόνη παραγγελιών</button>
+              <button className={"adm-btn sm " + (ordTab === "settings" ? "" : "ghost")} onClick={() => setOrdTab("settings")}>Ρυθμίσεις</button>
+            </div>
+            {ordTab === "board" ? <OrdersBoard onNew={setNewOrders} /> : <OrderSettings />}
+          </>
+        )}
+        {tab === "customers" && <Customers />}
         {tab === "site" && <SiteEditor />}
         {tab === "res" && <ResSettings />}
         {tab === "stats" && <Stats />}
