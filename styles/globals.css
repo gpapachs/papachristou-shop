@@ -632,7 +632,7 @@ html,body{overflow-x:hidden; max-width:100%;}
 .od-btn.ghost{background:rgba(255,255,255,.08); border:1px solid var(--line); color:var(--cream);}
 .od-btn:disabled{opacity:.5; cursor:not-allowed;}
 .od-form{display:flex; flex-direction:column; gap:16px;}
-.od-form fieldset{border:1px solid var(--line); border-radius:18px; padding:14px 16px 16px; margin:0; background:rgba(0,0,0,.12);}
+.od-form fieldset{min-width:0; border:1px solid var(--line); border-radius:18px; padding:14px 16px 16px; margin:0; background:rgba(0,0,0,.12);}
 .od-form legend{font-family:var(--font-head); font-weight:700; color:var(--rose-bright); padding:0 6px; font-size:16px;}
 .od-back{align-self:flex-start; background:none; border:none; color:var(--rose-bright); cursor:pointer; font-size:14px; padding:0; text-decoration:underline;}
 .od-seg{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px;}
