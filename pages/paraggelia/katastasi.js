@@ -21,6 +21,7 @@ const L = {
     awaitingText: "Η παραγγελία ΔΕΝ στάλθηκε στο κατάστημα γιατί η πληρωμή δεν ολοκληρώθηκε. Κάνε ξανά την παραγγελία ή πάρε μας τηλέφωνο.",
     newText: "Η παραγγελία έφτασε στο κατάστημα. Η σελίδα ενημερώνεται μόνη της.", again: "Νέα παραγγελία", call: "Πάρε μας τηλέφωνο",
     notFound: "Δεν βρέθηκε η παραγγελία.",
+    accTitle: "Θες λογαριασμό; Μόνο email και κωδικός", accSub: "Την επόμενη φορά τα στοιχεία σου θα είναι έτοιμα και θα βλέπεις το ιστορικό σου.", accPw: "Κωδικός (6+ χαρακτήρες)", accBtn: "Δημιουργία", accDone: "Ο λογαριασμός σου είναι έτοιμος.", myAcc: "Ο λογαριασμός μου →",
   },
   en: {
     title: "Your order", no: "Order", awaiting_payment: "Payment not completed", new: "We got it!", accepted: "Being prepared",
@@ -31,6 +32,7 @@ const L = {
     awaitingText: "The order was NOT sent to the shop because the payment was not completed. Please order again or call us.",
     newText: "Your order reached the shop. This page updates automatically.", again: "New order", call: "Call us",
     notFound: "Order not found.",
+    accTitle: "Want an account? Just email and password", accSub: "Next time your details will be ready and you'll see your order history.", accPw: "Password (6+ characters)", accBtn: "Create", accDone: "Your account is ready.", myAcc: "My account →",
   },
 };
 
@@ -38,12 +40,15 @@ export default function Status({ site, lang }) {
   const t = L[lang] || L.el;
   const [o, setO] = useState(null);
   const [err, setErr] = useState("");
+  const [me, setMe] = useState(undefined);
+  const [acc, setAcc] = useState({ email: "", password: "", msg: "", busy: false });
 
   useEffect(() => {
     const id = new URLSearchParams(location.search).get("id");
     let stop = false;
     const load = () => fetch("/api/orders/" + id).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); if (!stop) setO(j); }).catch((e) => setErr(t.notFound));
     load();
+    fetch("/api/account/me").then((r) => r.json()).then((j) => setMe(j.me)).catch(() => setMe(null));
     const iv = setInterval(load, 15000);
     return () => { stop = true; clearInterval(iv); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,6 +88,24 @@ export default function Status({ site, lang }) {
               {o.delivery_fee_cents > 0 && <div className="od-sum"><span>{t.fee}</span><span>{formatPrice(o.delivery_fee_cents, lang)}</span></div>}
               <div className="od-sum od-total"><span>{t.total}</span><span>{formatPrice(o.total_cents, lang)}</span></div>
             </div>
+            {me === null && o.status !== "awaiting_payment" && (
+              <form className="od-acc" style={{ marginTop: 18 }} onSubmit={async (e) => {
+                e.preventDefault(); setAcc({ ...acc, busy: true, msg: "" });
+                const r = await fetch("/api/account/claim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ order_id: o.id, email: acc.email, password: acc.password }) });
+                const j = await r.json().catch(() => ({}));
+                if (r.ok) { setMe({}); } else setAcc({ ...acc, busy: false, msg: j.error || "Σφάλμα" });
+              }}>
+                <b style={{ fontSize: 16 }}>{t.accTitle}</b>
+                <small className="od-muted">{t.accSub}</small>
+                <div className="od-fields" style={{ marginTop: 6 }}>
+                  <input type="email" required placeholder="Email" value={acc.email} onChange={(e) => setAcc({ ...acc, email: e.target.value })} className="od-l grow" style={{ flex: "1 1 200px" }} />
+                  <input type="password" required minLength={6} placeholder={t.accPw} value={acc.password} onChange={(e) => setAcc({ ...acc, password: e.target.value })} className="od-l grow" style={{ flex: "1 1 160px" }} />
+                  <button className="od-btn sm" disabled={acc.busy}>{t.accBtn}</button>
+                </div>
+                {acc.msg && <div className="od-err">{acc.msg}</div>}
+              </form>
+            )}
+            {me && me !== undefined && Object.keys(me).length === 0 && <p className="od-muted" style={{ marginTop: 14 }}>✓ {t.accDone} <a href="/logariasmos" className="od-link">{t.myAcc}</a></p>}
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
               <a className="od-btn" href="/paraggelia">{t.again}</a>
               <a className="od-btn ghost" href={"tel:+30" + SHOP.phone}>☎ {t.call}</a>

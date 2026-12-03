@@ -3,6 +3,7 @@ import { athensNow } from "../../../lib/booking";
 import {
   getOrderSettings, orderWindow, priceOrder, normPhone, validPhone, newCode, upsertCustomer,
   insertOrder, updateOrder, bumpCustomer, custFromReq, getCustomer, publicOrder,
+  hashPw, findCustomerByEmail, updateCustomer, custCookie,
 } from "../../../lib/orders";
 import { createVivaPayment, vivaConfigured } from "../../../lib/viva";
 import { geocode } from "../../../lib/deliveryman";
@@ -69,7 +70,20 @@ export default async function handler(req, res) {
 
     const menu = await getMenu();
     const priced = priceOrder(menu, b.items, cfg, method, address && address.area);
-    const customerId = await upsertCustomer({ customerId: custFromReq(req), phone, name, email, address });
+    const loggedIn = custFromReq(req);
+    if (b.create_account && !loggedIn) {
+      if (!email) return res.status(400).json({ error: "Για λογαριασμό χρειάζεται email." });
+      if (String(b.password || "").length < 6) return res.status(400).json({ error: "Ο κωδικός του λογαριασμού θέλει τουλάχιστον 6 χαρακτήρες." });
+      if (await findCustomerByEmail(email)) return res.status(400).json({ error: "Υπάρχει ήδη λογαριασμός με αυτό το email — κάνε σύνδεση ή ξεκλίκαρε τη δημιουργία λογαριασμού." });
+    }
+    const customerId = await upsertCustomer({ customerId: loggedIn, phone, name, email, address });
+    if (b.create_account && !loggedIn) {
+      const c = await getCustomer(customerId);
+      if (c && !c.pw_hash) {
+        await updateCustomer(customerId, { email: email.toLowerCase(), pw_hash: hashPw(b.password) });
+        res.setHeader("Set-Cookie", custCookie(customerId));
+      }
+    }
     const code = await newCode();
 
     let order = await insertOrder({

@@ -38,7 +38,8 @@ const T = {
     you: "Τα στοιχεία σου", name: "Ονοματεπώνυμο", phone: "Κινητό", email: "Email (για την απόδειξη της κάρτας)", notes: "Σχόλια (π.χ. χωρίς κρεμμύδι)",
     pay: "Πληρωμή", card: "Κάρτα online", cardSub: "ασφαλής πληρωμή μέσω Viva", cash: "Μετρητά", cashSubP: "στην παραλαβή", cashSubD: "στον διανομέα",
     place: "Ολοκλήρωση παραγγελίας", placeCard: "Πληρωμή με κάρτα", wait: "Μια στιγμή…",
-    account: "Έχεις λογαριασμό; Σύνδεση", hello: "Γεια σου", myAccount: "Ο λογαριασμός μου",
+    account: "Έχεις λογαριασμό; Σύνδεση",
+    accTitle: "Φτιάξε λογαριασμό (προαιρετικό)", accSub: "Βλέπεις τις παραγγελίες σου, ξαναπαραγγέλνεις με ένα κλικ και δεν ξαναγράφεις διεύθυνση.", accPw: "Κωδικός (τουλάχιστον 6 χαρακτήρες)", hello: "Γεια σου", myAccount: "Ο λογαριασμός μου",
     payFail: "Η πληρωμή με κάρτα δεν ολοκληρώθηκε. Η παραγγελία δεν στάλθηκε — δοκίμασε ξανά ή διάλεξε μετρητά.",
     minOrder: "Ελάχιστη παραγγελία", addMore: "Πρόσθεσε ακόμα",
     terms: "Οι τιμές περιλαμβάνουν ΦΠΑ. Η νόμιμη απόδειξη εκδίδεται από το κατάστημα.",
@@ -56,7 +57,8 @@ const T = {
     you: "Your details", name: "Full name", phone: "Mobile", email: "Email (for the card receipt)", notes: "Notes (e.g. no onion)",
     pay: "Payment", card: "Card online", cardSub: "secure payment via Viva", cash: "Cash", cashSubP: "on pickup", cashSubD: "to the driver",
     place: "Place order", placeCard: "Pay by card", wait: "One moment…",
-    account: "Have an account? Sign in", hello: "Hi", myAccount: "My account",
+    account: "Have an account? Sign in",
+    accTitle: "Create an account (optional)", accSub: "See your orders, reorder in one tap and skip typing your address.", accPw: "Password (at least 6 characters)", hello: "Hi", myAccount: "My account",
     payFail: "The card payment was not completed. Your order was not sent — please try again or choose cash.",
     minOrder: "Minimum order", addMore: "Add",
     terms: "Prices include VAT. The legal receipt is issued by the shop.",
@@ -73,7 +75,7 @@ export default function Order({ data, lang, site, payFail }) {
   const [cart, setCart] = useState({});
   const [step, setStep] = useState("menu"); // menu | checkout
   const [sheet, setSheet] = useState(false); // καλάθι σε κινητό
-  const [f, setF] = useState({ method: "pickup", area: "", street: "", number: "", floor: "", bell: "", when: "", name: "", phone: "", email: "", notes: "", payment: "", website: "" });
+  const [f, setF] = useState({ create_account: false, password: "", method: "pickup", area: "", street: "", number: "", floor: "", bell: "", when: "", name: "", phone: "", email: "", notes: "", payment: "", website: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(payFail ? t.payFail : "");
 
@@ -121,7 +123,7 @@ export default function Order({ data, lang, site, payFail }) {
       const r = await fetch("/api/orders", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          lang, method: f.method, payment: f.payment, name: f.name, phone: f.phone, email: f.email, notes: f.notes, website: f.website,
+          lang, create_account: !cfg.me && f.create_account, password: f.create_account ? f.password : "", method: f.method, payment: f.payment, name: f.name, phone: f.phone, email: f.email, notes: f.notes, website: f.website,
           wanted_at: f.when || null,
           address: isDel ? { street: f.street, number: f.number, area: f.area, floor: f.floor, bell: f.bell } : null,
           items: lines.map((l) => ({ id: l.p.id, qty: l.qty })),
@@ -180,7 +182,7 @@ export default function Order({ data, lang, site, payFail }) {
           <h1>{t.title}</h1>
           <div className="od-headrow">
             {statusPill}
-            {cfg?.me ? <a href="/logariasmos" className="od-link">{t.hello} {cfg.me.name?.split(" ")[0]} · {t.myAccount}</a> : <a href="/logariasmos?next=/paraggelia" className="od-link">{t.account}</a>}
+            {cfg?.me ? <a href="/logariasmos" className="od-link">{t.hello} {cfg.me.name?.split(" ")[0]} · {t.myAccount}</a> : <a href="/logariasmos?next=/paraggelia" className="od-btn ghost sm">👤 {t.signin}</a>}
           </div>
           {cfg && (en ? cfg.note_en || cfg.note : cfg.note) && <p className="od-note">{en ? cfg.note_en || cfg.note : cfg.note}</p>}
           {cfg && !cfg.enabled && (
@@ -279,8 +281,20 @@ export default function Order({ data, lang, site, payFail }) {
                 <div className="od-fields">
                   <label className="od-l grow">{t.name}<input required value={f.name} onChange={(e) => set({ name: e.target.value })} autoComplete="name" /></label>
                   <label className="od-l grow">{t.phone}<input required type="tel" inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} autoComplete="tel" placeholder="69…" /></label>
-                  <label className="od-l full">{t.email}<input type="email" value={f.email} required={f.payment === "card"} onChange={(e) => set({ email: e.target.value })} autoComplete="email" /></label>
+                  <label className="od-l full">{t.email}<input type="email" value={f.email} required={f.payment === "card" || f.create_account} onChange={(e) => set({ email: e.target.value })} autoComplete="email" /></label>
                   <label className="od-l full">{t.notes}<textarea rows={2} value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
+                  {!cfg.me && (
+                    <div className="od-acc">
+                      <label className="od-acc-h">
+                        <input type="checkbox" checked={f.create_account} onChange={(e) => set({ create_account: e.target.checked })} />
+                        <span><b>{t.accTitle}</b><small>{t.accSub}</small></span>
+                      </label>
+                      {f.create_account && (
+                        <label className="od-l full">{t.accPw}<input type="password" minLength={6} required value={f.password} onChange={(e) => set({ password: e.target.value })} autoComplete="new-password" /></label>
+                      )}
+                      <a href="/logariasmos?next=/paraggelia" className="od-link small">{t.account}</a>
+                    </div>
+                  )}
                   <input className="od-hp" tabIndex={-1} autoComplete="off" value={f.website} onChange={(e) => set({ website: e.target.value })} aria-hidden="true" />
                 </div>
               </fieldset>

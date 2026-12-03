@@ -1,6 +1,6 @@
 import {
   hashPw, checkPw, custFromReq, custCookie, getCustomer, findCustomerByEmail, findCustomerByPhone,
-  createCustomer, updateCustomer, listOrders, normPhone, validPhone, publicOrder,
+  createCustomer, updateCustomer, listOrders, normPhone, validPhone, publicOrder, getOrder,
 } from "../../../lib/orders";
 
 // Λογαριασμός πελάτη: register / login / logout / me / update
@@ -55,6 +55,22 @@ export default async function handler(req, res) {
         id = (await createCustomer({ name, email, phone, pw_hash: hashPw(pw) })).id;
       }
       res.setHeader("Set-Cookie", custCookie(id));
+      return res.status(200).json({ ok: true });
+    }
+
+    // Λογαριασμός με ένα κλικ μετά από παραγγελία (στοιχεία από την παραγγελία, μόνο κωδικός)
+    if (action === "claim") {
+      const o = await getOrder({ id: String(b.order_id || "") });
+      if (!o || !o.customer_id || Date.now() - new Date(o.created_at) > 48 * 36e5) return res.status(400).json({ error: "Δεν είναι δυνατό — φτιάξε λογαριασμό από τη σελίδα «Ο λογαριασμός μου»." });
+      const c = await getCustomer(o.customer_id);
+      if (!c) return res.status(400).json({ error: "Σφάλμα." });
+      if (c.pw_hash) return res.status(400).json({ error: "Υπάρχει ήδη λογαριασμός — κάνε σύνδεση." });
+      const email = String(b.email || o.email || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: "Βάλε ένα σωστό email." });
+      if (String(b.password || "").length < 6) return res.status(400).json({ error: "Ο κωδικός θέλει τουλάχιστον 6 χαρακτήρες." });
+      if (await findCustomerByEmail(email)) return res.status(400).json({ error: "Υπάρχει ήδη λογαριασμός με αυτό το email — κάνε σύνδεση." });
+      await updateCustomer(c.id, { email, pw_hash: hashPw(b.password) });
+      res.setHeader("Set-Cookie", custCookie(c.id));
       return res.status(200).json({ ok: true });
     }
 

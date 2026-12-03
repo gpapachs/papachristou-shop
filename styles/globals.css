@@ -689,3 +689,9 @@ html,body{overflow-x:hidden; max-width:100%;}
   .adm-zone{grid-template-columns:1fr 1fr; }
   .adm-zone-h{display:none;}
 }
+.od-acc{flex:1 1 100%; display:flex; flex-direction:column; gap:8px; background:rgba(221,167,162,.09); border:1px dashed rgba(221,167,162,.45); border-radius:14px; padding:12px 14px;}
+.od-acc-h{display:flex; gap:10px; align-items:flex-start; cursor:pointer;}
+.od-acc-h input{width:20px; height:20px; margin-top:2px; accent-color:var(--rose-deep); flex:none;}
+.od-acc-h span{display:flex; flex-direction:column; gap:2px;}
+.od-acc-h small,.od-acc small{opacity:.75; font-size:12.5px;}
+.od-acc input[type=email],.od-acc input[type=password]{background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:10px; padding:11px 12px; font-size:15px; color:var(--cream); font-family:inherit; outline:none; min-width:0;}
