@@ -181,7 +181,7 @@ export default function Order({ data, lang, site, payFail }) {
           </div>
           {cfg && (en ? cfg.note_en || cfg.note : cfg.note) && <p className="od-note">{en ? cfg.note_en || cfg.note : cfg.note}</p>}
           {cfg && !cfg.enabled && (
-            <div className="od-off">{t.off} <a href={"tel:+30" + SHOP.phone} className="od-btn sm">☎ {SHOP.phone}</a></div>
+            <div className="od-off"><span style={{ flex: "1 1 220px", minWidth: 0 }}>{t.off}</span> <a href={"tel:+30" + SHOP.phone} className="od-btn sm">☎ {SHOP.phone}</a></div>
           )}
           {err && step === "menu" && <div className="od-err">{err}</div>}
         </header>

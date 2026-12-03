@@ -588,7 +588,7 @@ html,body{overflow-x:hidden; max-width:100%;}
 }
 
 /* ======================= ONLINE ΠΑΡΑΓΓΕΛΙΑ ======================= */
-.od-wrap{max-width:1120px; margin:0 auto; padding:26px 22px 120px;}
+.od-wrap{width:100%; max-width:1120px; margin:0 auto; padding:26px 22px 120px;}
 .od-head h1{font-family:var(--font-head); font-size:clamp(1.8rem,4vw,2.5rem); margin:4px 0 10px;}
 .od-kicker{font-size:12px; letter-spacing:.16em; color:var(--rose-bright); font-weight:700;}
 .od-headrow{display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-bottom:8px;}
