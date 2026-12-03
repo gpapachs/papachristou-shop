@@ -90,29 +90,45 @@ export function Gallery({ site, lang }) {
 }
 
 export function Reviews({ site, lang }) {
+  const en = lang === "en";
   const reviews = (site.reviews || []).filter((r) => r && r.text);
   return (
     <section className="st-sec">
-      {site.rating && (
-        <a className="st-rating" href={SHOP.maps} target="_blank" rel="noreferrer">
-          <b>{site.rating}</b> <Stars n={parseFloat(String(site.rating).replace(",", "."))} />
-          {site.ratingCount && <span> · {site.ratingCount} {lang === "en" ? "reviews on Google" : "κριτικές στο Google"}</span>}
-        </a>
-      )}
-      <div className="st-reviews">
+      <div className="rv-top">
+        {site.rating && <span className="rv-score">{site.rating}</span>}
+        {site.rating && <Stars n={parseFloat(String(site.rating).replace(",", "."))} />}
+        {site.ratingCount && <span className="rv-count">{site.ratingCount} {en ? "reviews on Google" : "κριτικές στο Google"}</span>}
+        <div className="st-cta">
+          <a className="st-btn" href={SHOP.maps} target="_blank" rel="noreferrer">{en ? "Read them all" : "Δες τις όλες"}</a>
+        </div>
+      </div>
+
+      <div className="rv-list">
         {reviews.map((r, i) => (
-          <figure key={i} className="st-review">
-            <Stars n={r.stars} />
-            <blockquote>{r.text}</blockquote>
-            <figcaption>— {r.name}</figcaption>
-          </figure>
+          <article key={i} className="rv">
+            <div className="rv-av" aria-hidden="true">{(r.name || "?").trim().charAt(0).toUpperCase()}</div>
+            <div className="rv-head">
+              <span className="rv-name">{r.name}</span>
+              <Stars n={r.stars} />
+              <span className="rv-meta">{r.date ? r.date + " · " : ""}Google</span>
+            </div>
+            <p className="rv-text">{r.text}</p>
+          </article>
         ))}
       </div>
-      <div className="st-links-row">
-        <a className="st-more" href={SHOP.maps} target="_blank" rel="noreferrer">{lang === "en" ? "All reviews on Google" : "Όλες οι κριτικές στο Google"} →</a>
-        <a className="st-more" href={SHOP.tripadvisor} target="_blank" rel="noreferrer">{lang === "en" ? "Our reviews on Tripadvisor" : "Οι κριτικές μας στο Tripadvisor"} →</a>
+
+      <div className="rv-more">
+        <a className="st-btn st-btn-main" href={SHOP.googleReview} target="_blank" rel="noreferrer">{en ? "Write a review on Google" : "Γράψε κριτική στο Google"}</a>
+        <a className="st-btn" href={SHOP.tripadvisorReview} target="_blank" rel="noreferrer">{en ? "Write a review on Tripadvisor" : "Γράψε κριτική στο Tripadvisor"}</a>
+        <a className="st-btn" href={SHOP.tripadvisor} target="_blank" rel="noreferrer">{en ? "Our Tripadvisor page" : "Η σελίδα μας στο Tripadvisor"}</a>
       </div>
-      <ReviewUs lang={lang} />
+
+      <div className="rv-social">
+        <span>{en ? "Find us on" : "Βρες μας στα social:"}</span>
+        <a href={SHOP.facebook} target="_blank" rel="noreferrer">Facebook</a>
+        <a href={SHOP.instagram} target="_blank" rel="noreferrer">Instagram</a>
+        <a href={SHOP.tiktok} target="_blank" rel="noreferrer">TikTok</a>
+      </div>
     </section>
   );
 }

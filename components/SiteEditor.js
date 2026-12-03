@@ -160,8 +160,9 @@ export default function SiteEditor() {
           <div key={i} style={{ background: "var(--forest)", border: "1px solid var(--line)", borderRadius: 8, padding: 10, marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ display: "flex", gap: 8 }}>
               <input style={{ ...inp, flex: 1 }} value={r.name} placeholder="Όνομα" onChange={(e) => setIn("reviews", i, { name: e.target.value })} />
+              <input style={{ ...inp, width: 150 }} value={r.date || ""} placeholder="π.χ. Νοέμβριος 2026" onChange={(e) => setIn("reviews", i, { date: e.target.value })} />
               <select style={{ ...inp, width: 80 }} value={r.stars || 5} onChange={(e) => setIn("reviews", i, { stars: Number(e.target.value) })}>
-                {[5, 4, 3].map((n) => <option key={n} value={n}>{n} ★</option>)}
+                {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}
               </select>
               <button style={ghostSm} onClick={() => move("reviews", i, -1)}>↑</button>
               <button style={ghostSm} onClick={() => move("reviews", i, 1)}>↓</button>

@@ -12,8 +12,8 @@ const LOOKS = [
 ];
 
 const FONTS = [
-  { id: "", name: "Τωρινή", desc: "Fraunces / Karla. Δεν έχουν ελληνικά, οπότε τα ελληνικά βγαίνουν με γραμματοσειρά του κινητού.", fam: "'Fraunces', serif", style: "italic" },
-  { id: "logo", name: "Του λογότυπου", desc: "Roboto Slab — ίδια ή σχεδόν ίδια με το «ΠΑΠΑΧΡΗΣΤΟΥ» του λογότυπου. Κείμενα σε Commissioner.", fam: "'Roboto Slab', serif", style: "normal" },
+  { id: "", name: "Του λογότυπου (τωρινή)", desc: "Roboto Slab — ίδια ή σχεδόν ίδια με το «ΠΑΠΑΧΡΗΣΤΟΥ» του λογότυπου. Κείμενα σε Commissioner.", fam: "'Roboto Slab', serif", style: "normal" },
+  { id: "fraunces", name: "Παλιά", desc: "Fraunces / Karla. Δεν έχουν ελληνικά, οπότε τα ελληνικά βγαίνουν με γραμματοσειρά του κινητού.", fam: "'Fraunces', serif", style: "italic" },
   { id: "classic", name: "Κλασική πλάγια", desc: "Literata πλάγια για τίτλους, Commissioner για κείμενο. Κομψή, «ταβέρνα με παράδοση».", fam: "'Literata', serif", style: "italic" },
   { id: "didot", name: "Ελληνική Didot", desc: "GFS Didot — κλασικά ελληνικά γράμματα, όπως σε παλιά βιβλία και ταμπέλες.", fam: "'GFS Didot', serif", style: "normal" },
   { id: "modern", name: "Μοντέρνα", desc: "Commissioner παντού — καθαρή, σύγχρονη, χωρίς πατούρες.", fam: "'Commissioner', sans-serif", style: "normal" },
