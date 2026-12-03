@@ -79,7 +79,10 @@ export default function Order({ data, lang, site, payFail }) {
 
   useEffect(() => {
     try { const c = JSON.parse(localStorage.getItem(CART_KEY) || "{}"); if (c && typeof c === "object") setCart(c); } catch {}
+    const preview = new URLSearchParams(location.search).get("preview") === "1";
     fetch("/api/orders").then((r) => r.json()).then((c) => {
+      // ?preview=1: δοκιμή της σελίδας πριν ανοίξουν οι παραγγελίες (ο server δεν δέχεται παραγγελία)
+      if (preview && !c.enabled) c = { ...c, enabled: true, open: true, preview: true, slots: ["20:00", "20:15", "20:30"] };
       setCfg(c);
       setF((x) => ({
         ...x,
