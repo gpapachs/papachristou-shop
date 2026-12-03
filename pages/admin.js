@@ -33,6 +33,29 @@ function resizeImageFile(file, maxWidth = 800, quality = 0.7) {
   });
 }
 
+// Οι υπόλοιπες εφαρμογές του καταστήματος (η καθεμία με δικό της login).
+const APPS = [
+  { name: "Κρατήσεις", url: "https://kratiseis.psitopoleiopapachristou.gr/", short: "/kratiseis", desc: "Βιβλίο κρατήσεων, τραπέζια, αιτήματα online, SMS." },
+  { name: "Έσοδα – Έξοδα", url: "https://kratiseis.psitopoleiopapachristou.gr/esoda-exoda/", short: "/esoda", desc: "Έσοδα, έξοδα και ΦΠΑ από το myDATA." },
+  { name: "Κοστολόγηση", url: "https://kostologisi.psitopoleiopapachristou.gr/", short: "/kostologisi", desc: "Υλικά, συνταγές, food cost." },
+  { name: "Παραγγελίες προμηθευτών", url: "https://paraggelies.psitopoleiopapachristou.gr/", short: "/paraggelies", desc: "Καθημερινές παραγγελίες σε προμηθευτές." },
+  { name: "HACCP Logbook", url: "https://haccp.psitopoleiopapachristou.gr/", short: "/haccp", desc: "Θερμοκρασίες ψυγείων και πλάνο καθαρισμού." },
+];
+
+function Apps() {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 12 }}>
+      {APPS.map((a) => (
+        <a key={a.url} href={a.url} target="_blank" rel="noreferrer" style={{ background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 10, padding: 16, display: "flex", flexDirection: "column", gap: 6 }}>
+          <b style={{ color: "var(--rose-bright)", fontSize: 16 }}>{a.name} ↗</b>
+          <span style={{ fontSize: 13, opacity: 0.8 }}>{a.desc}</span>
+          <span style={{ fontSize: 12, opacity: 0.6 }}>psitopoleiopapachristou.gr{a.short}</span>
+        </a>
+      ))}
+    </div>
+  );
+}
+
 export default function Admin() {
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
@@ -244,7 +267,7 @@ export default function Admin() {
         </div>
 
         <div style={{ display: "flex", gap: 6, marginBottom: 22, borderBottom: "1px solid var(--line)" }}>
-          {[["menu", "Μενού & τιμές"], ["site", "Ιστοσελίδα"], ["res", "Κρατήσεις"], ["stats", "Στατιστικά"]].map(([k, label]) => (
+          {[["menu", "Μενού & τιμές"], ["site", "Ιστοσελίδα"], ["res", "Κρατήσεις"], ["stats", "Στατιστικά"], ["apps", "Εφαρμογές"]].map(([k, label]) => (
             <button key={k} onClick={() => setTab(k)}
               style={{ background: "none", border: "none", borderBottom: tab === k ? "2px solid var(--rose-bright)" : "2px solid transparent", color: tab === k ? "var(--rose-bright)" : "var(--cream)", opacity: tab === k ? 1 : 0.7, padding: "10px 14px", fontSize: 15, fontWeight: 700, cursor: "pointer", marginBottom: -1 }}>
               {label}
@@ -255,6 +278,7 @@ export default function Admin() {
         {tab === "site" && <SiteEditor />}
         {tab === "res" && <ResSettings />}
         {tab === "stats" && <Stats />}
+        {tab === "apps" && <Apps />}
 
         {tab === "menu" && <>
         <div style={{ background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 8, padding: "12px 16px", fontSize: 13, opacity: 0.75, marginBottom: 26 }}>
