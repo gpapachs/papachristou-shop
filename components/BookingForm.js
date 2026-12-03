@@ -66,7 +66,9 @@ export default function BookingForm({ lang, phone, telHref }) {
     );
   }
 
-  const days = (cfg.days || []).filter((d) => d.open);
+  const allDays = (cfg.days || []).filter((d) => d.open);
+  const days = allDays.slice(0, 12);
+  const later = allDays.slice(12);
   const label = (d, i) => {
     const dt = new Date(d + "T12:00:00");
     if (d === cfg.days[0].date) return t.today;
@@ -120,6 +122,15 @@ export default function BookingForm({ lang, phone, telHref }) {
           </button>
         ))}
       </div>
+      {later.length > 0 && (
+        <label className="bk-later">
+          {lang === "en" ? "Later date:" : "Άλλη ημερομηνία:"}
+          <select value={later.some((d) => d.date === date) ? date : ""} onChange={(e) => e.target.value && setDate(e.target.value)}>
+            <option value="">—</option>
+            {later.map((d) => <option key={d.date} value={d.date}>{label(d.date)} {sub(d.date)}</option>)}
+          </select>
+        </label>
+      )}
 
       <div className="bk-lbl">{t.party}</div>
       <div className="bk-party">

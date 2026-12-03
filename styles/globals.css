@@ -425,8 +425,8 @@ h1{letter-spacing:-.01em;}
 .bk{background:var(--forest-2); border:1px solid var(--line); border-radius:14px; padding:18px 18px 20px; margin-bottom:22px;}
 .bk-note{margin:0 0 10px; padding:10px 12px; border-radius:8px; background:rgba(201,144,140,.12); font-size:.95rem;}
 .bk-lbl{font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; opacity:.65; margin:14px 0 8px; font-weight:700;}
-.bk-days{display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:thin;}
-.bk-day{flex:none; min-width:68px; display:flex; flex-direction:column; align-items:center; gap:2px; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--forest); color:var(--cream); cursor:pointer; font-family:inherit;}
+.bk-days{display:grid; grid-template-columns:repeat(auto-fill,minmax(62px,1fr)); gap:6px;}
+.bk-day{min-width:0; display:flex; flex-direction:column; align-items:center; gap:2px; padding:9px 10px; border-radius:10px; border:1px solid var(--line); background:var(--forest); color:var(--cream); cursor:pointer; font-family:inherit;}
 .bk-day span{font-size:.8rem; opacity:.7;}
 .bk-day.on,.bk-chip.on{background:var(--rose-deep); border-color:var(--rose-deep); color:#fff;}
 .bk-party,.bk-times{display:flex; flex-wrap:wrap; gap:7px; align-items:center;}
@@ -453,3 +453,14 @@ h1{letter-spacing:-.01em;}
 .bk-title{font-family:var(--font-head); color:var(--rose-bright); margin:0 0 4px; font-size:1.35rem;}
 .bk-off h3{font-family:var(--font-head); color:var(--rose-bright); margin:0 0 6px; font-size:1.35rem;}
 .bk-off p{margin:0 0 14px; line-height:1.6; opacity:.9;}
+
+/* v1.12.2 χωρίς οριζόντια κύλιση */
+html,body{overflow-x:hidden; max-width:100%;}
+.st-book > *, .st-find > *, .st-story > *{min-width:0;}
+.bk{max-width:100%; overflow:hidden;}
+.bk-day b{font-size:.88rem;}
+.bk-later{display:flex; align-items:center; gap:8px; margin-top:8px; font-size:.88rem; opacity:.9; flex-wrap:wrap;}
+.bk-later select{background:var(--forest); color:var(--cream); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-family:inherit; font-size:.95rem; max-width:100%;}
+.bk-chip{min-width:44px; padding:0 10px;}
+.cat-nav{max-width:100%;}
+@media (max-width:999px){ .st-book{grid-template-columns:minmax(0,1fr);} }
