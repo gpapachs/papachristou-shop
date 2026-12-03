@@ -441,3 +441,15 @@ h1{letter-spacing:-.01em;}
 .bk-err{color:#F0A59A; margin:4px 0 0; font-weight:600;}
 .bk-done{text-align:center;}
 .bk-ok{width:54px; height:54px; border-radius:27px; background:#5E9A6A; color:#fff; font-size:28px; display:flex; align-items:center; justify-content:center; margin:4px auto 10px;}
+
+/* v1.12.1 online κράτηση πιο εμφανής */
+.sh-nav a.hot{color:var(--rose-bright); opacity:1;}
+.sh-nav a.hot::after{content:" ●"; font-size:.6em; vertical-align:middle;}
+.sh-book{display:flex; justify-content:center; padding:12px 14px; border-radius:999px; background:var(--rose-deep); color:#fff; text-decoration:none; font-weight:700;}
+.sh-side-foot .sh-call{background:transparent; border:1px solid var(--rose);}
+.sh-bar-r{display:flex; gap:8px; align-items:center;}
+.sh-bar-book{height:38px; padding:0 14px; display:flex; align-items:center; border-radius:19px; background:var(--rose-deep); color:#fff; text-decoration:none; font-weight:700; font-size:.9rem;}
+.sh-bar-tel{background:transparent !important; border:1px solid var(--rose);}
+.bk-title{font-family:var(--font-head); color:var(--rose-bright); margin:0 0 4px; font-size:1.35rem;}
+.bk-off h3{font-family:var(--font-head); color:var(--rose-bright); margin:0 0 6px; font-size:1.35rem;}
+.bk-off p{margin:0 0 14px; line-height:1.6; opacity:.9;}

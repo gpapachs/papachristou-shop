@@ -13,7 +13,7 @@ export const NAV = [
   { href: "/istoria", el: "Η ιστορία μας", en: "Our story" },
   { href: "/fotografies", el: "Φωτογραφίες", en: "Photos" },
   { href: "/kritikes", el: "Κριτικές", en: "Reviews" },
-  { href: "/kratisi", el: "Κράτηση & ωράριο", en: "Booking & hours" },
+  { href: "/kratisi", el: "Online κράτηση", en: "Book online", hot: true },
   { href: "/topothesia", el: "Πού θα μας βρείτε", en: "Find us" },
 ];
 
@@ -46,7 +46,10 @@ export default function SiteShell({ lang, site, children }) {
           <span /><span /><span />
         </button>
         <a href="/" className="sh-bar-logo"><img src="/katalogos/logo-light.svg" alt={SHOP.name} /></a>
-        <a href={tel} className="sh-bar-tel" aria-label={telText}>☎</a>
+        <div className="sh-bar-r">
+          <a href="/kratisi" className="sh-bar-book">{lang === "en" ? "Book" : "Κράτηση"}</a>
+          <a href={tel} className="sh-bar-tel" aria-label={telText}>☎</a>
+        </div>
       </div>
 
       {open && <div className="sh-scrim" onClick={() => setOpen(false)} />}
@@ -56,12 +59,13 @@ export default function SiteShell({ lang, site, children }) {
         <a href="/" className="sh-logo"><img src="/katalogos/logo-light.svg" alt={SHOP.name} /></a>
         <nav className="sh-nav">
           {NAV.map((n) => (
-            <a key={n.href} href={n.href} className={path === n.href ? "on" : ""} aria-current={path === n.href ? "page" : undefined}>
+            <a key={n.href} href={n.href} className={(path === n.href ? "on" : "") + (n.hot ? " hot" : "")} aria-current={path === n.href ? "page" : undefined}>
               {lang === "en" ? n.en : n.el}
             </a>
           ))}
         </nav>
         <div className="sh-side-foot">
+          <a href="/kratisi" className="sh-book">{lang === "en" ? "Book a table online" : "Κλείσε τραπέζι online"}</a>
           <a href={tel} className="sh-call">☎ {telText}</a>
           <div className="sh-addr">{lang === "en" ? SHOP.addressEn : SHOP.address}</div>
           <div className="sh-social">

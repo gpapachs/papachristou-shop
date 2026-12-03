@@ -55,7 +55,16 @@ export default function BookingForm({ lang, phone, telHref }) {
     fetch(`/api/booking?date=${date}&party=${party}`).then((r) => r.json()).then((j) => setSlots(j.slots || [])).catch(() => setSlots([]));
   }, [date, party]);
 
-  if (!cfg || !cfg.enabled) return null;
+  if (!cfg) return <div className="bk"><p className="bk-muted">{t.loading}</p></div>;
+  if (!cfg.enabled) {
+    return (
+      <div className="bk bk-off">
+        <h3>{lang === "en" ? "Online booking" : "Online κράτηση"}</h3>
+        <p>{lang === "en" ? "Online booking will open soon. Until then, call us and we will keep a table for you." : "Η online κράτηση ανοίγει σύντομα. Μέχρι τότε πάρτε μας τηλέφωνο να σας κρατήσουμε τραπέζι."}</p>
+        <a className="st-btn st-btn-main" href={telHref}>☎ {lang === "en" ? "Call" : "Κάλεσε"} 2431 600753</a>
+      </div>
+    );
+  }
 
   const days = (cfg.days || []).filter((d) => d.open);
   const label = (d, i) => {
@@ -99,7 +108,8 @@ export default function BookingForm({ lang, phone, telHref }) {
   const maxP = cfg.maxParty || 10;
 
   return (
-    <form className="bk" onSubmit={submit}>
+    <form className="bk" onSubmit={submit} id="online">
+      <h3 className="bk-title">{lang === "en" ? "Book a table online" : "Κλείσε τραπέζι online"}</h3>
       {note && <p className="bk-note">{note}</p>}
 
       <div className="bk-lbl">{t.day}</div>

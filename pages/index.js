@@ -56,8 +56,8 @@ export default function Home({ site, lang }) {
             {intro.map((p, i) => <p key={i}>{p}</p>)}
           </div>
           <div className="st-cta">
-            <a href="/katalogos" className="st-btn st-btn-main">{en ? "See our menu" : "Δες τον κατάλογο"}</a>
-            <a href="/kratisi" className="st-btn">{en ? "Book a table" : "Κράτηση τραπεζιού"}</a>
+            <a href="/katalogos" className="st-btn">{en ? "See our menu" : "Δες τον κατάλογο"}</a>
+            <a href="/kratisi" className="st-btn st-btn-main">{en ? "Book a table online" : "Κλείσε τραπέζι online"}</a>
             <a href={telHref} className="st-btn">☎ {telText}</a>
           </div>
           <div className="hm-social">

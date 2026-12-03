@@ -3,7 +3,7 @@ import { isAuthed } from "../../../lib/auth";
 
 const LABELS = {
   "/": "Αρχική", "/katalogos": "Κατάλογος", "/istoria": "Η ιστορία μας", "/fotografies": "Φωτογραφίες",
-  "/kritikes": "Κριτικές", "/kratisi": "Κράτηση & ωράριο", "/topothesia": "Πού θα μας βρείτε",
+  "/kritikes": "Κριτικές", "/kratisi": "Online κράτηση", "/topothesia": "Πού θα μας βρείτε",
   "/paraggelia": "Παραγγελία", "/demo": "Demo εμφάνισης",
 };
 
