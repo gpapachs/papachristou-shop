@@ -15,7 +15,7 @@ export default function ResSettings() {
   const [err, setErr] = useState("");
   const [newClose, setNewClose] = useState({ day: "", note: "" });
   const [newSpecial, setNewSpecial] = useState({ day: "", open: "12:00", close: "23:59", note: "" });
-  const [newBlock, setNewBlock] = useState({ date: "", from: "", to: "", note: "" });
+  const [newBlock, setNewBlock] = useState({ date: "", date_to: "", from: "", to: "", note: "" });
 
   async function load() {
     try {
@@ -51,7 +51,7 @@ export default function ResSettings() {
 
   const today = d.today;
   const specials = Object.entries(s.special_hours || {}).filter(([k]) => k >= today).sort();
-  const blocks = (s.online.blocked || []).map((b, i) => ({ ...b, i })).filter((b) => b.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  const blocks = (s.online.blocked || []).map((b, i) => ({ ...b, i })).filter((b) => (b.date_to || b.date) >= today).sort((a, b) => a.date.localeCompare(b.date));
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -95,19 +95,20 @@ export default function ResSettings() {
         </Grid>
 
         <h4 style={h4}>Κλειστές online κρατήσεις για συγκεκριμένες μέρες / ώρες</h4>
-        <p style={hint}>Το μαγαζί μένει ανοιχτό· απλώς η ιστοσελίδα δεν δέχεται κρατήσεις τότε. Άφησε τις ώρες κενές για όλη τη μέρα.</p>
+        <p style={hint}>Το μαγαζί μένει ανοιχτό· απλώς η ιστοσελίδα δεν δέχεται κρατήσεις τότε. Βάλε μία μέρα ή διάστημα (Από – Έως). Αν βάλεις ώρες (π.χ. 12:00–18:00), κλείνουν μόνο αυτές οι ώρες κάθε μέρα του διαστήματος· κενές ώρες = όλη τη μέρα.</p>
         {blocks.map((b) => (
           <div key={b.i} style={listRow}>
-            <span><b>{dow(b.date)} {GR(b.date)}</b> · {b.from || b.to ? `${b.from || "αρχή"}–${b.to || "τέλος"}` : "όλη τη μέρα"}{b.note ? " · " + b.note : ""}</span>
+            <span><b>{dow(b.date)} {GR(b.date)}{b.date_to && b.date_to > b.date ? ` – ${dow(b.date_to)} ${GR(b.date_to)}` : ""}</b> · {b.from || b.to ? `${b.from || "αρχή"}–${b.to || "τέλος"}` : "όλη τη μέρα"}{b.note ? " · " + b.note : ""}</span>
             <button style={ghost} onClick={() => setOn({ blocked: s.online.blocked.filter((_, j) => j !== b.i) })}>✕</button>
           </div>
         ))}
         <div style={addRow}>
-          <input type="date" style={inp} value={newBlock.date} min={today} onChange={(e) => setNewBlock({ ...newBlock, date: e.target.value })} />
-          <input type="time" style={inp} value={newBlock.from} onChange={(e) => setNewBlock({ ...newBlock, from: e.target.value })} title="Από" />
-          <input type="time" style={inp} value={newBlock.to} onChange={(e) => setNewBlock({ ...newBlock, to: e.target.value })} title="Έως" />
+          <label style={{ ...row, fontSize: 12 }}>Από<input type="date" style={inp} value={newBlock.date} min={today} onChange={(e) => setNewBlock({ ...newBlock, date: e.target.value, date_to: newBlock.date_to && newBlock.date_to < e.target.value ? e.target.value : newBlock.date_to })} /></label>
+          <label style={{ ...row, fontSize: 12 }} title="Κενό = μόνο μία μέρα">Έως<input type="date" style={inp} value={newBlock.date_to || ""} min={newBlock.date || today} onChange={(e) => setNewBlock({ ...newBlock, date_to: e.target.value })} /></label>
+          <label style={{ ...row, fontSize: 12 }} title="Κενές ώρες = όλη τη μέρα">ώρες<input type="time" style={inp} value={newBlock.from} onChange={(e) => setNewBlock({ ...newBlock, from: e.target.value })} /></label>
+          –<input type="time" style={inp} value={newBlock.to} onChange={(e) => setNewBlock({ ...newBlock, to: e.target.value })} />
           <input style={{ ...inp, flex: 1, minWidth: 140 }} placeholder="Σημείωση (π.χ. εκδήλωση)" value={newBlock.note} onChange={(e) => setNewBlock({ ...newBlock, note: e.target.value })} />
-          <button style={ghost} disabled={!newBlock.date} onClick={() => { setOn({ blocked: [...(s.online.blocked || []), newBlock] }); setNewBlock({ date: "", from: "", to: "", note: "" }); }}>+ Πρόσθεσε</button>
+          <button style={ghost} disabled={!newBlock.date} onClick={() => { setOn({ blocked: [...(s.online.blocked || []), newBlock] }); setNewBlock({ date: "", date_to: "", from: "", to: "", note: "" }); }}>+ Πρόσθεσε</button>
         </div>
       </Box>
 
