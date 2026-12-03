@@ -12,7 +12,7 @@ export default function OrderSettings() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    fetch("/api/admin/order-settings").then((r) => r.json()).then((j) => { setC(j.cfg); setOrig(JSON.stringify(j.cfg)); setMeta({ viva: j.viva, demo: j.vivaDemo }); });
+    fetch("/api/admin/order-settings").then((r) => r.json()).then((j) => { setC(j.cfg); setOrig(JSON.stringify(j.cfg)); setMeta({ viva: j.viva, demo: j.vivaDemo, dm: j.deliveryman }); });
   }, []);
   if (!c) return <p style={{ opacity: 0.6 }}>Φόρτωση…</p>;
   const dirty = JSON.stringify(c) !== orig;
@@ -47,6 +47,13 @@ export default function OrderSettings() {
           <div className="adm-stack" style={{ gap: 12 }}>
             <Switch checked={c.card} onChange={(v) => set({ card: v })} label="Κάρτα online (Viva)" />
             <Switch checked={c.cash} onChange={(v) => set({ cash: v })} label="Μετρητά στην παραλαβή / στον διανομέα" />
+          </div>
+        </Card>
+
+        <Card title="DeliveryMan (διανομείς)" sub={meta.dm ? "✓ Συνδεδεμένο με το DeliveryMan." : "Δεν έχει μπει ακόμα το κλειδί DELIVERYMAN_API_KEY στο Vercel — μέχρι τότε οι διανομές δεν στέλνονται."}>
+          <div className="adm-stack" style={{ gap: 12 }}>
+            <Switch checked={!!c.deliveryman_auto} onChange={(v) => set({ deliveryman_auto: v })} label="Αποστολή στο DeliveryMan αυτόματα με την «Αποδοχή» μιας διανομής" />
+            <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Αν είναι κλειστό, στέλνεις χειροκίνητα με το κουμπί «🛵 DeliveryMan» σε κάθε διανομή. Η ώρα παραλαβής = χρόνος που έδωσες − 15′.</p>
           </div>
         </Card>
 

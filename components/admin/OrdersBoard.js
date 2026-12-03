@@ -176,6 +176,16 @@ export default function OrdersBoard({ onNew }) {
   );
 }
 
+async function sendCourier(o, act) {
+  const v = window.prompt(`Αποστολή #${o.code} στο DeliveryMan.\nΣε πόσα λεπτά θα είναι έτοιμη για παραλαβή;`, String(o.eta_min ? Math.max(0, o.eta_min - 15) : 15));
+  if (v === null) return;
+  const r = await act(o, { action: "courier", ready_in: Number(v) || 0 }, `🛵 #${o.code} στάλθηκε στο DeliveryMan`);
+  if (!r) {
+    const ll = window.prompt("Αν το πρόβλημα είναι η διεύθυνση, επικόλλησε συντεταγμένες από Google Maps (π.χ. 39.5555, 21.7680) ή πάτα Άκυρο:");
+    if (ll) { const [lat, lng] = ll.split(",").map((x) => parseFloat(x)); if (!isNaN(lat) && !isNaN(lng)) act(o, { action: "courier", lat, lng, ready_in: Number(v) || 0 }, `🛵 #${o.code} στάλθηκε στο DeliveryMan`); }
+  }
+}
+
 function OrderCard({ o, act, print, open, toggle, cfg }) {
   const [eta, setEta] = useState(o.method === "delivery" ? cfg.delivery_time_min : cfg.prep_min);
   const next = (NEXT[o.method] || NEXT.pickup)[o.status];
@@ -195,7 +205,19 @@ function OrderCard({ o, act, print, open, toggle, cfg }) {
       {o.notes && <div style={{ fontSize: 13.5, background: "rgba(233,184,114,.12)", borderRadius: 8, padding: "6px 8px", margin: "6px 0" }}>📝 {o.notes}</div>}
       <div style={{ fontSize: 13.5, color: "var(--a-mute)" }}>
         <b style={{ color: "var(--cream)" }}>{o.name}</b> · <a href={"tel:" + o.phone}>{o.phone}</a>
-        {o.method === "delivery" && o.address && <div>📍 {o.address.street} {o.address.number}{o.address.area ? `, ${o.address.area}` : ""}{o.address.floor ? ` · όρ. ${o.address.floor}` : ""}{o.address.bell ? ` · κουδ. ${o.address.bell}` : ""}</div>}
+        {o.method === "delivery" && o.address && (
+          <div>📍 {o.address.street} {o.address.number}{o.address.area ? `, ${o.address.area}` : ""}{o.address.floor ? ` · όρ. ${o.address.floor}` : ""}{o.address.bell ? ` · κουδ. ${o.address.bell}` : ""}
+            {" "}<a href={o.address.lat != null ? `https://www.google.com/maps?q=${o.address.lat},${o.address.lng}` : `https://www.google.com/maps/search/${encodeURIComponent(`${o.address.street} ${o.address.number}, Τρίκαλα`)}`} target="_blank" rel="noreferrer">χάρτης ↗</a>
+            {o.address.lat == null && <span style={{ color: "var(--a-warn)" }}> · δεν εντοπίστηκε στον χάρτη</span>}
+          </div>
+        )}
+        {o.method === "delivery" && o.courier && (
+          <div style={{ marginTop: 4 }}>
+            {o.courier.sent_at
+              ? <span className="adm-pill ok">🛵 Στο DeliveryMan · {hhmm(o.courier.sent_at)}</span>
+              : <span className="adm-pill bad" title={o.courier.error}>DeliveryMan: {o.courier.error}</span>}
+          </div>
+        )}
       </div>
       <div className="adm-row" style={{ justifyContent: "space-between", marginTop: 8 }}>
         <b style={{ fontFamily: "var(--font-head)", fontSize: 18 }}>{eur(o.total_cents)}</b>
@@ -208,6 +230,9 @@ function OrderCard({ o, act, print, open, toggle, cfg }) {
           </select>
         )}
         {next && <button className="adm-btn sm" style={{ flex: 1 }} onClick={() => act(o, { action: "status", status: next, ...(o.status === "new" ? { eta_min: eta } : {}) }, `#${o.code}: ${LABEL[next]}`)}>{BTN[next]}</button>}
+        {o.method === "delivery" && cfg.deliveryman && !(o.courier && o.courier.sent_at) && !["new", "done", "cancelled"].includes(o.status) && (
+          <button className="adm-btn ghost sm" title="Αποστολή στο DeliveryMan" onClick={() => sendCourier(o, act)}>🛵 DeliveryMan</button>
+        )}
         <button className="adm-btn ghost icon" title={o.printed_at ? "Ξανά εκτύπωση" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button>
         {open && <button className="adm-btn danger sm" onClick={() => { const r = window.prompt(`Ακύρωση #${o.code}; Λόγος (προαιρετικό):${o.payment === "card" && o.paid ? "\n\nΠΡΟΣΟΧΗ: πληρώθηκε με κάρτα — η επιστροφή χρημάτων γίνεται από το Viva." : ""}`); if (r !== null) act(o, { action: "status", status: "cancelled", reason: r }, `#${o.code} ακυρώθηκε`); }}>Ακύρωση</button>}
         {!open && <button className="adm-btn ghost icon" title="Περισσότερα" onClick={toggle}>⋯</button>}

@@ -5,6 +5,7 @@ import {
   insertOrder, updateOrder, bumpCustomer, custFromReq, getCustomer, publicOrder,
 } from "../../../lib/orders";
 import { createVivaPayment, vivaConfigured } from "../../../lib/viva";
+import { geocode } from "../../../lib/deliveryman";
 
 // GET  → ρυθμίσεις για τη σελίδα παραγγελίας (ανοιχτά; περιοχές; ώρες; συνδεδεμένος πελάτης)
 // POST → νέα παραγγελία (μετρητά: καταχωρείται αμέσως · κάρτα: πάει στο Viva)
@@ -62,6 +63,8 @@ export default async function handler(req, res) {
         bell: String(a.bell || "").trim().slice(0, 40),
       };
       if (!address.street || !address.number) return res.status(400).json({ error: "Συμπλήρωσε οδό και αριθμό." });
+      const pos = await geocode(address); // για τον διανομέα (DeliveryMan) και το κουμπί χάρτη
+      if (pos) Object.assign(address, pos);
     }
 
     const menu = await getMenu();

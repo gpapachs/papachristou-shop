@@ -1,5 +1,6 @@
 import { isAuthed } from "../../../lib/auth";
 import { listOrders, getOrder, updateOrder, getOrderSettings, saveOrderSettings } from "../../../lib/orders";
+import { sendToDeliveryman, deliverymanConfigured, geocode } from "../../../lib/deliveryman";
 
 // Οθόνη παραγγελιών του καταστήματος
 export default async function handler(req, res) {
@@ -14,7 +15,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         orders: all.filter((o) => o.status !== "awaiting_payment"),
         awaiting: all.filter((o) => o.status === "awaiting_payment").length,
-        cfg: { enabled: cfg.enabled, paused_until: cfg.paused_until, auto_print: cfg.auto_print, prep_min: cfg.prep_min, delivery_time_min: cfg.delivery_time_min },
+        cfg: { enabled: cfg.enabled, paused_until: cfg.paused_until, auto_print: cfg.auto_print, prep_min: cfg.prep_min, delivery_time_min: cfg.delivery_time_min, deliveryman: deliverymanConfigured(), deliveryman_auto: cfg.deliveryman_auto },
         now: new Date().toISOString(),
       });
     }
@@ -39,6 +40,24 @@ export default async function handler(req, res) {
         if (b.status === "cancelled") patch.cancel_reason = String(b.reason || "").slice(0, 200) || null;
         if (b.eta_min) patch.eta_min = Math.max(5, Math.min(240, parseInt(b.eta_min, 10)));
         if (b.status === "done" && o.payment === "cash") patch.paid = true;
+      } else if (b.action === "courier") {
+        // Αποστολή στο DeliveryMan (ή διόρθωση συντεταγμένων πρώτα)
+        let order = o;
+        if (b.lat != null && b.lng != null) {
+          order = await updateOrder(o.id, { address: { ...(o.address || {}), lat: Number(b.lat), lng: Number(b.lng) } });
+        } else if (o.address && o.address.lat == null) {
+          const pos = await geocode(o.address);
+          if (pos) order = await updateOrder(o.id, { address: { ...o.address, ...pos } });
+        }
+        const ready = b.ready_in != null ? Number(b.ready_in) : (o.eta_min ? Math.max(0, o.eta_min - 15) : 15);
+        try {
+          const resp = await sendToDeliveryman(order, ready);
+          const out = await updateOrder(o.id, { courier: { provider: "deliveryman", sent_at: new Date().toISOString(), ready_in: ready, response: resp } });
+          return res.status(200).json({ ok: true, order: out });
+        } catch (e) {
+          await updateOrder(o.id, { courier: { provider: "deliveryman", error: e.message, tried_at: new Date().toISOString() } });
+          return res.status(400).json({ error: e.message });
+        }
       } else if (b.action === "printed") {
         patch.printed_at = new Date().toISOString();
       } else if (b.action === "eta") {
@@ -46,7 +65,19 @@ export default async function handler(req, res) {
       } else {
         return res.status(400).json({ error: "Άγνωστη ενέργεια." });
       }
-      const out = await updateOrder(o.id, patch);
+      let out = await updateOrder(o.id, patch);
+      if (b.action === "status" && b.status === "accepted" && o.method === "delivery" && !(o.courier && o.courier.sent_at)) {
+        const cfg = await getOrderSettings();
+        if (cfg.deliveryman_auto && deliverymanConfigured()) {
+          const ready = out.eta_min ? Math.max(0, out.eta_min - 15) : 15;
+          try {
+            const resp = await sendToDeliveryman(out, ready);
+            out = await updateOrder(o.id, { courier: { provider: "deliveryman", sent_at: new Date().toISOString(), ready_in: ready, response: resp } });
+          } catch (e) {
+            out = await updateOrder(o.id, { courier: { provider: "deliveryman", error: e.message, tried_at: new Date().toISOString() } });
+          }
+        }
+      }
       return res.status(200).json({ ok: true, order: out });
     }
     res.status(405).end();
