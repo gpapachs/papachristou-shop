@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Head from "next/head";
 import { getMenu } from "../lib/store";
 import { formatPrice } from "../lib/format";
@@ -89,6 +89,14 @@ export default function Katalogos({ data, lang }) {
   const t = UI[lang];
   const x = TXT[lang] || TXT.el;
   const [zoom, setZoom] = useState(null);
+  const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    if (!preview) return;
+    const onKey = (e) => e.key === "Escape" && setPreview(null);
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [preview]);
 
   const visibleCats = useMemo(
     () => data.categories.filter((c) => data.products.some((p) => p.categoryId === c.id)),
@@ -144,17 +152,23 @@ export default function Katalogos({ data, lang }) {
                   const name = prodName(p, lang);
                   const note = prodNote(p, lang);
                   return (
-                    <div className={"mn-item" + (p.available ? "" : " off")} key={p.id}>
-                      {p.image && (
-                        <img src={p.image} alt={name} onClick={() => setZoom({ src: p.image, name })} />
-                      )}
+                    <div
+                      className={"mn-item" + (p.available ? "" : " off") + (p.image || note ? " tap" : "")}
+                      key={p.id}
+                      role={p.image || note ? "button" : undefined}
+                      tabIndex={p.image || note ? 0 : undefined}
+                      onClick={() => (p.image || note) && setPreview(p)}
+                      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (p.image || note) && (e.preventDefault(), setPreview(p))}
+                    >
                       <div className="mn-body">
                         <div className="mn-line">
-                          <span className="mn-name">{name}</span>
+                          <span className="mn-name">
+                            {name}
+                            {p.image && <span className="mn-cam" aria-label={lang === "en" ? "photo" : "φωτογραφία"}> ◉</span>}
+                          </span>
                           <span className="mn-dots" aria-hidden="true" />
                           <span className="mn-price">{p.available ? formatPrice(p.priceTableCents, lang) : t.unavailable}</span>
                         </div>
-                        {note && <div className="mn-note">{note}</div>}
                       </div>
                     </div>
                   );
@@ -196,6 +210,22 @@ export default function Katalogos({ data, lang }) {
       </div>
 
       <Lightbox image={zoom} onClose={() => setZoom(null)} closeLabel={t.close} />
+
+      {preview && (
+        <div className="mn-modal" role="dialog" aria-modal="true" aria-label={prodName(preview, lang)} onClick={() => setPreview(null)}>
+          <div className="mn-sheet" onClick={(e) => e.stopPropagation()}>
+            <button className="mn-x" onClick={() => setPreview(null)} aria-label={t.close}>✕</button>
+            {preview.image && <img src={preview.image} alt={prodName(preview, lang)} />}
+            <div className="mn-sheet-body">
+              <div className="mn-line">
+                <h3>{prodName(preview, lang)}</h3>
+                <span className="mn-price">{preview.available ? formatPrice(preview.priceTableCents, lang) : t.unavailable}</span>
+              </div>
+              {prodNote(preview, lang) && <p>{prodNote(preview, lang)}</p>}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
