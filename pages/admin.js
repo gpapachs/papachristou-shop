@@ -338,8 +338,8 @@ export default function Admin() {
                     <span className="adm-pill">{all.length}</span>
                     {off > 0 && <span className="adm-pill bad">{off} εκτός</span>}
                     <span style={{ marginLeft: "auto", display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
-                      <button className="adm-btn ghost icon" title="Πάνω" disabled={ci === 0} onClick={() => moveCategory(cat.id, -1)}><Icon name="up" size={16} /></button>
-                      <button className="adm-btn ghost icon" title="Κάτω" disabled={ci === data.categories.length - 1} onClick={() => moveCategory(cat.id, 1)}><Icon name="down" size={16} /></button>
+                      <button className="adm-btn ghost icon adm-mv" title="Πάνω" disabled={ci === 0} onClick={() => moveCategory(cat.id, -1)}><Icon name="up" size={16} /></button>
+                      <button className="adm-btn ghost icon adm-mv" title="Κάτω" disabled={ci === data.categories.length - 1} onClick={() => moveCategory(cat.id, 1)}><Icon name="down" size={16} /></button>
                       <button className="adm-btn sm" onClick={() => addProduct(cat.id)}><Icon name="plus" size={14} /> Προϊόν</button>
                     </span>
                   </div>
@@ -365,7 +365,7 @@ export default function Admin() {
 
                       {products.length === 0 && <p style={{ fontSize: 13, color: "var(--a-mute)" }}>Δεν υπάρχουν προϊόντα ακόμα.</p>}
                       {products.length > 0 && (
-                        <div className="adm-prod" style={{ borderBottom: "none", paddingBottom: 0 }}>
+                        <div className="adm-prod adm-prod-head" style={{ borderBottom: "none", paddingBottom: 0 }}>
                           <span /><span className="adm-mini-h" style={{ textAlign: "left" }}>Προϊόν</span>
                           <span className="adm-mini-h">Τραπέζι</span><span className="adm-mini-h del">Διανομή</span><span className="adm-mini-h" style={{ textAlign: "left" }}>Διαθέσιμο</span>
                         </div>

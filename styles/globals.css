@@ -574,7 +574,11 @@ html,body{overflow-x:hidden; max-width:100%;}
   .adm-mbar svg{width:22px; height:22px;}
   .adm-mbar .adm-badge{position:absolute; top:0; right:calc(50% - 22px); margin:0;}
   .adm-savebar{bottom:76px; width:calc(100% - 24px); justify-content:space-between;}
-  .adm-prod{grid-template-columns:40px 1fr 74px 92px;}
+  .adm-prod{grid-template-columns:44px 1fr auto; row-gap:6px;}
+  .adm-prod > .adm-thumb{grid-row:span 2; align-self:start;}
+  .adm-prod > .adm-pname{grid-column:2 / -1;}
+  .adm-prod > .adm-price{max-width:120px;}
+  .adm-prod-head{display:none !important;}
   .adm-prod .adm-price.del{display:none;}
   .adm-prod-x{grid-template-columns:1fr;}
   .adm-mini-h.del{display:none;}
