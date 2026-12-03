@@ -662,7 +662,7 @@ html,body{overflow-x:hidden; max-width:100%;}
 .od-eta{font-size:15px;}
 @media (max-width:900px){
   .od-wrap{padding:16px 14px 110px;}
-  .od-grid{grid-template-columns:1fr;}
+  .od-grid{grid-template-columns:minmax(0,1fr);}
   .od-side{display:none;}
   form.od-grid .od-side{display:block; position:static; order:-1;}
   .od-bar{display:flex; position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); z-index:150; align-items:center; gap:10px; justify-content:center; background:var(--rose-deep); color:#fff; border:none; border-radius:16px; padding:15px 18px; font-size:16px; font-family:inherit; box-shadow:0 10px 30px rgba(0,0,0,.4); cursor:pointer;}
