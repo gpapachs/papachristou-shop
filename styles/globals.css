@@ -330,7 +330,7 @@ html{scroll-behavior:smooth;}
 .pg-head{position:relative; min-height:260px; display:flex; align-items:flex-end; background:var(--pg-img, none) center 45%/cover no-repeat;}
 .pg-head::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(27,44,33,.3), var(--forest));}
 .pg-head-in{position:relative; z-index:1; max-width:1120px; width:100%; margin:0 auto; padding:0 20px 18px;}
-.pg-head h1{font-family:var(--font-head); font-size:clamp(2rem,4.5vw,3rem); margin:8px 0 0; color:var(--cream);}
+.pg-head h1{font-family:var(--font-head); font-size:clamp(2rem,4.5vw,3rem); margin:8px 0 0; color:#F3E9E2;}
 .pg-head + .st-sec{padding-top:26px;}
 .sh-main .st-sec{max-width:1120px; width:100%;}
 .sh-main .st-find{padding-bottom:48px;}
