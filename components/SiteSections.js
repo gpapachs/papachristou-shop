@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Head from "next/head";
 import { SHOP } from "../lib/site";
+import BookingForm from "./BookingForm";
 
 export const L = (obj, key, lang) => (lang === "en" && obj[key + "En"]) || obj[key] || "";
 export const telHref = "tel:+30" + SHOP.phone;
@@ -97,10 +98,11 @@ export function Reviews({ site, lang }) {
       <div className="rv-top">
         {site.rating && <span className="rv-score">{site.rating}</span>}
         {site.rating && <Stars n={parseFloat(String(site.rating).replace(",", "."))} />}
-        {site.ratingCount && <span className="rv-count">{site.ratingCount} {en ? "reviews on Google" : "κριτικές στο Google"}</span>}
-        <div className="st-cta">
-          <a className="st-btn" href={SHOP.maps} target="_blank" rel="noreferrer">{en ? "Read them all" : "Δες τις όλες"}</a>
-        </div>
+        {site.ratingCount && <a className="rv-count" href={SHOP.maps} target="_blank" rel="noreferrer">{site.ratingCount} {en ? "reviews on Google" : "κριτικές στο Google"}</a>}
+        {site.taRating && <span className="rv-sep">·</span>}
+        {site.taRating && <span className="rv-score rv-score-sm">{site.taRating}</span>}
+        {site.taRating && <Stars n={parseFloat(String(site.taRating).replace(",", "."))} />}
+        {site.taCount && <a className="rv-count" href={SHOP.tripadvisor} target="_blank" rel="noreferrer">{site.taCount} {en ? "reviews on Tripadvisor" : "κριτικές στο Tripadvisor"}</a>}
       </div>
 
       <div className="rv-list">
@@ -110,7 +112,7 @@ export function Reviews({ site, lang }) {
             <div className="rv-head">
               <span className="rv-name">{r.name}</span>
               <Stars n={r.stars} />
-              <span className="rv-meta">{r.date ? r.date + " · " : ""}Google</span>
+              <span className="rv-meta">{r.date ? r.date + " · " : ""}{r.source || "Google"}</span>
             </div>
             <p className="rv-text">{r.text}</p>
           </article>
@@ -151,8 +153,9 @@ export function Booking({ site, lang }) {
   return (
     <section className="st-sec st-book">
       <div>
+        <BookingForm lang={lang} telHref={telHref} />
         <p>{L(site, "reservation", lang)}</p>
-        <a href={telHref} className="st-btn st-btn-main st-btn-big">☎ {lang === "en" ? "Call to book" : "Κάλεσε για κράτηση"} · {telText}</a>
+        <a href={telHref} className="st-btn st-btn-big">☎ {lang === "en" ? "Call to book" : "Κάλεσε για κράτηση"} · {telText}</a>
       </div>
       <Hours site={site} lang={lang} />
     </section>

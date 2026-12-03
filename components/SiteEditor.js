@@ -151,15 +151,20 @@ export default function SiteEditor() {
         </label>
       </Box>
 
-      <Box title={`Κριτικές (${c.reviews.length})`} hint="Αντέγραψε αυτούσιες κριτικές από το Google. Αν δεν υπάρχει καμία, η ενότητα δεν εμφανίζεται.">
+      <Box title={`Κριτικές (${c.reviews.length})`} hint="Αντέγραψε αυτούσιες κριτικές από Google ή Tripadvisor. Αν δεν υπάρχει καμία, η ενότητα δεν εμφανίζεται.">
         <Two>
           <Field label="Βαθμολογία Google (π.χ. 4,5)"><input style={inp} value={c.rating} onChange={(e) => set({ rating: e.target.value })} /></Field>
           <Field label="Πλήθος κριτικών (π.χ. 614)"><input style={inp} value={c.ratingCount} onChange={(e) => set({ ratingCount: e.target.value })} /></Field>
+          <Field label="Βαθμολογία Tripadvisor"><input style={inp} value={c.taRating || ""} onChange={(e) => set({ taRating: e.target.value })} /></Field>
+          <Field label="Πλήθος κριτικών Tripadvisor"><input style={inp} value={c.taCount || ""} onChange={(e) => set({ taCount: e.target.value })} /></Field>
         </Two>
         {c.reviews.map((r, i) => (
           <div key={i} style={{ background: "var(--forest)", border: "1px solid var(--line)", borderRadius: 8, padding: 10, marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
             <div style={{ display: "flex", gap: 8 }}>
               <input style={{ ...inp, flex: 1 }} value={r.name} placeholder="Όνομα" onChange={(e) => setIn("reviews", i, { name: e.target.value })} />
+              <select style={{ ...inp, width: 120 }} value={r.source || "Google"} onChange={(e) => setIn("reviews", i, { source: e.target.value })}>
+                {["Google", "Tripadvisor", "Facebook"].map((x) => <option key={x}>{x}</option>)}
+              </select>
               <input style={{ ...inp, width: 150 }} value={r.date || ""} placeholder="π.χ. Νοέμβριος 2026" onChange={(e) => setIn("reviews", i, { date: e.target.value })} />
               <select style={{ ...inp, width: 80 }} value={r.stars || 5} onChange={(e) => setIn("reviews", i, { stars: Number(e.target.value) })}>
                 {[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} ★</option>)}

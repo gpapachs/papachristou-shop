@@ -4,6 +4,7 @@ import { formatPrice } from "../lib/format";
 import ExcelImport from "../components/ExcelImport";
 import SiteEditor from "../components/SiteEditor";
 import Stats from "../components/Stats";
+import ResSettings from "../components/ResSettings";
 import VersionTag from "../components/VersionTag";
 import { defaultEnglish } from "../lib/i18n";
 
@@ -243,7 +244,7 @@ export default function Admin() {
         </div>
 
         <div style={{ display: "flex", gap: 6, marginBottom: 22, borderBottom: "1px solid var(--line)" }}>
-          {[["menu", "Μενού & τιμές"], ["site", "Ιστοσελίδα"], ["stats", "Στατιστικά"]].map(([k, label]) => (
+          {[["menu", "Μενού & τιμές"], ["site", "Ιστοσελίδα"], ["res", "Κρατήσεις"], ["stats", "Στατιστικά"]].map(([k, label]) => (
             <button key={k} onClick={() => setTab(k)}
               style={{ background: "none", border: "none", borderBottom: tab === k ? "2px solid var(--rose-bright)" : "2px solid transparent", color: tab === k ? "var(--rose-bright)" : "var(--cream)", opacity: tab === k ? 1 : 0.7, padding: "10px 14px", fontSize: 15, fontWeight: 700, cursor: "pointer", marginBottom: -1 }}>
               {label}
@@ -252,6 +253,7 @@ export default function Admin() {
         </div>
 
         {tab === "site" && <SiteEditor />}
+        {tab === "res" && <ResSettings />}
         {tab === "stats" && <Stats />}
 
         {tab === "menu" && <>
