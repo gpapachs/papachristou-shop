@@ -126,7 +126,7 @@ export default function Katalogos({ data, lang }) {
         <div className="mn-hero-img" />
         <div className="mn-hero-in wrap">
           <div className="mn-top">
-            <img className="mn-logo" src="/katalogos/logo-light.svg" alt="Ψητοπωλείο Παπαχρήστου" />
+            <a href="/"><img className="mn-logo" src="/katalogos/logo-light.svg" alt="Ψητοπωλείο Παπαχρήστου" /></a>
             <LangToggle lang={lang} />
           </div>
           <div className="mn-kicker">{x.kicker}</div>

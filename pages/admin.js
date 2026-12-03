@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Head from "next/head";
 import { formatPrice } from "../lib/format";
 import ExcelImport from "../components/ExcelImport";
+import SiteEditor from "../components/SiteEditor";
 import VersionTag from "../components/VersionTag";
 import { defaultEnglish } from "../lib/i18n";
 
@@ -40,6 +41,7 @@ export default function Admin() {
   const [saveState, setSaveState] = useState("idle");
   const [newCatName, setNewCatName] = useState("");
   const [busyImg, setBusyImg] = useState(null);
+  const [tab, setTab] = useState("menu");
   const fileInputs = useRef({});
 
   // Δοκιμάζουμε να φορτώσουμε το μενού· αν γυρίσει 401 σημαίνει ότι
@@ -228,16 +230,29 @@ export default function Admin() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, marginBottom: 22 }}>
           <div>
             <div style={{ fontSize: 11, letterSpacing: "0.12em", color: "var(--rose-bright)", fontWeight: 600 }}>ΠΑΠΑΧΡΗΣΤΟΥ · ΔΙΑΧΕΙΡΙΣΤΙΚΟ · <VersionTag /></div>
-            <h1 style={{ fontFamily: "'Fraunces', serif", fontSize: 24, margin: "4px 0 0" }}>Διαχείριση μενού</h1>
+            <h1 style={{ fontFamily: "'Fraunces', serif", fontSize: 24, margin: "4px 0 0" }}>Διαχείριση</h1>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
             <SaveBadge state={saveState} />
             <a href="/katalogos" target="_blank" rel="noreferrer" style={{ fontSize: 13, textDecoration: "underline" }}>Δες τον κατάλογο ↗</a>
-            <a href="/" target="_blank" rel="noreferrer" style={{ fontSize: 13, textDecoration: "underline" }}>Δες την παραγγελιοληψία ↗</a>
+            <a href="/paraggelia" target="_blank" rel="noreferrer" style={{ fontSize: 13, textDecoration: "underline" }}>Δες την παραγγελιοληψία ↗</a>
+            <a href="/" target="_blank" rel="noreferrer" style={{ fontSize: 13, textDecoration: "underline" }}>Δες την ιστοσελίδα ↗</a>
             <button onClick={logout} style={btnGhost}>Αποσύνδεση</button>
           </div>
         </div>
 
+        <div style={{ display: "flex", gap: 6, marginBottom: 22, borderBottom: "1px solid var(--line)" }}>
+          {[["menu", "Μενού & τιμές"], ["site", "Ιστοσελίδα"]].map(([k, label]) => (
+            <button key={k} onClick={() => setTab(k)}
+              style={{ background: "none", border: "none", borderBottom: tab === k ? "2px solid var(--rose-bright)" : "2px solid transparent", color: tab === k ? "var(--rose-bright)" : "var(--cream)", opacity: tab === k ? 1 : 0.7, padding: "10px 14px", fontSize: 15, fontWeight: 700, cursor: "pointer", marginBottom: -1 }}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {tab === "site" && <SiteEditor />}
+
+        {tab === "menu" && <>
         <div style={{ background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 8, padding: "12px 16px", fontSize: 13, opacity: 0.75, marginBottom: 26 }}>
           Κάθε προϊόν έχει <strong>δύο τιμές</strong>: την τιμή που βλέπει ο πελάτης στο τραπέζι (online κατάλογος) και την τιμή παραγγελίας/διανομής — μπορούν να διαφέρουν. Τα πεδία «EN» είναι τα αγγλικά ονόματα/σημειώσεις· αν μείνουν κενά, το site δείχνει έτοιμη μετάφραση όπου υπάρχει (το γκρι κείμενο μέσα στο πεδίο) αλλιώς το ελληνικό.
         </div>
@@ -372,6 +387,7 @@ export default function Admin() {
           <input value={newCatName} onChange={(e) => setNewCatName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCategory()} placeholder="Όνομα νέας κατηγορίας" style={inputStyle} />
           <button onClick={addCategory} className="btn">+ Κατηγορία</button>
         </div>
+        </>}
       </div>
     </>
   );

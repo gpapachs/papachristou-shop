@@ -30,7 +30,7 @@ export default function Success({ lang }) {
           {t.orderNo}: {s || txn}
         </p>
       )}
-      <a href="/" className="btn" style={{ display: "inline-block", marginTop: 20, textDecoration: "none" }}>
+      <a href="/paraggelia" className="btn" style={{ display: "inline-block", marginTop: 20, textDecoration: "none" }}>
         {t.backToMenu}
       </a>
     </div>
