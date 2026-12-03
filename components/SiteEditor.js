@@ -81,12 +81,12 @@ export default function SiteEditor() {
         <a href="/" target="_blank" rel="noreferrer" style={{ marginLeft: "auto", fontSize: 13, textDecoration: "underline" }}>Δες την ιστοσελίδα ↗</a>
       </div>
 
-      <Box title="Πάνω μέρος (εξώφυλλο)">
+      <Box title="Αρχική σελίδα" hint="Άφησε μια κενή γραμμή για νέα παράγραφο.">
         <Two>
           <Field label="Τίτλος (ΕΛ)"><input style={inp} value={c.heroTitle} onChange={(e) => set({ heroTitle: e.target.value })} /></Field>
           <Field label="Τίτλος (EN)"><input style={inp} value={c.heroTitleEn} onChange={(e) => set({ heroTitleEn: e.target.value })} /></Field>
-          <Field label="Υπότιτλος (ΕΛ)"><textarea style={ta(3)} value={c.heroSub} onChange={(e) => set({ heroSub: e.target.value })} /></Field>
-          <Field label="Υπότιτλος (EN)"><textarea style={ta(3)} value={c.heroSubEn} onChange={(e) => set({ heroSubEn: e.target.value })} /></Field>
+          <Field label="Εισαγωγικό κείμενο αρχικής (ΕΛ)"><textarea style={ta(6)} value={c.intro} onChange={(e) => set({ intro: e.target.value })} /></Field>
+          <Field label="Εισαγωγικό κείμενο αρχικής (EN)"><textarea style={ta(6)} value={c.introEn} onChange={(e) => set({ introEn: e.target.value })} /></Field>
         </Two>
       </Box>
 

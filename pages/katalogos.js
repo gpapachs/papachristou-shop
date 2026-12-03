@@ -5,7 +5,7 @@ import { formatPrice } from "../lib/format";
 import { resolveLang, UI, catName, prodName, prodNote } from "../lib/i18n";
 import CategoryNav from "../components/CategoryNav";
 import Lightbox from "../components/Lightbox";
-import LangToggle from "../components/LangToggle";
+import SiteShell from "../components/SiteShell";
 import VersionTag from "../components/VersionTag";
 
 const SITE = "https://psitopoleiopapachristou.gr";
@@ -109,7 +109,7 @@ export default function Katalogos({ data, lang }) {
   const ld = useMemo(() => JSON.stringify(jsonLd(data, lang)).replace(/</g, "\\u003c"), [data, lang]);
 
   return (
-    <>
+    <SiteShell lang={lang}>
       <Head>
         <title>{x.title}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -125,10 +125,6 @@ export default function Katalogos({ data, lang }) {
       <header className="mn-hero">
         <div className="mn-hero-img" />
         <div className="mn-hero-in wrap">
-          <div className="mn-top">
-            <a href="/"><img className="mn-logo" src="/katalogos/logo-light.svg" alt="Ψητοπωλείο Παπαχρήστου" /></a>
-            <LangToggle lang={lang} />
-          </div>
           <div className="mn-kicker">{x.kicker}</div>
           <h1>{x.hero}</h1>
           <p>{x.lede}</p>
@@ -226,6 +222,6 @@ export default function Katalogos({ data, lang }) {
           </div>
         </div>
       )}
-    </>
+    </SiteShell>
   );
 }

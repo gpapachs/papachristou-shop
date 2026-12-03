@@ -279,3 +279,54 @@ html{scroll-behavior:smooth;}
 .st-lb-x{position:absolute; top:14px; right:14px; width:42px; height:42px; border-radius:21px; border:none; background:rgba(255,255,255,.12); color:#fff; font-size:18px; cursor:pointer;}
 .st-lb-nav{position:absolute; top:50%; transform:translateY(-50%); width:48px; height:64px; border:none; background:rgba(255,255,255,.1); color:#fff; font-size:34px; cursor:pointer; border-radius:8px;}
 .st-lb-nav.l{left:10px;} .st-lb-nav.r{right:10px;}
+
+/* ================= Κέλυφος με πλαϊνό μενού v1.9 ================= */
+.sh-main{min-height:100vh; display:flex; flex-direction:column;}
+.sh-main > footer{margin-top:auto;}
+.sh-side{position:fixed; top:0; left:0; bottom:0; width:264px; z-index:120; background:var(--forest-2); border-right:1px solid var(--line); display:flex; flex-direction:column; padding:26px 22px 22px; overflow-y:auto;}
+.sh-logo img{width:150px; display:block; margin:0 auto 26px;}
+.sh-nav{display:flex; flex-direction:column; gap:2px;}
+.sh-nav a{text-decoration:none; padding:11px 14px; border-radius:8px; font-size:1.02rem; font-weight:600; opacity:.82; border-left:3px solid transparent;}
+.sh-nav a:hover{opacity:1; background:rgba(243,233,226,.05);}
+.sh-nav a.on{opacity:1; color:var(--rose-bright); background:rgba(201,144,140,.1); border-left-color:var(--rose-bright);}
+.sh-side-foot{margin-top:auto; padding-top:24px; display:flex; flex-direction:column; gap:10px; font-size:.88rem;}
+.sh-call{display:inline-flex; justify-content:center; padding:11px 14px; border-radius:999px; background:var(--rose-deep); text-decoration:none; font-weight:700;}
+.sh-addr{opacity:.65; line-height:1.4;}
+.sh-social{display:flex; gap:12px;}
+.sh-social a{color:var(--rose-bright); text-decoration:none;}
+.sh-close{display:none;}
+.sh-bar{display:none;}
+.sh-foot{display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 20px; padding:18px 28px; border-top:1px solid var(--line); font-size:.8rem; opacity:.6;}
+.sh-foot a{color:var(--rose-bright);}
+@media (min-width:1000px){ .sh-main{margin-left:264px;} }
+@media (max-width:999px){
+  .sh-bar{display:flex; position:sticky; top:0; z-index:110; height:58px; align-items:center; justify-content:space-between; padding:0 12px; background:rgba(27,44,33,.95); backdrop-filter:blur(8px); border-bottom:1px solid var(--line);}
+  .sh-burger{width:44px; height:44px; border:none; background:none; display:flex; flex-direction:column; justify-content:center; gap:5px; padding:10px; cursor:pointer;}
+  .sh-burger span{display:block; height:2px; background:var(--cream); border-radius:2px;}
+  .sh-bar-logo img{height:40px; display:block;}
+  .sh-bar-tel{width:44px; height:44px; display:flex; align-items:center; justify-content:center; border-radius:22px; background:var(--rose-deep); text-decoration:none; font-size:18px;}
+  .sh-side{transform:translateX(-100%); transition:transform .25s ease; width:min(300px,84vw); box-shadow:10px 0 40px rgba(0,0,0,.4);}
+  .sh-side.open{transform:none;}
+  .sh-close{display:block; position:absolute; top:12px; right:12px; width:36px; height:36px; border-radius:18px; border:none; background:rgba(243,233,226,.08); color:var(--cream); font-size:15px; cursor:pointer;}
+  .sh-scrim{position:fixed; inset:0; z-index:115; background:rgba(8,14,10,.6);}
+  .cat-nav{top:58px;}
+}
+
+/* αρχική: μόνο εισαγωγή */
+.hm{position:relative; min-height:100vh; display:flex; align-items:center; overflow:hidden;}
+.hm-img{position:absolute; inset:0; background:url('/site/souvles-fotia.jpg') center 40%/cover no-repeat;}
+.hm-img::after{content:""; position:absolute; inset:0; background:linear-gradient(90deg, rgba(27,44,33,.94) 0%, rgba(27,44,33,.78) 45%, rgba(27,44,33,.25) 100%);}
+.hm-in{position:relative; max-width:640px; padding:60px 6vw;}
+.hm h1{font-family:'Fraunces',serif; font-style:italic; font-size:clamp(2.2rem,5vw,3.8rem); line-height:1.05; margin:12px 0 20px;}
+.hm-text p{font-size:1.12rem; line-height:1.75; opacity:.92; margin:0 0 14px;}
+@media (max-width:999px){ .hm{min-height:calc(100vh - 58px); align-items:flex-end;} .hm-img::after{background:linear-gradient(180deg, rgba(27,44,33,.35) 0%, rgba(27,44,33,.85) 50%, var(--forest) 100%);} .hm-in{padding:40px 22px 46px;} }
+
+/* τίτλος σελίδας με φωτογραφία */
+.pg-head{position:relative; min-height:260px; display:flex; align-items:flex-end; background:var(--pg-img, none) center 45%/cover no-repeat;}
+.pg-head::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(27,44,33,.3), var(--forest));}
+.pg-head-in{position:relative; z-index:1; max-width:1120px; width:100%; margin:0 auto; padding:0 20px 18px;}
+.pg-head h1{font-family:'Fraunces',serif; font-size:clamp(2rem,4.5vw,3rem); margin:8px 0 0; color:var(--cream);}
+.pg-head + .st-sec{padding-top:26px;}
+.sh-main .st-sec{max-width:1120px; width:100%;}
+.sh-main .st-find{padding-bottom:48px;}
+.sh-main .mn-hero-in{padding-top:44px;}

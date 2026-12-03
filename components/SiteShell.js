@@ -1,0 +1,87 @@
+import { useEffect, useState } from "react";
+import { useRouter } from "next/router";
+import LangToggle from "./LangToggle";
+import VersionTag from "./VersionTag";
+import { SHOP } from "../lib/site";
+
+// Κοινό «κέλυφος» της ιστοσελίδας: πλαϊνό μενού (σε υπολογιστή μόνιμο αριστερά,
+// σε κινητό ανοίγει από το ☰) και υποσέλιδο.
+
+export const NAV = [
+  { href: "/", el: "Αρχική", en: "Home" },
+  { href: "/katalogos", el: "Κατάλογος", en: "Menu" },
+  { href: "/istoria", el: "Η ιστορία μας", en: "Our story" },
+  { href: "/fotografies", el: "Φωτογραφίες", en: "Photos" },
+  { href: "/kritikes", el: "Κριτικές", en: "Reviews" },
+  { href: "/kratisi", el: "Κράτηση & ωράριο", en: "Booking & hours" },
+  { href: "/topothesia", el: "Πού θα μας βρείτε", en: "Find us" },
+];
+
+export default function SiteShell({ lang, children }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const tel = "tel:+30" + SHOP.phone;
+  const telText = SHOP.phone.replace(/(\d{4})(\d{6})/, "$1 $2");
+
+  useEffect(() => {
+    const close = () => setOpen(false);
+    router.events.on("routeChangeStart", close);
+    return () => router.events.off("routeChangeStart", close);
+  }, [router.events]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = ""; };
+  }, [open]);
+
+  const path = router.pathname;
+
+  return (
+    <div className="sh">
+      <div className="sh-bar">
+        <button className="sh-burger" aria-label={lang === "en" ? "Open menu" : "Άνοιγμα μενού"} aria-expanded={open} onClick={() => setOpen(true)}>
+          <span /><span /><span />
+        </button>
+        <a href="/" className="sh-bar-logo"><img src="/katalogos/logo-light.svg" alt={SHOP.name} /></a>
+        <a href={tel} className="sh-bar-tel" aria-label={telText}>☎</a>
+      </div>
+
+      {open && <div className="sh-scrim" onClick={() => setOpen(false)} />}
+
+      <aside className={"sh-side" + (open ? " open" : "")} aria-label={lang === "en" ? "Menu" : "Μενού"}>
+        <button className="sh-close" onClick={() => setOpen(false)} aria-label={lang === "en" ? "Close" : "Κλείσιμο"}>✕</button>
+        <a href="/" className="sh-logo"><img src="/katalogos/logo-light.svg" alt={SHOP.name} /></a>
+        <nav className="sh-nav">
+          {NAV.map((n) => (
+            <a key={n.href} href={n.href} className={path === n.href ? "on" : ""} aria-current={path === n.href ? "page" : undefined}>
+              {lang === "en" ? n.en : n.el}
+            </a>
+          ))}
+        </nav>
+        <div className="sh-side-foot">
+          <a href={tel} className="sh-call">☎ {telText}</a>
+          <div className="sh-addr">{lang === "en" ? SHOP.addressEn : SHOP.address}</div>
+          <div className="sh-social">
+            <a href={SHOP.instagram} target="_blank" rel="noreferrer">Instagram</a>
+            <a href={SHOP.facebook} target="_blank" rel="noreferrer">Facebook</a>
+            <a href={SHOP.tiktok} target="_blank" rel="noreferrer">TikTok</a>
+          </div>
+          <LangToggle lang={lang} />
+        </div>
+      </aside>
+
+      <div className="sh-main">
+        {children}
+        <footer className="sh-foot">
+          <span>{lang === "en" ? SHOP.nameEn : SHOP.name} · {lang === "en" ? SHOP.addressEn : SHOP.address} · <a href={tel}>{telText}</a></span>
+          <span>
+            {lang === "en" ? "Person responsible for market inspection" : "Υπεύθυνος αγορανομικού ελέγχου"}: {lang === "en" ? SHOP.inspectorEn : SHOP.inspector} · <VersionTag />
+          </span>
+        </footer>
+      </div>
+    </div>
+  );
+}
