@@ -281,15 +281,17 @@ html{scroll-behavior:smooth;}
 .st-lb-nav.l{left:10px;} .st-lb-nav.r{right:10px;}
 
 /* ================= Κέλυφος με πλαϊνό μενού v1.9 ================= */
-.sh-main{min-height:100vh; display:flex; flex-direction:column;}
+.sh-main{min-height:100vh; display:flex; flex-direction:column; min-width:0;}
+.sh-main > *{min-width:0; max-width:100%;}
 .sh-main > footer{margin-top:auto;}
 .sh-side{position:fixed; top:0; left:0; bottom:0; width:264px; z-index:120; background:var(--forest-2); border-right:1px solid var(--line); display:flex; flex-direction:column; padding:26px 22px 22px; overflow-y:auto;}
 .sh-logo img{width:150px; display:block; margin:0 auto 26px;}
-.sh-nav{display:flex; flex-direction:column; gap:2px;}
+.sh-nav{display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; gap:2px; padding:0; border-bottom:none;}
 .sh-nav a{text-decoration:none; padding:11px 14px; border-radius:8px; font-size:1.02rem; font-weight:600; opacity:.82; border-left:3px solid transparent;}
 .sh-nav a:hover{opacity:1; background:rgba(243,233,226,.05);}
 .sh-nav a.on{opacity:1; color:var(--rose-bright); background:rgba(201,144,140,.1); border-left-color:var(--rose-bright);}
 .sh-side-foot{margin-top:auto; padding-top:24px; display:flex; flex-direction:column; gap:10px; font-size:.88rem;}
+.sh-side-foot .lang-toggle{align-self:flex-start;}
 .sh-call{display:inline-flex; justify-content:center; padding:11px 14px; border-radius:999px; background:var(--rose-deep); text-decoration:none; font-weight:700;}
 .sh-addr{opacity:.65; line-height:1.4;}
 .sh-social{display:flex; gap:12px;}
