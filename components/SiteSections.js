@@ -108,7 +108,11 @@ export function Reviews({ site, lang }) {
           </figure>
         ))}
       </div>
-      <a className="st-more" href={SHOP.maps} target="_blank" rel="noreferrer">{lang === "en" ? "All reviews on Google" : "Όλες οι κριτικές στο Google"} →</a>
+      <div className="st-links-row">
+        <a className="st-more" href={SHOP.maps} target="_blank" rel="noreferrer">{lang === "en" ? "All reviews on Google" : "Όλες οι κριτικές στο Google"} →</a>
+        <a className="st-more" href={SHOP.tripadvisor} target="_blank" rel="noreferrer">{lang === "en" ? "Our reviews on Tripadvisor" : "Οι κριτικές μας στο Tripadvisor"} →</a>
+      </div>
+      <ReviewUs lang={lang} />
     </section>
   );
 }
@@ -150,5 +154,37 @@ export function Find({ site, lang }) {
       </div>
       <iframe className="st-map" title="Map" src={SHOP.mapEmbed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
     </section>
+  );
+}
+
+export function ReviewUs({ lang }) {
+  const en = lang === "en";
+  return (
+    <div className="st-cards">
+      <div className="st-card">
+        <h3>{en ? "Write your review" : "Γράψε την κριτική σου"}</h3>
+        <p>{en ? "Did you enjoy your meal? A few words help us a lot." : "Σου άρεσε το φαγητό; Δυο λόγια από σένα μας βοηθάνε πολύ."}</p>
+        <div className="st-cta">
+          <a className="st-btn st-btn-main" href={SHOP.googleReview} target="_blank" rel="noreferrer">★ Google</a>
+          <a className="st-btn" href={SHOP.tripadvisorReview} target="_blank" rel="noreferrer">★ Tripadvisor</a>
+        </div>
+      </div>
+      <FindUsCard lang={lang} />
+    </div>
+  );
+}
+
+export function FindUsCard({ lang }) {
+  const en = lang === "en";
+  return (
+    <div className="st-card">
+      <h3>{en ? "Find us on" : "Βρες μας στα social"}</h3>
+      <p>{en ? "Photos, videos and news from the spits." : "Φωτογραφίες, βίντεο και τα νέα μας από τις σούβλες."}</p>
+      <div className="st-cta">
+        <a className="st-btn" href={SHOP.facebook} target="_blank" rel="noreferrer">Facebook</a>
+        <a className="st-btn" href={SHOP.instagram} target="_blank" rel="noreferrer">Instagram</a>
+        <a className="st-btn" href={SHOP.tiktok} target="_blank" rel="noreferrer">TikTok</a>
+      </div>
+    </div>
   );
 }

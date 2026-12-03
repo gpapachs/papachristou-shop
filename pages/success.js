@@ -23,7 +23,7 @@ export default function Success({ lang }) {
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <LangToggle lang={lang} />
       </div>
-      <h1 style={{ fontFamily: "'Fraunces', serif", fontStyle: "italic", marginTop: 40 }}>{t.thanks}</h1>
+      <h1 style={{ fontFamily: "var(--font-head)", fontStyle: "var(--head-style)", marginTop: 40 }}>{t.thanks}</h1>
       <p style={{ opacity: 0.8, maxWidth: 480, margin: "0 auto 24px" }}>{t.thanksText}</p>
       {(s || txn) && (
         <p style={{ fontSize: 12, opacity: 0.4 }}>

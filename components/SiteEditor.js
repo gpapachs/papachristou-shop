@@ -81,6 +81,17 @@ export default function SiteEditor() {
         <a href="/" target="_blank" rel="noreferrer" style={{ marginLeft: "auto", fontSize: 13, textDecoration: "underline" }}>Δες την ιστοσελίδα ↗</a>
       </div>
 
+      <Box title="Ανακοίνωση" hint="Λωρίδα στην κορυφή όλων των σελίδων (π.χ. γιορτινό ωράριο, κλειστά, κάτι νέο).">
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 14, marginBottom: 6 }}>
+          <input type="checkbox" checked={!!c.announcementOn} onChange={(e) => set({ announcementOn: e.target.checked })} /> Να εμφανίζεται
+        </label>
+        <Two>
+          <Field label="Κείμενο (ΕΛ)"><textarea style={ta(2)} value={c.announcement || ""} onChange={(e) => set({ announcement: e.target.value })} /></Field>
+          <Field label="Κείμενο (EN)"><textarea style={ta(2)} value={c.announcementEn || ""} onChange={(e) => set({ announcementEn: e.target.value })} /></Field>
+          <Field label="Σύνδεσμος όταν το πατάνε (προαιρετικό, π.χ. /kratisi ή /katalogos)"><input style={inp} value={c.announcementLink || ""} onChange={(e) => set({ announcementLink: e.target.value })} /></Field>
+        </Two>
+      </Box>
+
       <Box title="Αρχική σελίδα" hint="Άφησε μια κενή γραμμή για νέα παράγραφο.">
         <Two>
           <Field label="Τίτλος (ΕΛ)"><input style={inp} value={c.heroTitle} onChange={(e) => set({ heroTitle: e.target.value })} /></Field>

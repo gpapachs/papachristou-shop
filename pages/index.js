@@ -38,7 +38,7 @@ export default function Home({ site, lang }) {
   const en = lang === "en";
   const intro = L(site, "intro", lang).split(/\n\s*\n/).filter(Boolean);
   return (
-    <SiteShell lang={lang}>
+    <SiteShell lang={lang} site={site}>
       <PageHead
         path="/"
         title={en ? "Papachristou Grill House — Kontosouvli & grill in Trikala" : "Ψητοπωλείο Παπαχρήστου — Κοντοσούβλι & ψητά στα Τρίκαλα"}
@@ -59,6 +59,13 @@ export default function Home({ site, lang }) {
             <a href="/katalogos" className="st-btn st-btn-main">{en ? "See our menu" : "Δες τον κατάλογο"}</a>
             <a href="/kratisi" className="st-btn">{en ? "Book a table" : "Κράτηση τραπεζιού"}</a>
             <a href={telHref} className="st-btn">☎ {telText}</a>
+          </div>
+          <div className="hm-social">
+            <span>{en ? "Find us on" : "Βρες μας"}</span>
+            <a href={SHOP.facebook} target="_blank" rel="noreferrer">Facebook</a>
+            <a href={SHOP.instagram} target="_blank" rel="noreferrer">Instagram</a>
+            <a href={SHOP.tiktok} target="_blank" rel="noreferrer">TikTok</a>
+            <a href="/kritikes">{en ? "Write a review" : "Γράψε κριτική"}</a>
           </div>
         </div>
       </section>

@@ -7,7 +7,7 @@ export const getServerSideProps = siteProps;
 export default function Page({ site, lang }) {
   const en = lang === "en";
   return (
-    <SiteShell lang={lang}>
+    <SiteShell lang={lang} site={site}>
       <PageHead
         path="/topothesia"
         title={en ? "Find us — Papachristou Grill House, Trikala" : "Πού θα μας βρείτε — Ψητοπωλείο Παπαχρήστου, Τρίκαλα"}

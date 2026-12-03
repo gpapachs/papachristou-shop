@@ -17,7 +17,7 @@ export const NAV = [
   { href: "/topothesia", el: "Πού θα μας βρείτε", en: "Find us" },
 ];
 
-export default function SiteShell({ lang, children }) {
+export default function SiteShell({ lang, site, children }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const tel = "tel:+30" + SHOP.phone;
@@ -74,6 +74,13 @@ export default function SiteShell({ lang, children }) {
       </aside>
 
       <div className="sh-main">
+        {site && site.announcementOn && (lang === "en" ? site.announcementEn || site.announcement : site.announcement) && (
+          <div className="sh-notice" role="status">
+            {site.announcementLink
+              ? <a href={site.announcementLink}>{lang === "en" ? site.announcementEn || site.announcement : site.announcement}</a>
+              : <span>{lang === "en" ? site.announcementEn || site.announcement : site.announcement}</span>}
+          </div>
+        )}
         {children}
         <footer className="sh-foot">
           <span>{lang === "en" ? SHOP.nameEn : SHOP.name} · {lang === "en" ? SHOP.addressEn : SHOP.address} · <a href={tel}>{telText}</a></span>

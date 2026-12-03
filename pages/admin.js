@@ -3,6 +3,7 @@ import Head from "next/head";
 import { formatPrice } from "../lib/format";
 import ExcelImport from "../components/ExcelImport";
 import SiteEditor from "../components/SiteEditor";
+import Stats from "../components/Stats";
 import VersionTag from "../components/VersionTag";
 import { defaultEnglish } from "../lib/i18n";
 
@@ -242,7 +243,7 @@ export default function Admin() {
         </div>
 
         <div style={{ display: "flex", gap: 6, marginBottom: 22, borderBottom: "1px solid var(--line)" }}>
-          {[["menu", "Μενού & τιμές"], ["site", "Ιστοσελίδα"]].map(([k, label]) => (
+          {[["menu", "Μενού & τιμές"], ["site", "Ιστοσελίδα"], ["stats", "Στατιστικά"]].map(([k, label]) => (
             <button key={k} onClick={() => setTab(k)}
               style={{ background: "none", border: "none", borderBottom: tab === k ? "2px solid var(--rose-bright)" : "2px solid transparent", color: tab === k ? "var(--rose-bright)" : "var(--cream)", opacity: tab === k ? 1 : 0.7, padding: "10px 14px", fontSize: 15, fontWeight: 700, cursor: "pointer", marginBottom: -1 }}>
               {label}
@@ -251,6 +252,7 @@ export default function Admin() {
         </div>
 
         {tab === "site" && <SiteEditor />}
+        {tab === "stats" && <Stats />}
 
         {tab === "menu" && <>
         <div style={{ background: "var(--forest-2)", border: "1px solid var(--line)", borderRadius: 8, padding: "12px 16px", fontSize: 13, opacity: 0.75, marginBottom: 26 }}>

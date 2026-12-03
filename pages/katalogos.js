@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Head from "next/head";
-import { getMenu } from "../lib/store";
+import { getMenu, getSiteContent } from "../lib/store";
+import { mergeSite } from "../lib/site";
 import { formatPrice } from "../lib/format";
 import { resolveLang, UI, catName, prodName, prodNote } from "../lib/i18n";
 import CategoryNav from "../components/CategoryNav";
@@ -48,7 +49,9 @@ const TXT = {
 export async function getServerSideProps({ req, query }) {
   const lang = resolveLang(req, query);
   const data = await getMenu();
-  return { props: { data, lang } };
+  let saved = null;
+  try { saved = await getSiteContent(); } catch (e) { console.error(e); }
+  return { props: { data, lang, site: mergeSite(saved) } };
 }
 
 function jsonLd(data, lang) {
@@ -85,7 +88,7 @@ function jsonLd(data, lang) {
   };
 }
 
-export default function Katalogos({ data, lang }) {
+export default function Katalogos({ data, lang, site }) {
   const t = UI[lang];
   const x = TXT[lang] || TXT.el;
   const [zoom, setZoom] = useState(null);
@@ -109,7 +112,7 @@ export default function Katalogos({ data, lang }) {
   const ld = useMemo(() => JSON.stringify(jsonLd(data, lang)).replace(/</g, "\\u003c"), [data, lang]);
 
   return (
-    <SiteShell lang={lang}>
+    <SiteShell lang={lang} site={site}>
       <Head>
         <title>{x.title}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
