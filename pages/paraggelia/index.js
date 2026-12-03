@@ -19,7 +19,7 @@ export async function getServerSideProps({ req, query }) {
   // Χωρίς τις μεγάλες φωτογραφίες κατηγοριών: η σελίδα φορτώνει πιο γρήγορα
   const data = {
     categories: menu.categories.map(({ photos, ...c }) => c),
-    products: menu.products.map((p) => ({ id: p.id, categoryId: p.categoryId, name: p.name, nameEn: p.nameEn || "", note: p.note || "", noteEn: p.noteEn || "", available: p.available, priceDeliveryCents: p.priceDeliveryCents || 0, image: p.image || null })),
+    products: menu.products.map((p) => ({ id: p.id, categoryId: p.categoryId, name: p.name, nameEn: p.nameEn || "", note: p.note || "", noteEn: p.noteEn || "", available: !!p.available && !p.orderOff, priceDeliveryCents: p.priceDeliveryCents || 0, image: p.image || null })),
   };
   return { props: { data, lang, site, payFail: query.pay === "fail" } };
 }

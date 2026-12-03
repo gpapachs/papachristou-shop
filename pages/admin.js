@@ -9,6 +9,7 @@ import Dashboard from "../components/admin/Dashboard";
 import OrdersBoard from "../components/admin/OrdersBoard";
 import OrderSettings from "../components/admin/OrderSettings";
 import Customers from "../components/admin/Customers";
+import OrderAvailability from "../components/admin/OrderAvailability";
 import { Icon, Switch, Toasts, toast } from "../components/admin/ui";
 import VersionTag from "../components/VersionTag";
 import { defaultEnglish } from "../lib/i18n";
@@ -315,9 +316,12 @@ export default function Admin() {
           <>
             <div className="adm-row" style={{ gap: 6, marginBottom: 14 }}>
               <button className={"adm-btn sm " + (ordTab === "board" ? "" : "ghost")} onClick={() => setOrdTab("board")}>Οθόνη παραγγελιών</button>
+              <button className={"adm-btn sm " + (ordTab === "avail" ? "" : "ghost")} onClick={() => setOrdTab("avail")}>Διαθεσιμότητα προϊόντων</button>
               <button className={"adm-btn sm " + (ordTab === "settings" ? "" : "ghost")} onClick={() => setOrdTab("settings")}>Ρυθμίσεις</button>
             </div>
-            {ordTab === "board" ? <OrdersBoard onNew={setNewOrders} /> : <OrderSettings />}
+            {ordTab === "board" && <OrdersBoard onNew={setNewOrders} />}
+            {ordTab === "avail" && <OrderAvailability />}
+            {ordTab === "settings" && <OrderSettings />}
           </>
         )}
         {tab === "customers" && <Customers />}
