@@ -8,7 +8,6 @@ import Lightbox from "../components/Lightbox";
 import SiteShell from "../components/SiteShell";
 import LangToggle from "../components/LangToggle";
 import VersionTag from "../components/VersionTag";
-import SocialIcons from "../components/SocialIcons";
 
 const SITE = "https://psitopoleiopapachristou.gr";
 const PHONE = "2431600753";
@@ -191,7 +190,6 @@ export default function Katalogos({ data, lang, site, path = "/katalogos" }) {
               <div className="mn-foot-name">{lang === "en" ? "Papachristou Grill House" : "Ψητοπωλείο Παπαχρήστου"}</div>
               <div>{x.address}</div>
               <div>{x.call}: <a href={"tel:+30" + PHONE}>{PHONE}</a></div>
-              <SocialIcons site={site} size={40} className="mn-soc" />
             </div>
             <div className="mn-legal">
               <div>{x.prices}</div>

@@ -82,7 +82,7 @@ export default function SiteEditor() {
         </Two>
       </Box>
 
-      <Box title={`Εικονίδια & σύνδεσμοι (${(c.links || []).length})`} hint="Τα στρογγυλά εικονίδια (Facebook, Google, Tripadvisor, Instagram, BOX, Wolt, e-food…). Φαίνονται στο πλαϊνό μενού, στο κάτω μέρος κάθε σελίδας, στην αρχική, στις κριτικές και στον κατάλογο. Η σειρά εδώ είναι η σειρά στη σελίδα.">
+      <Box title={`Εικονίδια & σύνδεσμοι (${(c.links || []).length})`} hint="Τα στρογγυλά εικονίδια (Facebook, Google, Tripadvisor, Instagram, BOX, Wolt, e-food…). Φαίνονται μία φορά, στο κάτω μέρος κάθε σελίδας. Η σειρά εδώ είναι η σειρά στη σελίδα.">
         {(c.links || []).map((l, i) => (
           <div key={i} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", background: "var(--a-bg)", border: "1px solid var(--a-line)", borderRadius: 12, padding: 8, marginBottom: 8, opacity: l.on === false ? 0.5 : 1 }}>
             <SocialIcon link={l} size={36} />

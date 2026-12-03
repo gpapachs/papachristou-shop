@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import Head from "next/head";
 import { SHOP } from "../lib/site";
 import BookingForm from "./BookingForm";
-import SocialIcons from "./SocialIcons";
 
 export const L = (obj, key, lang) => (lang === "en" && obj[key + "En"]) || obj[key] || "";
 export const telHref = "tel:+30" + SHOP.phone;
@@ -126,10 +125,6 @@ export function Reviews({ site, lang }) {
         <a className="st-btn" href={SHOP.tripadvisor} target="_blank" rel="noreferrer">{en ? "Our Tripadvisor page" : "Η σελίδα μας στο Tripadvisor"}</a>
       </div>
 
-      <div className="rv-social">
-        <span>{en ? "Find us on" : "Βρες μας στα social:"}</span>
-        <SocialIcons site={site} size={42} />
-      </div>
     </section>
   );
 }
@@ -198,9 +193,6 @@ export function FindUsCard({ lang, site }) {
     <div className="st-card">
       <h3>{en ? "Find us on" : "Βρες μας στα social"}</h3>
       <p>{en ? "Photos, videos and news from the spits." : "Φωτογραφίες, βίντεο και τα νέα μας από τις σούβλες."}</p>
-      <div className="st-cta">
-        <SocialIcons site={site} size={42} />
-      </div>
     </div>
   );
 }

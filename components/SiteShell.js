@@ -70,7 +70,6 @@ export default function SiteShell({ lang, site, children }) {
           <a href="/kratisi" className="sh-book">{lang === "en" ? "Book a table online" : "Κλείσε τραπέζι online"}</a>
           <a href={tel} className="sh-call">☎ {telText}</a>
           <div className="sh-addr">{lang === "en" ? SHOP.addressEn : SHOP.address}</div>
-          <SocialIcons site={site} size={34} className="sh-soc" />
           <LangToggle lang={lang} />
         </div>
       </aside>

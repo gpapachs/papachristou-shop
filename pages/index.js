@@ -2,7 +2,6 @@ import SiteShell from "../components/SiteShell";
 import { PageHead, L, telHref, telText } from "../components/SiteSections";
 import { siteProps } from "../lib/siteProps";
 import { SHOP } from "../lib/site";
-import SocialIcons from "../components/SocialIcons";
 
 export const getServerSideProps = siteProps;
 
@@ -60,9 +59,6 @@ export default function Home({ site, lang }) {
             <a href="/katalogos" className="st-btn">{en ? "See our menu" : "Δες τον κατάλογο"}</a>
             <a href="/kratisi" className="st-btn st-btn-main">{en ? "Book a table online" : "Κλείσε τραπέζι online"}</a>
             <a href={telHref} className="st-btn">☎ {telText}</a>
-          </div>
-          <div className="hm-social">
-            <SocialIcons site={site} size={44} />
           </div>
         </div>
       </section>
