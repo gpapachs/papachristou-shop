@@ -367,7 +367,7 @@ export default function Admin() {
                       {products.length > 0 && (
                         <div className="adm-prod" style={{ borderBottom: "none", paddingBottom: 0 }}>
                           <span /><span className="adm-mini-h" style={{ textAlign: "left" }}>Προϊόν</span>
-                          <span className="adm-mini-h">Τραπέζι</span><span className="adm-mini-h del">Διανομή</span><span className="adm-mini-h">Διαθ.</span>
+                          <span className="adm-mini-h">Τραπέζι</span><span className="adm-mini-h del">Διανομή</span><span className="adm-mini-h" style={{ textAlign: "left" }}>Διαθέσιμο</span>
                         </div>
                       )}
                       {products.map((p, pi) => (
