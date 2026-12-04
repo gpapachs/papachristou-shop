@@ -97,7 +97,8 @@ export default function OrdersBoard({ onNew }) {
       try { f.contentWindow.focus(); f.contentWindow.print(); } catch {}
       fetch("/api/admin/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: o.id, action: "printed" }) }).catch(() => {});
     };
-    f.src = `/admin/print?id=${o.id}&t=${Date.now()}`;
+    // Αν έχει ήδη τυπωθεί, το νέο χαρτί γράφει «ΑΝΤΙΓΡΑΦΟ» ώστε να ξεχωρίζει από το πρωτότυπο
+    f.src = `/admin/print?id=${o.id}${o.printed_at ? "&copy=" + encodeURIComponent("ΑΝΤΙΓΡΑΦΟ") : ""}&t=${Date.now()}`;
   }
   async function pause(minutes) {
     await fetch("/api/admin/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pause", minutes }) });
@@ -167,7 +168,7 @@ export default function OrdersBoard({ onNew }) {
             <span className="adm-row" style={{ gap: 8 }}>
               <span className={"adm-pill " + (o.status === "cancelled" ? "bad" : "ok")}>{LABEL[o.status]}</span>
               <b>{eur(o.total_cents)}</b>
-              <button className="adm-btn ghost icon" title="Εκτύπωση" onClick={() => print(o)}>🖨</button>
+              <button className="adm-btn ghost icon" title={o.printed_at ? "Ξανά εκτύπωση (αντίγραφο)" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button>
             </span>
           </div>
         ))}
