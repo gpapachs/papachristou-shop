@@ -869,3 +869,5 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
   .sl-go{flex:1 1 100%;}
   .sl-bar{width:110px;}
 }
+.adm-scard-h > span:first-child{white-space:nowrap; font-size:10.5px;}
+.adm-main{max-width:none;}
