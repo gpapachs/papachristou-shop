@@ -18,16 +18,39 @@ const COLS = [
   ["ready_out", "Έτοιμες / στον δρόμο", "ok"],
 ];
 
-function beep() {
+// Οι browsers επιτρέπουν ήχο μόνο μετά από ένα κλικ στη σελίδα: το πρώτο κλικ «ξεκλειδώνει» τον ήχο.
+export function unlockAudio() {
   try {
     const ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
-    [0, 0.25, 0.5].forEach((t) => {
-      const o = ctx.createOscillator(); const g = ctx.createGain();
-      o.type = "sine"; o.frequency.value = t === 0.25 ? 1175 : 880;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.4, ctx.currentTime + t + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.22);
-      o.connect(g); g.connect(ctx.destination); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.25);
+    if (ctx.state === "suspended") ctx.resume();
+    return ctx.state;
+  } catch { return "none"; }
+}
+export function audioLocked() {
+  try { return !beep.ctx || beep.ctx.state !== "running"; } catch { return true; }
+}
+
+// Δυνατό «κουδούνισμα» τύπου τηλεφώνου (δύο τόνοι που εναλλάσσονται γρήγορα).
+export function beep() {
+  try {
+    const ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    if (ctx.state === "suspended") ctx.resume();
+    const out = ctx.createDynamicsCompressor();
+    out.threshold.value = -6; out.ratio.value = 4;
+    out.connect(ctx.destination);
+    const now = ctx.currentTime;
+    // δύο ριπές των ~0,9″ με μικρό κενό
+    [0, 1.1].forEach((start) => {
+      for (let i = 0; i < 18; i++) {
+        const t = now + start + i * 0.05;
+        const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.type = "square"; o.frequency.value = i % 2 ? 1046 : 1397;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.9, t + 0.005);
+        g.gain.setValueAtTime(0.9, t + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.055);
+      }
     });
   } catch {}
 }
@@ -57,7 +80,6 @@ export default function OrdersBoard({ onNew }) {
       if (seen.current) {
         const fresh = news.filter((o) => !seen.current.has(o.id));
         if (fresh.length) {
-          if (localStorage.getItem("adm_sound") === "1") beep();
           toast(`🔔 Νέα παραγγελία #${fresh[0].code} · ${eur(fresh[0].total_cents)}`);
           if (localStorage.getItem("adm_autoprint") !== "0") fresh.filter((o) => !o.printed_at).forEach((o, i) => setTimeout(() => print(o), i * 2500));
         }
@@ -71,14 +93,6 @@ export default function OrdersBoard({ onNew }) {
     return () => clearInterval(iv);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [history]);
-  // Επαναλαμβανόμενος ήχος όσο υπάρχουν νέες που δεν έχουν γίνει αποδεκτές
-  useEffect(() => {
-    if (!sound || !d) return;
-    const n = d.orders.filter((o) => o.status === "new").length;
-    if (!n) return;
-    const iv = setInterval(beep, 20000);
-    return () => clearInterval(iv);
-  }, [sound, d]);
 
   async function act(o, body, msg) {
     try {
@@ -131,7 +145,7 @@ export default function OrdersBoard({ onNew }) {
           ? <span className="adm-pill warn">Παύση έως {hhmm(d.cfg.paused_until)} <button className="adm-btn ghost sm" onClick={() => pause(0)}>Συνέχεια</button></span>
           : <span className="adm-row" style={{ gap: 6 }}><span style={{ fontSize: 13, color: "var(--a-mute)" }}>Πολύς φόρτος; Παύση:</span>{[15, 30, 60].map((m) => <button key={m} className="adm-btn ghost sm" onClick={() => pause(m)}>{m}′</button>)}</span>)}
         <span style={{ marginLeft: "auto", display: "flex", gap: 14, flexWrap: "wrap" }}>
-          <Switch checked={sound} onChange={(v) => { setSound(v); try { localStorage.setItem("adm_sound", v ? "1" : "0"); } catch {} if (v) beep(); }} label="Ήχος" />
+          <Switch checked={sound} onChange={(v) => { setSound(v); try { localStorage.setItem("adm_sound", v ? "1" : "0"); } catch {} window.dispatchEvent(new Event("adm-sound")); if (v) beep(); }} label="Ήχος" />
           <Switch checked={autoPrint} onChange={(v) => { setAutoPrint(v); try { localStorage.setItem("adm_autoprint", v ? "1" : "0"); } catch {} }} label="Αυτόματη εκτύπωση" />
         </span>
       </div>

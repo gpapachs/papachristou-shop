@@ -5,7 +5,7 @@ import ExcelImport from "../components/ExcelImport";
 import SiteEditor from "../components/SiteEditor";
 import ResSettings from "../components/ResSettings";
 import Dashboard from "../components/admin/Dashboard";
-import OrdersBoard from "../components/admin/OrdersBoard";
+import OrdersBoard, { beep, unlockAudio, audioLocked } from "../components/admin/OrdersBoard";
 import OrderSettings from "../components/admin/OrderSettings";
 import Customers from "../components/admin/Customers";
 import OrderAvailability from "../components/admin/OrderAvailability";
@@ -126,6 +126,38 @@ export default function Admin() {
     const t = setInterval(get, 60000);
     return () => clearInterval(t);
   }, [authed, tab]);
+
+  // Νέες παραγγελίες: έλεγχος κάθε 10″ και όταν είμαστε σε άλλη καρτέλα (η Οθόνη παραγγελιών ελέγχει μόνη της)
+  useEffect(() => {
+    if (!authed || tab === "orders") return;
+    const get = () => fetch("/api/admin/orders").then((r) => (r.ok ? r.json() : null)).then((j) => j && setNewOrders(j.orders.filter((o) => o.status === "new").length)).catch(() => {});
+    get();
+    const t = setInterval(get, 10000);
+    return () => clearInterval(t);
+  }, [authed, tab]);
+
+  // Κουδούνισμα συνεχώς (κάθε ~3″) όσο υπάρχει παραγγελία που δεν έχει γίνει αποδεκτή
+  const [soundOn, setSoundOn] = useState(false);
+  useEffect(() => {
+    const read = () => { try { setSoundOn(localStorage.getItem("adm_sound") === "1"); } catch {} };
+    read();
+    window.addEventListener("adm-sound", read);
+    return () => window.removeEventListener("adm-sound", read);
+  }, []);
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    const u = () => { unlockAudio(); setTimeout(() => setLocked(audioLocked()), 300); };
+    window.addEventListener("pointerdown", u);
+    window.addEventListener("keydown", u);
+    return () => { window.removeEventListener("pointerdown", u); window.removeEventListener("keydown", u); };
+  }, []);
+  useEffect(() => { if (soundOn) setLocked(audioLocked()); }, [soundOn, newOrders]);
+  useEffect(() => {
+    if (!soundOn || newOrders < 1) return;
+    beep();
+    const t = setInterval(beep, 3000);
+    return () => clearInterval(t);
+  }, [soundOn, newOrders > 0]);
 
   async function login(e) {
     e.preventDefault();
@@ -359,6 +391,16 @@ export default function Admin() {
       </header>
 
       <main className="adm-main">
+        {newOrders > 0 && tab !== "orders" && (
+          <button className="adm-ring" onClick={() => { setOrdTab("board"); go("orders"); }}>
+            🔔 {newOrders === 1 ? "Νέα παραγγελία" : `${newOrders} νέες παραγγελίες`} — πάτα για αποδοχή
+          </button>
+        )}
+        {soundOn && locked && (
+          <button className="adm-ring warn" onClick={() => { unlockAudio(); setTimeout(() => setLocked(audioLocked()), 300); }}>
+            🔇 Πάτα εδώ για να ενεργοποιηθεί ο ήχος των παραγγελιών (ο browser τον μπλοκάρει μέχρι το πρώτο κλικ)
+          </button>
+        )}
         {tab === "home" && <Dashboard go={go} onPending={setPending} />}
         {tab === "orders" && (
           <>

@@ -875,3 +875,6 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 .adm-card,.adm-grid > *{min-width:0;}
 .adm-lbl > .adm-in,.adm-lbl > select,.adm-lbl > textarea{width:100%; box-sizing:border-box;}
 .adm-lbl{min-width:0;}
+.adm-ring{display:flex; width:100%; justify-content:center; align-items:center; gap:8px; margin:0 0 16px; padding:14px 18px; border:none; border-radius:14px; background:#DC2626; color:#fff; font-size:16px; font-weight:800; font-family:inherit; cursor:pointer; animation:admRing 1s ease-in-out infinite;}
+.adm-ring.warn{background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; animation:none; font-size:14px; font-weight:700;}
+@keyframes admRing{50%{background:#991B1B; box-shadow:0 0 0 6px rgba(220,38,38,.25);}}
