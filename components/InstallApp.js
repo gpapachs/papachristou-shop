@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { canPrompt, promptInstall, onInstallChange, platform, isStandalone } from "../lib/pwa";
 
 // «Εγκατάσταση εφαρμογής» για τους πελάτες: κουμπί + οδηγίες ανά κινητό, και (μόνο στην αρχική, σε κινητό) ένα διακριτικό μπάνερ.
@@ -66,16 +67,16 @@ export default function InstallApp({ lang = "el", variant = "link", banner = fal
       {variant === "button" && <button type="button" className="pp-inst-btn" onClick={open}>{t.btn}</button>}
       {variant === "link" && <a href="#app" onClick={(e) => { e.preventDefault(); open(); }}>{t.btn}</a>}
 
-      {banner && bar && (
+      {banner && bar && createPortal(
         <div className="pp-inst-bar" role="dialog" aria-label={t.title}>
           <img src="/icons/icon-192.png" alt="" />
           <span>{t.banner}</span>
           <button type="button" className="pp-inst-go" onClick={open}>{t.install}</button>
           <button type="button" className="pp-inst-x" aria-label={t.later} onClick={later}>✕</button>
-        </div>
+        </div>, document.body
       )}
 
-      {show && (
+      {show && createPortal(
         <div className="pp-inst-back" onClick={() => setShow(false)}>
           <div className="pp-inst-box" role="dialog" aria-modal="true" aria-label={t.title} onClick={(e) => e.stopPropagation()}>
             <img src="/icons/icon-192.png" alt="" className="pp-inst-ic" />
@@ -84,7 +85,7 @@ export default function InstallApp({ lang = "el", variant = "link", banner = fal
             {steps ? <ol>{steps.map((s) => <li key={s}>{s}</li>)}</ol> : <p><b>{plat === "ios-other" ? t.iosOther : t.desktop}</b></p>}
             <button type="button" className="pp-inst-go" onClick={() => setShow(false)}>{t.close}</button>
           </div>
-        </div>
+        </div>, document.body
       )}
     </>
   );
