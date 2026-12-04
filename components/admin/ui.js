@@ -53,7 +53,7 @@ export function Card({ title, sub, children, style, right }) {
     <section className="adm-card" style={style}>
       {(title || right) && (
         <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
-          {title && <h3 style={{ margin: "0 0 4px", fontSize: 16.5, color: "var(--rose-bright)" }}>{title}</h3>}
+          {title && <h3 style={{ margin: "0 0 4px", fontSize: 16.5, color: "var(--a-title)" }}>{title}</h3>}
           {right}
         </div>
       )}

@@ -65,7 +65,7 @@ function Tile({ label, a, b }) {
 function Box({ title, children }) {
   return (
     <div style={{ background: "var(--a-panel)", border: "1px solid var(--a-line)", borderRadius: 16, padding: 18 }}>
-      <h3 style={{ margin: "0 0 12px", fontSize: 15, color: "var(--rose-bright)" }}>{title}</h3>
+      <h3 style={{ margin: "0 0 12px", fontSize: 15, color: "var(--a-title)" }}>{title}</h3>
       {children}
     </div>
   );

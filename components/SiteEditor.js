@@ -207,7 +207,7 @@ export default function SiteEditor() {
 function Box({ title, hint, children }) {
   return (
     <div className="adm-card">
-      <h2 style={{ fontSize: 16.5, color: "var(--rose-bright)", margin: "0 0 4px" }}>{title}</h2>
+      <h2 style={{ fontSize: 16.5, color: "var(--a-title)", margin: "0 0 4px" }}>{title}</h2>
       {hint && <p style={{ fontSize: 12, opacity: 0.6, margin: "0 0 10px" }}>{hint}</p>}
       {children}
     </div>

@@ -157,7 +157,7 @@ export default function OrdersBoard({ onNew }) {
 
       <div className="adm-card">
         <div className="adm-row" style={{ justifyContent: "space-between" }}>
-          <h3 style={{ margin: 0, color: "var(--rose-bright)", fontSize: 16.5 }}>Ολοκληρωμένες / ακυρωμένες</h3>
+          <h3 style={{ margin: 0, color: "var(--a-title)", fontSize: 16.5 }}>Ολοκληρωμένες / ακυρωμένες</h3>
           <Switch checked={history} onChange={setHistory} label="Τελευταίες 14 μέρες" />
         </div>
         {finished.length === 0 && <p style={{ fontSize: 13, color: "var(--a-mute)" }}>—</p>}

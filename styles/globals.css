@@ -871,3 +871,4 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 }
 .adm-scard-h > span:first-child{white-space:nowrap; font-size:10.5px;}
 .adm-main{max-width:none;}
+.adm{--a-title:#111827;}

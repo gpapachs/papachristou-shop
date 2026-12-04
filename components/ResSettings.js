@@ -196,7 +196,7 @@ export default function ResSettings() {
 function Box({ title, children }) {
   return (
     <div className="adm-card">
-      <h3 style={{ fontSize: 16.5, color: "var(--rose-bright)", margin: "0 0 10px" }}>{title}</h3>
+      <h3 style={{ fontSize: 16.5, color: "var(--a-title)", margin: "0 0 10px" }}>{title}</h3>
       {children}
     </div>
   );

@@ -45,7 +45,7 @@ export default function OrderAvailability() {
         if (!list.length) return null;
         return (
           <section key={cat.id} className="adm-card">
-            <h3 style={{ margin: "0 0 6px", fontSize: 16, color: "var(--rose-bright)" }}>{cat.name}</h3>
+            <h3 style={{ margin: "0 0 6px", fontSize: 16, color: "var(--a-title)" }}>{cat.name}</h3>
             {list.map((p) => (
               <div key={p.id} className="adm-li" style={{ opacity: p.available && !p.orderOff ? 1 : 0.75, flexWrap: "wrap" }}>
                 <span style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
