@@ -26,6 +26,13 @@ module.exports = {
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
         { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(self)" },
       ],
+    }, {
+      // service worker: πάντα η τελευταία έκδοση
+      source: "/sw.js",
+      headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }],
+    }, {
+      source: "/:file(manifest|admin).webmanifest",
+      headers: [{ key: "Content-Type", value: "application/manifest+json" }, { key: "Cache-Control", value: "public, max-age=3600" }],
     }];
   },
   async redirects() {

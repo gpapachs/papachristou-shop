@@ -1,3 +1,4 @@
+import { pushNewOrder } from "../../../lib/webpush";
 import { allow } from "../../../lib/ratelimit";
 import { getMenu, getResSettings, getClosures } from "../../../lib/store";
 import { athensNow } from "../../../lib/booking";
@@ -98,6 +99,7 @@ export default async function handler(req, res) {
 
     if (payment === "cash") {
       await bumpCustomer(customerId, priced.total);
+      await pushNewOrder(order);
       return res.status(200).json({ ok: true, order: publicOrder(order) });
     }
 

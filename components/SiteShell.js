@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import InstallApp from "./InstallApp";
 import { useRouter } from "next/router";
 import LangToggle from "./LangToggle";
 import VersionTag from "./VersionTag";
@@ -69,6 +70,7 @@ export default function SiteShell({ lang, site, children }) {
         <div className="sh-side-foot">
           <a href="/kratisi" className="sh-book">{lang === "en" ? "Book a table online" : "Κλείσε τραπέζι online"}</a>
           <a href={tel} className="sh-call">☎ {telText}</a>
+          <InstallApp lang={lang} variant="button" />
           <div className="sh-addr">{lang === "en" ? SHOP.addressEn : SHOP.address}</div>
           <LangToggle lang={lang} />
         </div>
@@ -87,7 +89,7 @@ export default function SiteShell({ lang, site, children }) {
         <footer className="sh-foot">
           <span>{lang === "en" ? SHOP.nameEn : SHOP.name} · {lang === "en" ? SHOP.addressEn : SHOP.address} · <a href={tel}>{telText}</a></span>
           <span>
-            {lang === "en" ? "Person responsible for market inspection" : "Υπεύθυνος αγορανομικού ελέγχου"}: {lang === "en" ? SHOP.inspectorEn : SHOP.inspector} · <a href={lang === "en" ? "/oroi?lang=en" : "/oroi"}>{lang === "en" ? "Terms" : "Όροι παραγγελιών"}</a> · <a href={lang === "en" ? "/aporrito?lang=en" : "/aporrito"}>{lang === "en" ? "Privacy & cookies" : "Προσωπικά δεδομένα & cookies"}</a> · <VersionTag />
+            {lang === "en" ? "Person responsible for market inspection" : "Υπεύθυνος αγορανομικού ελέγχου"}: {lang === "en" ? SHOP.inspectorEn : SHOP.inspector} · <a href={lang === "en" ? "/oroi?lang=en" : "/oroi"}>{lang === "en" ? "Terms" : "Όροι παραγγελιών"}</a> · <a href={lang === "en" ? "/aporrito?lang=en" : "/aporrito"}>{lang === "en" ? "Privacy & cookies" : "Προσωπικά δεδομένα & cookies"}</a> · <InstallApp lang={lang} banner={router.pathname === "/"} /> · <VersionTag />
           </span>
         </footer>
       </div>
