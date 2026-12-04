@@ -10,6 +10,7 @@ import OrderSettings from "../components/admin/OrderSettings";
 import Customers from "../components/admin/Customers";
 import OrderAvailability from "../components/admin/OrderAvailability";
 import Sales from "../components/admin/Sales";
+import Receipts from "../components/admin/Receipts";
 import { Icon, Switch, Toasts, toast } from "../components/admin/ui";
 import VersionTag from "../components/VersionTag";
 import { defaultEnglish } from "../lib/i18n";
@@ -73,6 +74,7 @@ const TABS = [
   ["res", "Κρατήσεις", "res", "Online κρατήσεις, ωράριο, κλειστές μέρες. Κοινές ρυθμίσεις με την εφαρμογή Κρατήσεων.", "shop"],
   ["site", "Ιστοσελίδα", "site", "Κείμενα, ανακοίνωση, φωτογραφίες, κριτικές και εικονίδια.", "shop"],
   ["stats", "Στατιστικά", "stats", "Πωλήσεις, κανάλια & προϊόντα", "rep"],
+  ["receipts", "Αποδείξεις", "receipt", "Αποδείξεις λιανικής των online παραγγελιών", "rep"],
   ["apps", "Εφαρμογές", "apps", "Οι υπόλοιπες εφαρμογές του καταστήματος.", "tools"],
 ];
 const SECTIONS = [["main", "Καθημερινή λειτουργία"], ["shop", "Διαχείριση καταστήματος"], ["rep", "Αναφορές"], ["tools", "Εργαλεία"]];
@@ -418,6 +420,7 @@ export default function Admin() {
         {tab === "site" && <SiteEditor />}
         {tab === "res" && <ResSettings />}
         {tab === "stats" && <Sales />}
+        {tab === "receipts" && <Receipts />}
         {tab === "apps" && <Apps />}
 
         {tab === "menu" && <>

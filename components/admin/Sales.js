@@ -10,7 +10,7 @@ const dStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate
 const tStr = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const DAY_START = 6; // η «μέρα» του καταστήματος ξεκινά 06:00
 
-function preset(k) {
+export function preset(k) {
   const now = new Date();
   const start = new Date(now); start.setHours(DAY_START, 0, 0, 0);
   if (now < start) start.setDate(start.getDate() - 1);
@@ -22,7 +22,7 @@ function preset(k) {
   if (k === "year") from = new Date(now.getFullYear(), 0, 1, DAY_START);
   return { fd: dStr(from), ft: tStr(from), td: dStr(to), tt: tStr(to) };
 }
-const PRESETS = [["today", "Σήμερα"], ["yesterday", "Χθες"], ["week", "7 ημέρες"], ["month", "Αυτός ο μήνας"], ["lastmonth", "Προηγ. μήνας"], ["year", "Φέτος"]];
+export const PRESETS = [["today", "Σήμερα"], ["yesterday", "Χθες"], ["week", "7 ημέρες"], ["month", "Αυτός ο μήνας"], ["lastmonth", "Προηγ. μήνας"], ["year", "Φέτος"]];
 
 const TABS = [["overview", "Επισκόπηση"], ["channels", "Κανάλια"], ["orders", "Παραγγελίες"], ["cats", "Κατηγορίες"], ["prods", "Προϊόντα"], ["custs", "Πελάτες"], ["visits", "Επισκέψεις site"]];
 const CH = { pickup: ["Παραλαβή", "#E07B12"], delivery: ["Διανομή", "#7C3AED"] };
