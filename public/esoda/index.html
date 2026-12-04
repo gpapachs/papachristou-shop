@@ -100,7 +100,7 @@ td.gross,th.gross{background:rgba(59,130,246,.06)}
 <div id="login" style="display:none">
   <h2>ΕΣΟΔΑ–ΕΞΟΔΑ</h2>
   <p>Σύνδεση για πρόσβαση στα οικονομικά στοιχεία (myDATA).</p>
-  <input id="email" type="email" placeholder="email" autocomplete="username">
+  <input id="email" type="text" placeholder="όνομα χρήστη (όπως στις Κρατήσεις)" autocomplete="username" autocapitalize="none" spellcheck="false">
   <input id="pass" type="password" placeholder="κωδικός" autocomplete="current-password">
   <button class="primary" id="loginBtn">Σύνδεση</button>
   <div class="err" id="loginErr"></div>
@@ -187,13 +187,21 @@ async function boot(){
   if (DEMO){ document.getElementById('demoBanner').style.display='block'; showApp('demo'); genDemo(); refresh(); return; }
   sb = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   const { data:{ session } } = await sb.auth.getSession();
-  if (session){ showApp(session.user.email); load(); } else showLogin();
+  if (session){ if (await adminOk()) { showApp(session.user.email); load(); } } else showLogin();
+}
+// Μόνο οι διαχειριστές (ρόλος «admin» στην εφαρμογή Κρατήσεις) βλέπουν τα οικονομικά
+async function adminOk(){
+  const { data, error } = await sb.rpc('is_admin');
+  if (!error && data === true) return true;
+  await sb.auth.signOut(); showLogin();
+  document.getElementById('loginErr').textContent = 'Μόνο για διαχειριστές. Σύνδεση με λογαριασμό διαχειριστή (όπως στις Κρατήσεις).';
+  return false;
 }
 document.getElementById('loginBtn').onclick = async () => {
   const err = document.getElementById('loginErr'); err.textContent='';
-  const { data, error } = await sb.auth.signInWithPassword({ email: document.getElementById('email').value.trim(), password: document.getElementById('pass').value });
-  if (error){ err.textContent = error.message; return; }
-  showApp(data.user.email); load();
+  const { data, error } = await sb.auth.signInWithPassword({ email: (u => u.includes('@') ? u : u.toLowerCase() + '@staff.kratiseis.app')(document.getElementById('email').value.trim()), password: document.getElementById('pass').value });
+  if (error){ err.textContent = error.message === 'Invalid login credentials' ? 'Λάθος email ή κωδικός.' : error.message; return; }
+  if (await adminOk()) { showApp(data.user.email); load(); }
 };
 document.getElementById('logoutBtn').onclick = async () => { if(sb) await sb.auth.signOut(); showLogin(); };
 
