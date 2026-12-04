@@ -455,7 +455,7 @@ h1{letter-spacing:-.01em;}
 .bk-off p{margin:0 0 14px; line-height:1.6; opacity:.9;}
 
 /* v1.12.2 χωρίς οριζόντια κύλιση */
-html,body{overflow-x:hidden; max-width:100%;}
+html,body{overflow-x:clip; max-width:100%;}
 .st-book > *, .st-find > *, .st-story > *{min-width:0;}
 .bk{max-width:100%; overflow:hidden;}
 .bk-day b{font-size:.88rem;}
