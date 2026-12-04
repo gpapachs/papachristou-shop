@@ -29,7 +29,7 @@ export default function Page({ site, lang }) {
         <h2>{T.h.what}</h2>
         <table className="pv-t">
           <thead><tr><th>{T.col.purpose}</th><th>{T.col.data}</th><th>{T.col.basis}</th><th>{T.col.keep}</th></tr></thead>
-          <tbody>{T.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+          <tbody>{T.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} data-l={[T.col.purpose, T.col.data, T.col.basis, T.col.keep][j]}>{c}</td>)}</tr>)}</tbody>
         </table>
 
         <h2>{T.h.recipients}</h2>
@@ -41,7 +41,7 @@ export default function Page({ site, lang }) {
         <p>{T.cookiesIntro}</p>
         <table className="pv-t">
           <thead><tr><th>{T.col.name}</th><th>{T.col.purpose}</th><th>{T.col.keep}</th></tr></thead>
-          <tbody>{T.cookies.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>
+          <tbody>{T.cookies.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} data-l={[T.col.name, T.col.purpose, T.col.keep][j]}>{c}</td>)}</tr>)}</tbody>
         </table>
         <p>{T.cookiesOut}</p>
 
