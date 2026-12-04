@@ -35,6 +35,8 @@ export async function getServerSideProps({ req, query }) {
 
 const eur = (c) => (c / 100).toFixed(2).replace(".", ",") + " €";
 const num = (c) => (c / 100).toFixed(2);
+// κεφαλαία χωρίς τόνους (όπως στο δελτίο του ταμείου)
+const up = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 const pad = (n) => String(n).padStart(2, "0");
 
 export default function Print({ o, lines, biz, auto, copy, only }) {
@@ -103,7 +105,7 @@ export default function Print({ o, lines, biz, auto, copy, only }) {
           <hr />
           <table><tbody>
             {o.items.map((l, i) => (
-              <tr key={i}><td className="q">{l.qty}</td><td style={{ fontWeight: 700, textTransform: "uppercase" }}>{l.name}{l.note ? <div className="n">** {l.note}</div> : null}</td><td className="p">{eur(l.total_cents)}</td></tr>
+              <tr key={i}><td className="q">{l.qty}</td><td style={{ fontWeight: 700 }}>{up(l.name)}{l.note ? <div className="n">** {l.note}</div> : null}</td><td className="p">{eur(l.total_cents)}</td></tr>
             ))}
             {o.delivery_fee_cents > 0 && <tr><td className="q" /><td>Κόστος διανομής</td><td className="p">{eur(o.delivery_fee_cents)}</td></tr>}
           </tbody></table>
