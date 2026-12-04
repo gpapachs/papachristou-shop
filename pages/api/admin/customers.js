@@ -1,5 +1,6 @@
 import { isAuthed } from "../../../lib/auth";
 import { listCustomers, getCustomer, listOrders, updateCustomer } from "../../../lib/orders";
+import { eraseCustomer } from "../../../lib/retention";
 
 export default async function handler(req, res) {
   if (!isAuthed(req)) return res.status(401).json({ error: "Μη εξουσιοδοτημένο." });
@@ -16,6 +17,7 @@ export default async function handler(req, res) {
     }
     if (req.method === "POST") {
       const b = req.body || {};
+      if (b.action === "erase") { await eraseCustomer(b.id); return res.status(200).json({ ok: true }); }
       await updateCustomer(b.id, { notes: String(b.notes || "").slice(0, 500) || null });
       return res.status(200).json({ ok: true });
     }

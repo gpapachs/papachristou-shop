@@ -165,8 +165,22 @@ export function Find({ site, lang }) {
         <a href={SHOP.maps} target="_blank" rel="noreferrer" className="st-btn">{lang === "en" ? "Directions" : "Οδηγίες στον χάρτη"} ↗</a>
         <div style={{ marginTop: 24 }}><Hours site={site} lang={lang} /></div>
       </div>
-      <iframe className="st-map" title="Map" src={SHOP.mapEmbed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+      <MapConsent lang={lang} />
     </section>
+  );
+}
+
+// Ο χάρτης της Google βάζει cookies και στέλνει την IP στη Google → φορτώνει μόνο αν το ζητήσει ο επισκέπτης
+function MapConsent({ lang }) {
+  const [on, setOn] = useState(false);
+  const en = lang === "en";
+  if (on) return <iframe className="st-map" title="Map" src={SHOP.mapEmbed} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />;
+  return (
+    <div className="st-map st-map-off">
+      <p>{en ? "The map is provided by Google. Loading it sends your IP address to Google and Google may set cookies." : "Ο χάρτης παρέχεται από τη Google. Αν τον φορτώσεις, η Google λαμβάνει τη διεύθυνση IP σου και μπορεί να αποθηκεύσει cookies."}</p>
+      <button className="st-btn" onClick={() => setOn(true)}>{en ? "Show the map" : "Εμφάνιση χάρτη"}</button>
+      <a href={en ? "/aporrito?lang=en" : "/aporrito"} style={{ fontSize: 13, opacity: 0.8 }}>{en ? "Privacy policy" : "Πολιτική απορρήτου"}</a>
+    </div>
   );
 }
 

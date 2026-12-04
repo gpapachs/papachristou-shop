@@ -2,6 +2,7 @@ import {
   hashPw, checkPw, custFromReq, custCookie, getCustomer, findCustomerByEmail, findCustomerByPhone,
   createCustomer, updateCustomer, listOrders, normPhone, validPhone, publicOrder, getOrder,
 } from "../../../lib/orders";
+import { eraseCustomer } from "../../../lib/retention";
 
 // Λογαριασμός πελάτη: register / login / logout / me / update
 export default async function handler(req, res) {
@@ -20,6 +21,17 @@ export default async function handler(req, res) {
     }
     if (req.method !== "POST") return res.status(405).end();
     const b = req.body || {};
+
+    if (action === "delete") {
+      // Διαγραφή λογαριασμού από τον ίδιο τον πελάτη (δικαίωμα διαγραφής, άρθρο 17 ΓΚΠΔ)
+      const id = custFromReq(req);
+      if (!id) return res.status(401).json({ error: "Δεν είσαι συνδεδεμένος." });
+      const c = await getCustomer(id);
+      if (!c || !c.pw_hash || !checkPw(String(b.password || ""), c.pw_hash)) return res.status(400).json({ error: "Λάθος κωδικός." });
+      await eraseCustomer(id);
+      res.setHeader("Set-Cookie", custCookie(null));
+      return res.status(200).json({ ok: true });
+    }
 
     if (action === "logout") {
       res.setHeader("Set-Cookie", custCookie(null));

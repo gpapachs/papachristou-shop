@@ -164,7 +164,7 @@ export default function BookingForm({ lang, phone, telHref }) {
           <input className="bk-hp" tabIndex={-1} autoComplete="off" value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} aria-hidden="true" />
           {err && <p className="bk-err">{err}</p>}
           <button className="st-btn st-btn-main st-btn-big" disabled={busy}>{busy ? t.sending : cfg.mode === "auto" ? t.send : t.sendReq}</button>
-          <p className="bk-muted">{cfg.mode === "auto" ? "" : t.reqNote + " "}{t.privacy}</p>
+          <p className="bk-muted">{cfg.mode === "auto" ? "" : t.reqNote + " "}{t.privacy} <a href={lang === "en" ? "/aporrito?lang=en" : "/aporrito"} target="_blank" rel="noreferrer">{lang === "en" ? "Privacy" : "Προσωπικά δεδομένα"}</a></p>
         </div>
       )}
       {!time && err && <p className="bk-err">{err}</p>}

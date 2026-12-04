@@ -87,7 +87,7 @@ export default function SiteShell({ lang, site, children }) {
         <footer className="sh-foot">
           <span>{lang === "en" ? SHOP.nameEn : SHOP.name} · {lang === "en" ? SHOP.addressEn : SHOP.address} · <a href={tel}>{telText}</a></span>
           <span>
-            {lang === "en" ? "Person responsible for market inspection" : "Υπεύθυνος αγορανομικού ελέγχου"}: {lang === "en" ? SHOP.inspectorEn : SHOP.inspector} · <VersionTag />
+            {lang === "en" ? "Person responsible for market inspection" : "Υπεύθυνος αγορανομικού ελέγχου"}: {lang === "en" ? SHOP.inspectorEn : SHOP.inspector} · <a href={lang === "en" ? "/aporrito?lang=en" : "/aporrito"}>{lang === "en" ? "Privacy & cookies" : "Προσωπικά δεδομένα & cookies"}</a> · <VersionTag />
           </span>
         </footer>
       </div>

@@ -7,6 +7,7 @@ import { issueVivaReceipt, vivaFiscalReady } from "../../../lib/vivafiscal";
 // Είναι έτοιμος ο πάροχος αποδείξεων που έχει επιλεγεί;
 const receiptReady = (cfg) => (cfg.receipt_provider === "viva" ? vivaFiscalReady(cfg) : wrappConfigured() && !!cfg.wrapp_book_id);
 import { getMenu } from "../../../lib/store";
+import { runRetention } from "../../../lib/retention";
 
 async function productCats() {
   const m = await getMenu();
@@ -29,6 +30,7 @@ export default async function handler(req, res) {
   if (!isAuthed(req)) return res.status(401).json({ error: "Μη εξουσιοδοτημένο." });
   try {
     if (req.method === "GET") {
+      runRetention().catch((e) => console.error("retention", e.message)); // μία φορά την ημέρα
       const days = Math.min(90, Math.max(1, parseInt(req.query.days || "1", 10) || 1));
       const since = new Date(Date.now() - days * 864e5 - 6 * 36e5).toISOString();
       const all = await listOrders({ sinceIso: since, limit: 500 });

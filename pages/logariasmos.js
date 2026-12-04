@@ -10,14 +10,14 @@ const L = {
   el: {
     title: "Ο λογαριασμός μου", login: "Σύνδεση", register: "Νέος λογαριασμός", email: "Email", password: "Κωδικός", name: "Ονοματεπώνυμο", phone: "Κινητό",
     why: "Με λογαριασμό βλέπεις τις προηγούμενες παραγγελίες σου, ξαναπαραγγέλνεις με ένα κλικ και δεν ξαναγράφεις διεύθυνση.",
-    hello: "Γεια σου", logout: "Αποσύνδεση", orders: "Οι παραγγελίες μου", none: "Δεν έχεις κάνει ακόμα παραγγελία.", again: "Ξανά αυτά", order: "Παραγγελία online",
+    delTitle: "Διαγραφή λογαριασμού", delText: "Διαγράφονται ο λογαριασμός, τα στοιχεία και οι διευθύνσεις σου. Οι παλιές παραγγελίες μένουν ανώνυμες μόνο για λογιστικούς λόγους.", delPw: "Ο κωδικός σου για επιβεβαίωση", delBtn: "Οριστική διαγραφή", delConfirm: "Σίγουρα; Η διαγραφή δεν αναιρείται.", deleted: "Ο λογαριασμός διαγράφηκε.", privacy: "Πώς χρησιμοποιούμε τα στοιχεία σου", hello: "Γεια σου", logout: "Αποσύνδεση", orders: "Οι παραγγελίες μου", none: "Δεν έχεις κάνει ακόμα παραγγελία.", again: "Ξανά αυτά", order: "Παραγγελία online",
     addresses: "Διευθύνσεις", noAddr: "Θα αποθηκευτούν αυτόματα με την επόμενη παραγγελία διανομής.", remove: "Αφαίρεση", wait: "Μια στιγμή…",
     newPw: "Αλλαγή κωδικού", save: "Αποθήκευση", saved: "✓ Αποθηκεύτηκε",
   },
   en: {
     title: "My account", login: "Sign in", register: "Create account", email: "Email", password: "Password", name: "Full name", phone: "Mobile",
     why: "With an account you can see past orders, reorder in one click and skip typing your address.",
-    hello: "Hi", logout: "Sign out", orders: "My orders", none: "No orders yet.", again: "Order again", order: "Order online",
+    delTitle: "Delete account", delText: "Your account, details and saved addresses are deleted. Past orders are kept anonymously for accounting only.", delPw: "Your password to confirm", delBtn: "Delete permanently", delConfirm: "Are you sure? This cannot be undone.", deleted: "Your account was deleted.", privacy: "How we use your data", hello: "Hi", logout: "Sign out", orders: "My orders", none: "No orders yet.", again: "Order again", order: "Order online",
     addresses: "Addresses", noAddr: "They are saved automatically with your next delivery order.", remove: "Remove", wait: "One moment…",
     newPw: "Change password", save: "Save", saved: "✓ Saved",
   },
@@ -33,6 +33,8 @@ export default function Account({ site, lang }) {
   const [busy, setBusy] = useState(false);
   const [pw, setPw] = useState("");
   const [msg, setMsg] = useState("");
+  const [delPw, setDelPw] = useState("");
+  const [delMsg, setDelMsg] = useState("");
 
   const load = () => fetch("/api/account/me").then((r) => r.json()).then(setD).catch(() => setD({ me: null }));
   useEffect(() => { load(); }, []);
@@ -130,6 +132,16 @@ export default function Account({ site, lang }) {
                 <button className="od-btn sm">{t.save}</button>
               </div>
               {msg && <p className="od-muted small">{msg}</p>}
+            </form>
+
+            <form className="od-cart" onSubmit={async (e) => { e.preventDefault(); setDelMsg(""); if (!window.confirm(t.delConfirm)) return; try { await post("delete", { password: delPw }); setDelPw(""); setDelMsg(t.deleted); setTimeout(load, 1500); } catch (e2) { setDelMsg(e2.message); } }}>
+              <h3>{t.delTitle}</h3>
+              <p className="od-muted small">{t.delText} <a href={lang === "en" ? "/aporrito?lang=en" : "/aporrito"}>{t.privacy}</a></p>
+              <div className="od-fields">
+                <input type="password" required placeholder={t.delPw} value={delPw} onChange={(e) => setDelPw(e.target.value)} autoComplete="current-password" className="od-l grow" style={{ flex: 1 }} />
+                <button className="od-btn sm ghost" style={{ color: "#eea296" }}>{t.delBtn}</button>
+              </div>
+              {delMsg && <p className="od-muted small">{delMsg}</p>}
             </form>
           </div>
         )}

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Karla:ital,wght@0,400;0,500;0,600;0,700&family=Roboto+Slab:wght@400;600;700&family=Commissioner:wght@400;500;600;700&family=Literata:ital,opsz,wght@1,7..72,600;1,7..72,700;0,7..72,400&family=GFS+Didot&display=swap');
+/* Οι γραμματοσειρές φιλοξενούνται στο ίδιο το site (next/font) — καμία σύνδεση με Google κατά το άνοιγμα της σελίδας */
 
 :root{
   --forest:#22372A;
@@ -11,8 +11,8 @@
   --ink:#1E2A21;
   --cream:#F3E9E2;
   --line: rgba(243,233,226,0.16);
-  --font-head:'Roboto Slab',serif;
-  --font-body:'Commissioner',sans-serif;
+  --font-head:var(--nf-slab),'Roboto Slab',serif;
+  --font-body:var(--nf-comm),'Commissioner',sans-serif;
   --head-style:normal;
 }
 
@@ -353,10 +353,10 @@ html{scroll-behavior:smooth;}
 
 
 /* ================= Δοκιμαστικές εμφανίσεις / γραμματοσειρές (σελίδα /demo) ================= */
-[data-font="logo"]{--font-head:'Roboto Slab',serif; --font-body:'Commissioner',sans-serif; --head-style:normal;}
-[data-font="classic"]{--font-head:'Literata',serif; --font-body:'Commissioner',sans-serif; --head-style:italic;}
-[data-font="didot"]{--font-head:'GFS Didot',serif; --font-body:'Commissioner',sans-serif; --head-style:normal;}
-[data-font="modern"]{--font-head:'Commissioner',sans-serif; --font-body:'Commissioner',sans-serif; --head-style:normal;}
+[data-font="logo"]{--font-head:var(--nf-slab),serif; --font-body:var(--nf-comm),sans-serif; --head-style:normal;}
+[data-font="classic"]{--font-head:'Literata',serif; --font-body:var(--nf-comm),sans-serif; --head-style:italic;}
+[data-font="didot"]{--font-head:'GFS Didot',serif; --font-body:var(--nf-comm),sans-serif; --head-style:normal;}
+[data-font="modern"]{--font-head:var(--nf-comm),sans-serif; --font-body:var(--nf-comm),sans-serif; --head-style:normal;}
 h1{letter-spacing:-.01em;}
 [data-font="fraunces"]{--font-head:'Fraunces',serif; --font-body:'Karla',sans-serif; --head-style:italic;}
 
@@ -701,7 +701,7 @@ html,body{overflow-x:hidden; max-width:100%;}
   --cream:#1F2937; --rose:#EF4444; --rose-bright:#DC2626; --rose-deep:#DC2626; --line:#E8EAEE;
   --a-bg:#F5F6F8; --a-panel:#FFFFFF; --a-panel-2:#FAFAFB; --a-soft:#F3F4F6; --a-line:#E8EAEE; --a-mute:#6B7280;
   --a-ok:#16A34A; --a-warn:#D97706; --a-bad:#DC2626; --a-navy:#1E2340;
-  background:var(--a-bg); color:var(--cream); font-family:'Commissioner',system-ui,sans-serif;
+  background:var(--a-bg); color:var(--cream); font-family:var(--nf-comm),system-ui,sans-serif;
 }
 .adm h1,.adm h2,.adm h3{color:#111827;}
 .adm a{color:inherit;}
@@ -881,3 +881,15 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 .od-inote{display:block; background:none; border:none; padding:2px 0 0; color:var(--rose-bright); font-size:12.5px; cursor:pointer; text-align:left; font-family:inherit; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .od-inote-in{flex:1 1 100%; margin-top:6px; background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:10px; padding:9px 11px; font-size:14px; color:var(--cream); font-family:inherit; outline:none;}
 .od-inote-in:focus{border-color:var(--rose-bright);}
+/* σελίδα «Προσωπικά δεδομένα» */
+.pv{max-width:860px; margin:0 auto; padding:30px 22px 80px; line-height:1.6;}
+.pv h1{font-family:var(--font-head); font-size:clamp(1.8rem,4vw,2.4rem); margin:0 0 4px;}
+.pv h2{font-family:var(--font-head); color:var(--rose-bright); font-size:1.25rem; margin:28px 0 8px;}
+.pv-upd{opacity:.7; font-size:13px; margin:0 0 14px;}
+.pv a{color:var(--rose-bright);}
+.pv-t{width:100%; border-collapse:collapse; font-size:14px; margin:6px 0;}
+.pv-t th,.pv-t td{border:1px solid var(--line); padding:8px 10px; vertical-align:top; text-align:left;}
+.pv-t th{background:rgba(255,255,255,.05);}
+@media (max-width:700px){ .pv-t{display:block; overflow-x:auto;} }
+.st-map-off{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; text-align:center; padding:24px; background:rgba(0,0,0,.2); border:1px dashed var(--line); font-size:14px;}
+.sh-foot a{color:inherit;}

@@ -1,6 +1,11 @@
 import { useEffect } from "react";
 import { useRouter } from "next/router";
+import { Roboto_Slab, Commissioner } from "next/font/google";
 import "../styles/globals.css";
+
+// Γραμματοσειρές από το ίδιο το site (κατεβαίνουν στο build) — όχι από τους servers της Google
+const slab = Roboto_Slab({ subsets: ["latin", "greek"], weight: ["400", "600", "700"], display: "swap" });
+const comm = Commissioner({ subsets: ["latin", "greek"], weight: ["400", "500", "600", "700"], display: "swap" });
 
 function readCookie(name) {
   const m = document.cookie.match(new RegExp("(?:^|;\\s*)" + name + "=([^;]+)"));
@@ -47,5 +52,12 @@ export default function App({ Component, pageProps }) {
     return () => router.events.off("routeChangeComplete", onRoute);
   }, []);
 
-  return <Component {...pageProps} />;
+  return (
+    <>
+      <style jsx global>{`
+        :root { --nf-slab: ${slab.style.fontFamily}; --nf-comm: ${comm.style.fontFamily}; }
+      `}</style>
+      <Component {...pageProps} />
+    </>
+  );
 }

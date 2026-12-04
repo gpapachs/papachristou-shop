@@ -15,7 +15,18 @@ export default function Customers() {
     const t = setTimeout(() => {
       fetch("/api/admin/customers?q=" + encodeURIComponent(q)).then((r) => r.json()).then((j) => setList(j.customers || [])).catch(() => setList([]));
     }, 250);
-    return () => clearTimeout(t);
+    function exportData() {
+    const blob = new Blob([JSON.stringify(sel, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `pelatis_${sel.customer.phone || sel.customer.id}.json`; a.click();
+  }
+  async function erase() {
+    if (!window.confirm(`Διαγραφή των στοιχείων του πελάτη «${sel.customer.name || sel.customer.phone}»;\nΟι παραγγελίες μένουν ανώνυμες για τα λογιστικά. Δεν αναιρείται.`)) return;
+    const r = await fetch("/api/admin/customers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: sel.customer.id, action: "erase" }) });
+    if (r.ok) { toast("✓ Τα στοιχεία του πελάτη διαγράφηκαν"); setSel(null); setQ(q + " "); setTimeout(() => setQ(q), 50); } else toast("Απέτυχε", "bad");
+  }
+
+  return () => clearTimeout(t);
   }, [q]);
 
   async function open(id) {
@@ -55,8 +66,13 @@ export default function Customers() {
           </div>
           {(sel.customer.addresses || []).map((a, i) => <div key={i} style={{ fontSize: 13.5 }}>📍 {a.street} {a.number}{a.area ? ", " + a.area : ""}{a.floor ? ` · όρ. ${a.floor}` : ""}{a.bell ? ` · ${a.bell}` : ""}</div>)}
           <label className="adm-lbl" style={{ marginTop: 12 }}>Σημειώσεις καταστήματος (δεν τις βλέπει ο πελάτης)
-            <textarea className="adm-in" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} placeholder="π.χ. αλλεργία σε σουσάμι, χτυπάτε το 2ο κουδούνι" />
+            <textarea className="adm-in" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} placeholder="π.χ. χτυπάτε το 2ο κουδούνι, προτιμά τραπέζι έξω" />
+            <span style={{ fontSize: 11.5, color: "var(--a-mute)" }}>Μη γράφεις εδώ στοιχεία υγείας (π.χ. αλλεργίες) — είναι ευαίσθητα δεδομένα. Αλλεργίες σημειώνονται μόνο στα σχόλια της συγκεκριμένης παραγγελίας.</span>
           </label>
+          <div className="adm-row" style={{ marginTop: 10, gap: 8 }}>
+            <button className="adm-btn ghost sm" onClick={exportData}>⬇ Εξαγωγή στοιχείων (αίτημα πρόσβασης)</button>
+            <button className="adm-btn danger sm" onClick={erase}>Διαγραφή πελάτη (αίτημα διαγραφής)</button>
+          </div>
           <h4 style={{ margin: "16px 0 6px", fontSize: 14 }}>Παραγγελίες ({sel.orders.length})</h4>
           {sel.orders.map((o) => (
             <div key={o.id} className="adm-li">
