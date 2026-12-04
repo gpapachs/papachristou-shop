@@ -107,7 +107,7 @@ export default function Dashboard({ go, onPending }) {
               <button className="adm-btn danger icon" title="Αφαίρεση" onClick={() => patchOnline({ blocked: on.blocked.filter((_, j) => j !== b.i) }, "Το κλείσιμο αφαιρέθηκε")}><Icon name="trash" size={16} /></button>
             </div>
           ))}
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 8, marginTop: 10 }}>
             <label className="adm-lbl">Από<input type="date" className="adm-in" min={today} value={blk.date} onChange={(e) => setBlk({ ...blk, date: e.target.value, date_to: blk.date_to && blk.date_to < e.target.value ? e.target.value : blk.date_to })} /></label>
             <label className="adm-lbl">Έως (κενό = μία μέρα)<input type="date" className="adm-in" min={blk.date || today} value={blk.date_to} onChange={(e) => setBlk({ ...blk, date_to: e.target.value })} /></label>
             <label className="adm-lbl">Ώρα από (κενό = όλη μέρα)<input type="time" className="adm-in" value={blk.from} onChange={(e) => setBlk({ ...blk, from: e.target.value })} /></label>

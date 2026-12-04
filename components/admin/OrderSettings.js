@@ -92,7 +92,7 @@ export default function OrderSettings() {
         </Card>
 
         <Card title="Χρόνοι">
-          <div className="adm-grid" style={{ gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div className="adm-grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
             <label className="adm-lbl">Ετοιμασία για παραλαβή (λεπτά)<input className="adm-in" type="number" min="5" value={c.prep_min} onChange={(e) => set({ prep_min: Number(e.target.value) })} /></label>
             <label className="adm-lbl">Χρόνος διανομής (λεπτά)<input className="adm-in" type="number" min="5" value={c.delivery_time_min} onChange={(e) => set({ delivery_time_min: Number(e.target.value) })} /></label>
             <label className="adm-lbl">Τελευταία παραγγελία πριν κλείσει (λεπτά)<input className="adm-in" type="number" min="0" value={c.last_before_close_min} onChange={(e) => set({ last_before_close_min: Number(e.target.value) })} /></label>
