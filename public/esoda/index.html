@@ -181,7 +181,7 @@ document.getElementById('from').value = `${now.getFullYear()}-01-01`;
 document.getElementById('to').value = now.toISOString().slice(0,10);
 
 function showLogin(){ document.getElementById('login').style.display='block'; document.getElementById('app').style.display='none'; }
-function showApp(email){ document.getElementById('login').style.display='none'; document.getElementById('app').style.display='block'; document.getElementById('who').textContent=email||''; }
+function showApp(email){ document.getElementById('login').style.display='none'; document.getElementById('app').style.display='block'; document.getElementById('who').textContent=String(email||'').replace(/@staff\.kratiseis\.app$/i,''); }
 
 async function boot(){
   if (DEMO){ document.getElementById('demoBanner').style.display='block'; showApp('demo'); genDemo(); refresh(); return; }
