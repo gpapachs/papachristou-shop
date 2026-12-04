@@ -909,3 +909,13 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 .viva-badge{display:inline-flex; align-items:center; gap:6px; font-size:12.5px; opacity:1 !important; color:inherit;}
 .viva-badge .viva-word{font-family:Arial, Helvetica, sans-serif; font-weight:800; letter-spacing:-.2px; background:#fff; color:#111; border-radius:6px; padding:1px 6px;}
 .viva-badge .viva-word span{color:#7a7a7a; font-weight:700;}
+/* διαχείριση κράτησης από τον πελάτη */
+.rm-sum{display:grid; gap:10px; border:1px solid var(--line); border-radius:14px; padding:14px 16px; background:rgba(0,0,0,.15); margin-bottom:14px;}
+.rm-sum > div{display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap;}
+.rm-sum span{opacity:.7;}
+.rm-st.pending{color:#e9b872;} .rm-st.confirmed{color:#8fd3a5;} .rm-st.cancelled{color:#eea296;}
+.rm-msg{background:rgba(221,167,162,.12); border:1px solid rgba(221,167,162,.35); border-radius:12px; padding:10px 14px;}
+.rm-actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:14px;}
+.rm-cancel{background:transparent !important; border:1px solid #eea296 !important; color:#eea296 !important;}
+.rm-ghost{background:transparent !important;}
+.rm-change .bk-lbl{display:block; margin:14px 0 6px;}

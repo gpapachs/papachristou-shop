@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 const T = {
   el: {
     day: "Ημέρα", party: "Άτομα", time: "Ώρα", area: "Πού θέλετε να κάτσετε;", any: "Οπουδήποτε", mesa: "Μέσα", exo: "Έξω",
-    name: "Ονοματεπώνυμο", phone: "Κινητό τηλέφωνο", email: "Email (προαιρετικό)", notes: "Σημειώσεις (προαιρετικό)",
+    name: "Ονοματεπώνυμο", phone: "Κινητό τηλέφωνο", email: "Email (προαιρετικό — για επιβεβαίωση και αλλαγές)", manage: "Για αλλαγή ή ακύρωση της κράτησης κράτησε αυτόν τον σύνδεσμο:", manageBtn: "Αλλαγή / ακύρωση κράτησης", mailSent: "Σου στείλαμε και email με όλα τα στοιχεία.", notes: "Σημειώσεις (προαιρετικό)",
     notesPh: "π.χ. καρεκλάκι μωρού, γενέθλια…", send: "Κάνε κράτηση", sendReq: "Στείλε αίτημα κράτησης", sending: "Αποστολή…",
     noSlots: "Δεν υπάρχουν διαθέσιμες ώρες αυτή τη μέρα για τόσα άτομα. Διάλεξε άλλη μέρα ή καλέστε μας.",
     loading: "Φόρτωση ωρών…", more: "Περισσότερα άτομα; Καλέστε μας",
@@ -15,7 +15,7 @@ const T = {
   },
   en: {
     day: "Day", party: "Guests", time: "Time", area: "Where would you like to sit?", any: "Anywhere", mesa: "Inside", exo: "Outside",
-    name: "Full name", phone: "Mobile phone", email: "Email (optional)", notes: "Notes (optional)",
+    name: "Full name", phone: "Mobile phone", email: "Email (optional — for confirmation and changes)", manage: "To change or cancel your booking keep this link:", manageBtn: "Change / cancel booking", mailSent: "We also emailed you all the details.", notes: "Notes (optional)",
     notesPh: "e.g. high chair, birthday…", send: "Book now", sendReq: "Send booking request", sending: "Sending…",
     noSlots: "No times available that day for this party size. Pick another day or call us.",
     loading: "Loading times…", more: "More guests? Call us",
@@ -83,10 +83,10 @@ export default function BookingForm({ lang, phone, telHref }) {
     if (!time) { setErr(t.time + "?"); return; }
     setBusy(true);
     try {
-      const r = await fetch("/api/booking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, date, time, party }) });
+      const r = await fetch("/api/booking", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...f, date, time, party, lang }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Error");
-      setDone({ status: j.status, date, time, party });
+      setDone({ status: j.status, date, time, party, manage: j.manage, mailed: !!f.email });
     } catch (e2) {
       setErr(e2.message);
       fetch(`/api/booking?date=${date}&party=${party}`).then((r) => r.json()).then((j) => setSlots(j.slots || []));
@@ -101,6 +101,13 @@ export default function BookingForm({ lang, phone, telHref }) {
         <div className="bk-ok">✓</div>
         <p><b>{done.status === "confirmed" ? t.okAuto : t.okPending}</b></p>
         <p>{label(done.date)} {sub(done.date)} · {done.time} · {done.party} {lang === "en" ? "guests" : "άτομα"}</p>
+        {done.manage && (
+          <p className="bk-muted" style={{ fontSize: 14 }}>
+            {t.manage}<br />
+            <a className="st-btn" style={{ marginTop: 8, display: "inline-flex" }} href={done.manage}>{t.manageBtn}</a>
+            {done.mailed && <><br /><span style={{ display: "inline-block", marginTop: 8 }}>{t.mailSent}</span></>}
+          </p>
+        )}
         <button className="st-btn" onClick={() => { setDone(null); setTime(""); }}>{t.another}</button>
       </div>
     );

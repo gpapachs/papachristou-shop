@@ -1,5 +1,7 @@
 import { allow } from "../../../lib/ratelimit";
-import { getResSettings, getClosures, listReservationsFor, insertReservation } from "../../../lib/store";
+import { getResSettings, getClosures, listReservationsFor, insertReservation, getReservation } from "../../../lib/store";
+import { notifyReservation } from "../../../lib/resMail";
+import { resManageUrl } from "../../../lib/resLink";
 import { availableSlots, dayClosedReason, onlineCfg, athensNow, addDays, svcMin } from "../../../lib/booking";
 
 // GET  /api/booking                 → ρυθμίσεις + ποιες μέρες δέχονται online
@@ -80,7 +82,10 @@ export default async function handler(req, res) {
         created_by: "online",
         source: "site",
       });
-      return res.status(200).json({ ok: true, status: saved.status });
+      const lang = b.lang === "en" ? "en" : "el";
+      // email στο κατάστημα και στον πελάτη (δεν εμποδίζει την κράτηση αν αποτύχει)
+      try { const full = await getReservation(saved.id); if (full) await notifyReservation("new", full, { lang }); } catch (e) { console.error("booking mail", e.message); }
+      return res.status(200).json({ ok: true, status: saved.status, manage: resManageUrl(saved.id, lang) });
     } catch (e) {
       console.error("booking insert", e.message);
       return res.status(500).json({ error: "Κάτι πήγε στραβά. Καλέστε μας στο 2431 600753." });
