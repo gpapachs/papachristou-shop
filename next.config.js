@@ -5,7 +5,7 @@ const pkg = require("./package.json");
 
 const APP_LINKS = [
   ["/kratiseis", "https://kratiseis.psitopoleiopapachristou.gr/"],
-  ["/esoda", "https://kratiseis.psitopoleiopapachristou.gr/esoda-exoda/"],
+  ["/esoda", "https://esoda.psitopoleiopapachristou.gr/"],
   ["/kostologisi", "https://kostologisi.psitopoleiopapachristou.gr/"],
   ["/paraggelies", "https://paraggelies.psitopoleiopapachristou.gr/"],
   ["/haccp", "https://haccp.psitopoleiopapachristou.gr/"],
@@ -34,6 +34,16 @@ module.exports = {
       source: "/:file(manifest|admin).webmanifest",
       headers: [{ key: "Content-Type", value: "application/manifest+json" }, { key: "Cache-Control", value: "public, max-age=3600" }],
     }];
+  },
+  // esoda.psitopoleiopapachristou.gr → η εφαρμογή ΕΣΟΔΑ–ΕΞΟΔΑ (public/esoda), αυτόνομη εφαρμογή στο δικό της subdomain
+  async rewrites() {
+    const host = [{ type: "host", value: "esoda.psitopoleiopapachristou.gr" }];
+    return {
+      beforeFiles: [
+        { source: "/", has: host, destination: "/esoda/index.html" },
+        { source: "/:path((?!esoda/).*)", has: host, destination: "/esoda/:path" },
+      ],
+    };
   },
   async redirects() {
     return APP_LINKS.map(([source, destination]) => ({ source, destination, permanent: false }));

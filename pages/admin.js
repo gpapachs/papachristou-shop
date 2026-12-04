@@ -44,7 +44,7 @@ function resizeImageFile(file, maxWidth = 800, quality = 0.7) {
 // Οι υπόλοιπες εφαρμογές του καταστήματος (η καθεμία με δικό της login).
 const APPS = [
   { name: "Κρατήσεις", url: "https://kratiseis.psitopoleiopapachristou.gr/", short: "/kratiseis", desc: "Βιβλίο κρατήσεων, τραπέζια, αιτήματα online, SMS.", icon: "res" },
-  { name: "Έσοδα – Έξοδα", url: "https://kratiseis.psitopoleiopapachristou.gr/esoda-exoda/", short: "/esoda", desc: "Έσοδα, έξοδα και ΦΠΑ από το myDATA.", icon: "stats" },
+  { name: "Έσοδα – Έξοδα", url: "https://esoda.psitopoleiopapachristou.gr/", short: "/esoda", desc: "Έσοδα, έξοδα και ΦΠΑ από το myDATA.", icon: "stats" },
   { name: "Κοστολόγηση", url: "https://kostologisi.psitopoleiopapachristou.gr/", short: "/kostologisi", desc: "Υλικά, συνταγές, food cost.", icon: "menu" },
   { name: "Παραγγελίες προμηθευτών", url: "https://paraggelies.psitopoleiopapachristou.gr/", short: "/paraggelies", desc: "Καθημερινές παραγγελίες σε προμηθευτές.", icon: "edit" },
   { name: "HACCP Logbook", url: "https://haccp.psitopoleiopapachristou.gr/", short: "/haccp", desc: "Θερμοκρασίες ψυγείων και πλάνο καθαρισμού.", icon: "site" },
