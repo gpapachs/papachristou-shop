@@ -2,6 +2,10 @@ import { isAuthed } from "../../../lib/auth";
 import { listOrders, getOrder, updateOrder, getOrderSettings, saveOrderSettings } from "../../../lib/orders";
 import { sendToDeliveryman, deliverymanConfigured, geocode } from "../../../lib/deliveryman";
 import { issueReceipt, wrappConfigured } from "../../../lib/wrapp";
+import { issueVivaReceipt, vivaFiscalReady } from "../../../lib/vivafiscal";
+
+// Είναι έτοιμος ο πάροχος αποδείξεων που έχει επιλεγεί;
+const receiptReady = (cfg) => (cfg.receipt_provider === "viva" ? vivaFiscalReady(cfg) : wrappConfigured() && !!cfg.wrapp_book_id);
 import { getMenu } from "../../../lib/store";
 
 async function productCats() {
@@ -12,7 +16,8 @@ async function productCats() {
 }
 async function doReceipt(o, cfg) {
   try {
-    const rec = await issueReceipt(o, cfg, await productCats());
+    const cats = await productCats();
+    const rec = cfg.receipt_provider === "viva" ? await issueVivaReceipt(o, cfg, cats) : await issueReceipt(o, cfg, cats);
     return await updateOrder(o.id, { receipt: rec });
   } catch (e) {
     return await updateOrder(o.id, { receipt: { error: e.message, tried_at: new Date().toISOString() } });
@@ -32,7 +37,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         orders: all.filter((o) => o.status !== "awaiting_payment"),
         awaiting: all.filter((o) => o.status === "awaiting_payment").length,
-        cfg: { enabled: cfg.enabled, paused_until: cfg.paused_until, auto_print: cfg.auto_print, prep_min: cfg.prep_min, delivery_time_min: cfg.delivery_time_min, deliveryman: deliverymanConfigured(), deliveryman_auto: cfg.deliveryman_auto, wrapp: wrappConfigured() && !!cfg.wrapp_book_id, wrapp_auto: cfg.wrapp_auto },
+        cfg: { enabled: cfg.enabled, paused_until: cfg.paused_until, auto_print: cfg.auto_print, prep_min: cfg.prep_min, delivery_time_min: cfg.delivery_time_min, deliveryman: deliverymanConfigured(), deliveryman_auto: cfg.deliveryman_auto, wrapp: receiptReady(cfg), wrapp_auto: cfg.wrapp_auto, receipt_provider: cfg.receipt_provider },
         now: new Date().toISOString(),
       });
     }
@@ -104,7 +109,7 @@ export default async function handler(req, res) {
       // Αυτόματη απόδειξη όταν φεύγει η διανομή ή παραδίδεται η παραλαβή
       if (b.action === "status" && ((o.method === "delivery" && ["out", "done"].includes(b.status)) || (o.method === "pickup" && ["ready", "done"].includes(b.status))) && !(out.receipt && out.receipt.mark)) {
         const cfg = await getOrderSettings();
-        if (cfg.wrapp_auto && wrappConfigured() && cfg.wrapp_book_id && (o.payment === "cash" || o.paid)) {
+        if (cfg.wrapp_auto && receiptReady(cfg) && (o.payment === "cash" || o.paid)) {
           if (!(o.method === "pickup" && b.status === "ready")) out = await doReceipt(out, cfg);
         }
       }

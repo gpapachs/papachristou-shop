@@ -61,17 +61,38 @@ export default function OrderSettings() {
           </div>
         </Card>
 
-        <Card title="Αποδείξεις (Wrapp)" sub={!wr ? "Έλεγχος…" : !wr.configured ? "Δεν έχουν μπει ακόμα WRAPP_API_KEY και WRAPP_EMAIL στο Vercel." : wr.error ? "Σφάλμα σύνδεσης: " + wr.error : wr.staging ? "Συνδεδεμένο σε ΔΟΚΙΜΑΣΤΙΚΟ περιβάλλον (staging) — οι αποδείξεις δεν πάνε στο myDATA." : "✓ Συνδεδεμένο με τη Wrapp (κανονικές αποδείξεις στο myDATA)."}>
+        <Card title="Αποδείξεις" sub="Ποιος πάροχος κόβει τις αποδείξεις λιανικής (11.1) των online παραγγελιών. Το ταμείο (FastOrder) δεν επηρεάζεται.">
           <div className="adm-stack" style={{ gap: 12 }}>
-            <label className="adm-lbl">Σειρά αποδείξεων (μπλοκ 11.1) για τις online παραγγελίες
-              <select className="adm-in" value={c.wrapp_book_id || ""} onChange={(e) => set({ wrapp_book_id: e.target.value })}>
-                <option value="">— διάλεξε —</option>
-                {(wr?.books || []).map((b) => <option key={b.id} value={b.id}>{b.name} ({b.series}, επόμενος {b.number})</option>)}
-              </select>
-            </label>
+            <div className="adm-seg" style={{ minWidth: 0 }}>
+              <button className={c.receipt_provider !== "viva" ? "on" : ""} onClick={() => set({ receipt_provider: "wrapp" })}>Wrapp</button>
+              <button className={c.receipt_provider === "viva" ? "on" : ""} onClick={() => set({ receipt_provider: "viva" })}>Viva Fiscal</button>
+            </div>
+            {c.receipt_provider === "viva" ? (
+              <>
+                <p className="adm-sub" style={{ margin: 0, color: meta.viva ? "var(--a-ok)" : "var(--a-bad)", fontSize: 12.5 }}>
+                  {meta.viva ? "✓ Τα κλειδιά της Viva υπάρχουν· το Viva Fiscal είναι ενεργό στον λογαριασμό." : "Δεν έχουν μπει τα κλειδιά της Viva στο Vercel."}
+                </p>
+                <div className="adm-grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 10 }}>
+                  <label className="adm-lbl">ΑΦΜ<input className="adm-in" value={c.afm || ""} onChange={(e) => set({ afm: e.target.value.replace(/\D/g, "").slice(0, 9) })} /></label>
+                  <label className="adm-lbl">Σειρά<input className="adm-in" value={c.viva_series || ""} onChange={(e) => set({ viva_series: e.target.value.toUpperCase().slice(0, 20) })} /></label>
+                  <label className="adm-lbl">Πρώτος αριθμός<input className="adm-in" type="number" min="1" value={c.viva_start || 1} onChange={(e) => set({ viva_start: Math.max(1, Number(e.target.value) || 1) })} /></label>
+                </div>
+                <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Η αρίθμηση της σειράς γίνεται από το site (1, 2, 3…). Χρησιμοποίησε σειρά που δεν χρησιμοποιεί κανένα άλλο πρόγραμμα.</p>
+              </>
+            ) : (
+              <>
+                <p className="adm-sub" style={{ margin: 0, color: "var(--a-mute)", fontSize: 12.5 }}>{!wr ? "Έλεγχος…" : !wr.configured ? "Δεν έχουν μπει ακόμα WRAPP_API_KEY και WRAPP_EMAIL στο Vercel." : wr.error ? "Σφάλμα σύνδεσης: " + wr.error : wr.staging ? "Συνδεδεμένο σε ΔΟΚΙΜΑΣΤΙΚΟ περιβάλλον (staging) — οι αποδείξεις δεν πάνε στο myDATA." : "✓ Συνδεδεμένο με τη Wrapp (κανονικές αποδείξεις στο myDATA)."}</p>
+                <label className="adm-lbl">Σειρά αποδείξεων (μπλοκ 11.1) για τις online παραγγελίες
+                  <select className="adm-in" value={c.wrapp_book_id || ""} onChange={(e) => set({ wrapp_book_id: e.target.value })}>
+                    <option value="">— διάλεξε —</option>
+                    {(wr?.books || []).map((b) => <option key={b.id} value={b.id}>{b.name} ({b.series}, επόμενος {b.number})</option>)}
+                  </select>
+                </label>
+                <Switch checked={c.wrapp_email_customer !== false} onChange={(v) => set({ wrapp_email_customer: v })} label="Αποστολή της απόδειξης με email στον πελάτη" />
+              </>
+            )}
             <Switch checked={!!c.wrapp_auto} onChange={(v) => set({ wrapp_auto: v })} label="Αυτόματη απόδειξη: όταν πατάς «Έφυγε για διανομή» ή «Ολοκληρώθηκε» (παραλαβή)" />
-            <Switch checked={c.wrapp_email_customer !== false} onChange={(v) => set({ wrapp_email_customer: v })} label="Αποστολή της απόδειξης με email στον πελάτη" />
-            <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Κάρτα online → τρόπος πληρωμής «Κάρτα» (3) · Μετρητά → «Μετρητά» (0). Οι online παραγγελίες ΔΕΝ περνιούνται στο FastOrder, αλλιώς βγαίνει διπλή απόδειξη.</p>
+            <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Οι online παραγγελίες ΔΕΝ περνιούνται στο FastOrder, αλλιώς βγαίνει διπλή απόδειξη.</p>
           </div>
         </Card>
 

@@ -257,7 +257,7 @@ function OrderCard({ o, act, print, open, toggle, cfg }) {
           <button className="adm-btn ghost sm" title="Αποστολή στο DeliveryMan" onClick={() => sendCourier(o, act)}>🛵 DeliveryMan</button>
         )}
         {cfg.wrapp && !(o.receipt && (o.receipt.mark || o.receipt.pending)) && o.status !== "new" && (o.payment === "cash" || o.paid) && (
-          <button className="adm-btn ghost sm" title="Έκδοση απόδειξης λιανικής μέσω Wrapp" onClick={() => { if (window.confirm(`Έκδοση απόδειξης για #${o.code} (${eur(o.total_cents)}, ${o.payment === "card" ? "κάρτα" : "μετρητά"});`)) act(o, { action: "receipt" }, `🧾 Απόδειξη #${o.code}`); }}>🧾 Απόδειξη</button>
+          <button className="adm-btn ghost sm" title="Έκδοση απόδειξης λιανικής" onClick={() => { if (window.confirm(`Έκδοση απόδειξης για #${o.code} (${eur(o.total_cents)}, ${o.payment === "card" ? "κάρτα" : "μετρητά"});`)) act(o, { action: "receipt" }, `🧾 Απόδειξη #${o.code}`); }}>🧾 Απόδειξη</button>
         )}
         <button className="adm-btn ghost icon" title={o.printed_at ? "Ξανά εκτύπωση" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button>
         {open && <button className="adm-btn danger sm" onClick={() => { const r = window.prompt(`Ακύρωση #${o.code}; Λόγος (προαιρετικό):${o.payment === "card" && o.paid ? "\n\nΠΡΟΣΟΧΗ: πληρώθηκε με κάρτα — η επιστροφή χρημάτων γίνεται από το Viva." : ""}`); if (r !== null) act(o, { action: "status", status: "cancelled", reason: r }, `#${o.code} ακυρώθηκε`); }}>Ακύρωση</button>}
