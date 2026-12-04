@@ -1,4 +1,5 @@
 import { getOrder, updateOrder, bumpCustomer } from "../../lib/orders";
+import { getVivaTransaction } from "../../lib/viva";
 
 // Viva webhook:
 // 1) Στο Viva dashboard (Settings → API Access → Webhooks) βάζεις URL https://psitopoleiopapachristou.gr/api/webhook
@@ -34,10 +35,13 @@ export default async function handler(req, res) {
     try {
       if (ev.EventTypeId === 1796) {
         const d = ev.EventData || {};
-        const o = await getOrder({ viva: d.OrderCode });
-        if (o && !o.paid && d.StatusId === "F") {
-          const amountCents = Math.round(Number(d.Amount) * 100);
-          if (amountCents >= o.total_cents) {
+        const o = d.OrderCode ? await getOrder({ viva: d.OrderCode }) : null;
+        if (o && !o.paid && d.TransactionId) {
+          // ΔΕΝ εμπιστευόμαστε το σώμα του webhook (μπορεί να το στείλει οποιοσδήποτε):
+          // ρωτάμε απευθείας τη Viva για τη συναλλαγή και ελέγχουμε κατάσταση, παραγγελία και ποσό.
+          const tx = await getVivaTransaction(String(d.TransactionId));
+          const ok = tx && tx.statusId === "F" && String(tx.orderCode) === String(o.viva_order_code) && Math.round(Number(tx.amount) * 100) >= o.total_cents;
+          if (ok) {
             await updateOrder(o.id, { paid: true, viva_tx_id: d.TransactionId, status: o.status === "awaiting_payment" ? "new" : o.status });
             if (o.status === "awaiting_payment") await bumpCustomer(o.customer_id, o.total_cents);
           }

@@ -1,8 +1,8 @@
 import { checkPassword, makeToken } from "../../../lib/auth";
+import { ipOf } from "../../../lib/ratelimit";
 
 // Προστασία από δοκιμές κωδικών: μετά από 5 λάθη από την ίδια IP, κλείδωμα 15 λεπτών (ανά instance)
 const fails = new Map();
-const ipOf = (req) => String(req.headers["x-forwarded-for"] || req.socket?.remoteAddress || "").split(",")[0].trim();
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();

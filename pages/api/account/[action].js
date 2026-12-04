@@ -3,6 +3,7 @@ import {
   createCustomer, updateCustomer, listOrders, normPhone, validPhone, publicOrder, getOrder,
 } from "../../../lib/orders";
 import { eraseCustomer } from "../../../lib/retention";
+import { allow } from "../../../lib/ratelimit";
 
 // Λογαριασμός πελάτη: register / login / logout / me / update
 export default async function handler(req, res) {
@@ -20,6 +21,9 @@ export default async function handler(req, res) {
       });
     }
     if (req.method !== "POST") return res.status(405).end();
+    if (["login", "register", "claim", "delete"].includes(action) && !allow(req, "acct", 10, 10 * 60000)) {
+      return res.status(429).json({ error: "Πολλές προσπάθειες. Δοκίμασε ξανά σε λίγα λεπτά." });
+    }
     const b = req.body || {};
 
     if (action === "delete") {

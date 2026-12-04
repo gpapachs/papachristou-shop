@@ -1,3 +1,4 @@
+import { allow } from "../../../lib/ratelimit";
 import { getResSettings, getClosures, listReservationsFor, insertReservation } from "../../../lib/store";
 import { availableSlots, dayClosedReason, onlineCfg, athensNow, addDays, svcMin } from "../../../lib/booking";
 
@@ -35,6 +36,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
+    if (!allow(req, "booking", 6, 30 * 60000)) return res.status(429).json({ error: "Πολλές κρατήσεις από την ίδια σύνδεση. Πάρε μας τηλέφωνο." });
     if (!cfg.enabled) return res.status(403).json({ error: "Οι online κρατήσεις είναι κλειστές. Καλέστε μας στο 2431 600753." });
     const b = req.body || {};
     if (b.website) return res.status(200).json({ ok: true }); // παγίδα για bots

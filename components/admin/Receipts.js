@@ -73,7 +73,8 @@ export default function Receipts() {
   function exportCsv() {
     const H = ["Ημ/νία παραγγελίας", "Παραγγελία", "Πελάτης", "Τηλέφωνο", "Τρόπος", "Πληρωμή", "Πάροχος", "Σειρά", "Αριθμός", "ΜΑΡΚ", "UID", "Ημ/νία έκδοσης", "Ποσό", "Κατάσταση"];
     const lab = { issued: "Εκδόθηκε", none: "Χωρίς απόδειξη", error: "Σφάλμα", pending: "Σε αναμονή" };
-    const cell = (v) => { const s = String(v ?? ""); return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    // προστασία από «formula injection» στο Excel (κελιά που αρχίζουν με = + - @)
+    const cell = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     const lines = [H.join(";")].concat(rows.map((r) => {
       const rc = r.receipt || {};
       return [dt(r.created_at), "#" + r.code, r.name, r.phone, r.method === "delivery" ? "Διανομή" : "Παραλαβή", r.payment === "card" ? "Κάρτα" : "Μετρητά",

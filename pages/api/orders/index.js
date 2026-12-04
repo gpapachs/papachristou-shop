@@ -1,3 +1,4 @@
+import { allow } from "../../../lib/ratelimit";
 import { getMenu, getResSettings, getClosures } from "../../../lib/store";
 import { athensNow } from "../../../lib/booking";
 import {
@@ -34,6 +35,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method !== "POST") return res.status(405).end();
+    if (!allow(req, "order", 8, 30 * 60000)) return res.status(429).json({ error: "Πολλές παραγγελίες από την ίδια σύνδεση. Πάρε μας τηλέφωνο." });
     const b = req.body || {};
     if (b.website) return res.status(400).json({ error: "Σφάλμα." }); // παγίδα για bots
 

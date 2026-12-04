@@ -13,6 +13,21 @@ const APP_LINKS = [
 
 module.exports = {
   // Σύντομοι σύνδεσμοι: psitopoleiopapachristou.gr/kratiseis κ.λπ. → οι εφαρμογές του καταστήματος
+  poweredByHeader: false,
+  // Headers ασφαλείας σε όλες τις σελίδες
+  async headers() {
+    return [{
+      source: "/:path*",
+      headers: [
+        { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; form-action 'self' https://*.vivapayments.com; object-src 'none'" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(self)" },
+      ],
+    }];
+  },
   async redirects() {
     return APP_LINKS.map(([source, destination]) => ({ source, destination, permanent: false }));
   },
