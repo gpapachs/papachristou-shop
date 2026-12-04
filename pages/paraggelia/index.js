@@ -1,3 +1,4 @@
+import VivaBadge from "../../components/VivaBadge";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
 import { getMenu, getSiteContent } from "../../lib/store";
@@ -35,7 +36,7 @@ const T = {
     area: "Περιοχή", chooseArea: "Διάλεξε περιοχή", min: "ελάχ.", free: "δωρεάν", street: "Οδός", number: "Αριθμός", floor: "Όροφος", bell: "Κουδούνι / όνομα", addrNotes: "Οδηγίες για τον διανομέα (π.χ. είσοδος από το πλάι)", itemNote: "Σχόλιο", itemNotePh: "π.χ. χωρίς κρεμμύδι, καλοψημένο",
     saved: "Αποθηκευμένες διευθύνσεις",
     when: "Πότε;", asap: "Το συντομότερο", later: "Αργότερα σήμερα", minutes: "λεπτά περίπου",
-    you: "Τα στοιχεία σου", name: "Ονοματεπώνυμο", phone: "Κινητό", email: "Email (για την απόδειξη της κάρτας)", privacyNote: "Τα στοιχεία σου χρησιμοποιούνται μόνο για την παραγγελία.", privacyLink: "Προσωπικά δεδομένα", notes: "Σχόλια για όλη την παραγγελία",
+    you: "Τα στοιχεία σου", name: "Ονοματεπώνυμο", phone: "Κινητό", email: "Email (για την απόδειξη της κάρτας)", privacyNote: "Με την παραγγελία αποδέχεσαι τους", termsLink: "όρους παραγγελιών", privacyAnd: "· Τα στοιχεία σου χρησιμοποιούνται μόνο για την παραγγελία:", privacyLink: "Προσωπικά δεδομένα", notes: "Σχόλια για όλη την παραγγελία",
     pay: "Πληρωμή", card: "Κάρτα online", cardSub: "ασφαλής πληρωμή μέσω Viva", cash: "Μετρητά", cashSubP: "στην παραλαβή", cashSubD: "στον διανομέα",
     place: "Ολοκλήρωση παραγγελίας", placeCard: "Πληρωμή με κάρτα", wait: "Μια στιγμή…",
     account: "Έχεις λογαριασμό; Σύνδεση",
@@ -54,7 +55,7 @@ const T = {
     area: "Area", chooseArea: "Choose area", min: "min.", free: "free", street: "Street", number: "No.", floor: "Floor", bell: "Doorbell / name", addrNotes: "Directions for the driver (e.g. side entrance)", itemNote: "Note", itemNotePh: "e.g. no onion, well done",
     saved: "Saved addresses",
     when: "When?", asap: "As soon as possible", later: "Later today", minutes: "minutes approx.",
-    you: "Your details", name: "Full name", phone: "Mobile", email: "Email (for the card receipt)", privacyNote: "Your details are used only for your order.", privacyLink: "Privacy", notes: "Notes for the whole order",
+    you: "Your details", name: "Full name", phone: "Mobile", email: "Email (for the card receipt)", privacyNote: "By ordering you accept our", termsLink: "ordering terms", privacyAnd: "· Your details are used only for your order:", privacyLink: "Privacy", notes: "Notes for the whole order",
     pay: "Payment", card: "Card online", cardSub: "secure payment via Viva", cash: "Cash", cashSubP: "on pickup", cashSubD: "to the driver",
     place: "Place order", placeCard: "Pay by card", wait: "One moment…",
     account: "Have an account? Sign in",
@@ -300,7 +301,7 @@ export default function Order({ data, lang, site, payFail }) {
                   <label className="od-l grow">{t.phone}<input required type="tel" inputMode="tel" value={f.phone} onChange={(e) => set({ phone: e.target.value })} autoComplete="tel" placeholder="69…" /></label>
                   <label className="od-l full">{t.email}<input type="email" value={f.email} required={f.payment === "card" || f.create_account} onChange={(e) => set({ email: e.target.value })} autoComplete="email" /></label>
                   <label className="od-l full">{t.notes}<textarea rows={2} value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></label>
-                  <p className="od-muted small" style={{ flex: "1 1 100%", margin: 0 }}>{t.privacyNote} <a href={lang === "en" ? "/aporrito?lang=en" : "/aporrito"} target="_blank" rel="noreferrer">{t.privacyLink}</a></p>
+                  <p className="od-muted small" style={{ flex: "1 1 100%", margin: 0 }}>{t.privacyNote} <a href={lang === "en" ? "/oroi?lang=en" : "/oroi"} target="_blank" rel="noreferrer">{t.termsLink}</a> {t.privacyAnd} <a href={lang === "en" ? "/aporrito?lang=en" : "/aporrito"} target="_blank" rel="noreferrer">{t.privacyLink}</a></p>
                   {!cfg.me && (
                     <div className="od-acc">
                       <label className="od-acc-h">
@@ -320,7 +321,7 @@ export default function Order({ data, lang, site, payFail }) {
               <fieldset>
                 <legend>{t.pay}</legend>
                 <div className="od-seg">
-                  {cfg.card && <Choice on={f.payment === "card"} onClick={() => set({ payment: "card" })} title={"💳 " + t.card} sub={t.cardSub} />}
+                  {cfg.card && <Choice on={f.payment === "card"} onClick={() => set({ payment: "card" })} title={"💳 " + t.card} sub={<VivaBadge lang={lang} small />} />}
                   {cfg.cash && <Choice on={f.payment === "cash"} onClick={() => set({ payment: "cash" })} title={"💶 " + t.cash} sub={isDel ? t.cashSubD : t.cashSubP} />}
                 </div>
               </fieldset>

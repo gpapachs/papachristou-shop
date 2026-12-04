@@ -906,3 +906,6 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
   .pv-t td::before{content:attr(data-l); display:block; font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; opacity:.65; margin-bottom:2px;}
   .pv-t td:first-child{font-weight:700;}
 }
+.viva-badge{display:inline-flex; align-items:center; gap:6px; font-size:12.5px; opacity:1 !important; color:inherit;}
+.viva-badge .viva-word{font-family:Arial, Helvetica, sans-serif; font-weight:800; letter-spacing:-.2px; background:#fff; color:#111; border-radius:6px; padding:1px 6px;}
+.viva-badge .viva-word span{color:#7a7a7a; font-weight:700;}
