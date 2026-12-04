@@ -217,5 +217,5 @@ const Two = ({ children }) => <div style={{ display: "grid", gridTemplateColumns
 const Field = ({ label, children }) => <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 11, opacity: 0.85 }}>{label}{children}</label>;
 const inp = { background: "var(--a-bg)", border: "1px solid var(--a-line)", borderRadius: 10, colorScheme: "dark", padding: "8px 10px", fontSize: 13.5, color: "var(--cream)", outline: "none", fontFamily: "inherit" };
 const ta = (rows) => ({ ...inp, minHeight: rows * 22, resize: "vertical", lineHeight: 1.5 });
-const ghost = { background: "rgba(255,255,255,.06)", border: "1px solid var(--a-line)", color: "var(--cream)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" };
+const ghost = { background: "var(--a-soft)", border: "1px solid var(--a-line)", color: "var(--cream)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" };
 const ghostSm = { ...ghost, padding: "3px 8px" };

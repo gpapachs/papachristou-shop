@@ -212,7 +212,7 @@ function Num({ label, value, onChange, allowEmpty }) {
 }
 const inp = { background: "var(--a-bg)", border: "1px solid var(--a-line)", borderRadius: 10, padding: "8px 10px", fontSize: 13.5, color: "var(--cream)", outline: "none", fontFamily: "inherit", colorScheme: "dark" };
 const inpSm = { ...inp, padding: "5px 6px", fontSize: 13 };
-const ghost = { background: "rgba(255,255,255,.06)", border: "1px solid var(--a-line)", color: "var(--cream)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" };
+const ghost = { background: "var(--a-soft)", border: "1px solid var(--a-line)", color: "var(--cream)", borderRadius: 8, padding: "6px 12px", fontSize: 12.5, cursor: "pointer" };
 const ghostSm = { ...ghost, padding: "3px 8px" };
 const row = { display: "inline-flex", gap: 6, alignItems: "center", fontSize: 14, cursor: "pointer" };
 const listRow = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "7px 0", borderBottom: "1px solid var(--a-line)", fontSize: 14 };

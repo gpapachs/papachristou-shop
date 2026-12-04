@@ -78,7 +78,7 @@ function List({ rows }) {
       {rows.map((r) => (
         <div key={r.k} style={{ fontSize: 13 }}>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><span>{r.k}</span><b style={{ fontVariantNumeric: "tabular-nums" }}>{r.v}</b></div>
-          <div style={{ height: 5, background: "rgba(243,233,226,.08)", borderRadius: 3, marginTop: 3 }}>
+          <div style={{ height: 5, background: "var(--a-soft)", borderRadius: 3, marginTop: 3 }}>
             <div style={{ width: (r.v / max) * 100 + "%", height: "100%", background: "var(--rose)", borderRadius: 3 }} />
           </div>
         </div>
@@ -107,4 +107,4 @@ function Bars({ data, small }) {
   );
 }
 const chip = { background: "transparent", border: "1px solid var(--line)", color: "var(--cream)", borderRadius: 999, padding: "5px 12px", fontSize: 12.5, cursor: "pointer" };
-const chipOn = { background: "var(--rose-deep)", borderColor: "var(--rose-deep)" };
+const chipOn = { background: "var(--rose-deep)", borderColor: "var(--rose-deep)", color: "#fff" };

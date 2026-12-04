@@ -3,13 +3,13 @@ import Head from "next/head";
 import { formatPrice } from "../lib/format";
 import ExcelImport from "../components/ExcelImport";
 import SiteEditor from "../components/SiteEditor";
-import Stats from "../components/Stats";
 import ResSettings from "../components/ResSettings";
 import Dashboard from "../components/admin/Dashboard";
 import OrdersBoard from "../components/admin/OrdersBoard";
 import OrderSettings from "../components/admin/OrderSettings";
 import Customers from "../components/admin/Customers";
 import OrderAvailability from "../components/admin/OrderAvailability";
+import Sales from "../components/admin/Sales";
 import { Icon, Switch, Toasts, toast } from "../components/admin/ui";
 import VersionTag from "../components/VersionTag";
 import { defaultEnglish } from "../lib/i18n";
@@ -66,15 +66,16 @@ function Apps() {
 }
 
 const TABS = [
-  ["home", "Αρχική", "home", "Τα βασικά της ημέρας με μια ματιά."],
-  ["orders", "Παραγγελίες", "cart", "Online παραγγελίες: νέες με ήχο, αποδοχή, εκτύπωση. Αφήστε την ανοιχτή σε PC/tablet του καταστήματος."],
-  ["menu", "Μενού & τιμές", "menu", "Προϊόντα, τιμές, διαθεσιμότητα και φωτογραφίες. Οι αλλαγές αποθηκεύονται αυτόματα."],
-  ["res", "Κρατήσεις", "res", "Online κρατήσεις, ωράριο, κλειστές μέρες. Κοινές ρυθμίσεις με την εφαρμογή Κρατήσεων."],
-  ["site", "Ιστοσελίδα", "site", "Κείμενα, ανακοίνωση, φωτογραφίες, κριτικές και εικονίδια."],
-  ["customers", "Πελάτες", "users", "Πελάτες online παραγγελιών, ιστορικό και σημειώσεις."],
-  ["stats", "Στατιστικά", "stats", "Επισκέψεις στην ιστοσελίδα (χωρίς cookies)."],
-  ["apps", "Εφαρμογές", "apps", "Οι υπόλοιπες εφαρμογές του καταστήματος."],
+  ["home", "Αρχική", "home", "Τα βασικά της ημέρας με μια ματιά.", "main"],
+  ["orders", "Παραγγελίες", "cart", "Online παραγγελίες: νέες με ήχο, αποδοχή, εκτύπωση. Αφήστε την ανοιχτή σε PC/tablet του καταστήματος.", "main"],
+  ["customers", "Πελάτες", "users", "Πελάτες online παραγγελιών, ιστορικό και σημειώσεις.", "main"],
+  ["menu", "Μενού & τιμές", "menu", "Προϊόντα, τιμές, διαθεσιμότητα και φωτογραφίες. Οι αλλαγές αποθηκεύονται αυτόματα.", "shop"],
+  ["res", "Κρατήσεις", "res", "Online κρατήσεις, ωράριο, κλειστές μέρες. Κοινές ρυθμίσεις με την εφαρμογή Κρατήσεων.", "shop"],
+  ["site", "Ιστοσελίδα", "site", "Κείμενα, ανακοίνωση, φωτογραφίες, κριτικές και εικονίδια.", "shop"],
+  ["stats", "Στατιστικά", "stats", "Πωλήσεις, κανάλια & προϊόντα", "rep"],
+  ["apps", "Εφαρμογές", "apps", "Οι υπόλοιπες εφαρμογές του καταστήματος.", "tools"],
 ];
+const SECTIONS = [["main", "Καθημερινή λειτουργία"], ["shop", "Διαχείριση καταστήματος"], ["rep", "Αναφορές"], ["tools", "Εργαλεία"]];
 
 export default function Admin() {
   const [authed, setAuthed] = useState(false);
@@ -93,6 +94,7 @@ export default function Admin() {
   const [q, setQ] = useState("");
   const [openCats, setOpenCats] = useState({});
   const [details, setDetails] = useState(false);
+  const [ordCfg, setOrdCfg] = useState(null);
   const fileInputs = useRef({});
   const saveTimer = useRef(null);
   const latest = useRef(null);
@@ -115,6 +117,15 @@ export default function Admin() {
       }
     })();
   }, []);
+
+  // Κατάσταση online παραγγελιών για την κάρτα στο πλάι και το chip πάνω δεξιά
+  useEffect(() => {
+    if (!authed) return;
+    const get = () => fetch("/api/admin/order-settings").then((r) => (r.ok ? r.json() : null)).then((j) => j && setOrdCfg(j.cfg)).catch(() => {});
+    get();
+    const t = setInterval(get, 60000);
+    return () => clearInterval(t);
+  }, [authed, tab]);
 
   async function login(e) {
     e.preventDefault();
@@ -182,7 +193,7 @@ export default function Admin() {
       <div className="adm" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
         <Head><title>Σύνδεση διαχειριστικού</title></Head>
         <form onSubmit={login} className="adm-card" style={{ width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 14 }}>
-          <img src="/katalogos/logo-light.svg" alt="Ψητοπωλείο Παπαχρήστου" style={{ height: 54, alignSelf: "center" }} />
+          <img src="/katalogos/logo-dark.svg" alt="Ψητοπωλείο Παπαχρήστου" style={{ height: 54, alignSelf: "center" }} />
           <h1 style={{ margin: 0, fontSize: 22, textAlign: "center" }}>Διαχειριστικό</h1>
           <input type="password" className="adm-in" placeholder="Κωδικός" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
           {loginError && <div style={{ color: "var(--a-bad)", fontSize: 13 }}>{loginError}</div>}
@@ -263,6 +274,15 @@ export default function Admin() {
       onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
   );
   const totalOff = data.products.filter((p) => !p.available).length;
+  const ordState = (() => {
+    if (!ordCfg) return { tone: "mute", short: "…", chip: "Παραγγελίες", long: "Φόρτωση κατάστασης…" };
+    if (!ordCfg.enabled) return { tone: "bad", short: "Κλειστές", chip: "Παραγγελίες κλειστές", long: "Η παραγγελιοληψία είναι κλειστή" };
+    if (ordCfg.paused_until && new Date(ordCfg.paused_until) > new Date()) {
+      const t = new Date(ordCfg.paused_until).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" });
+      return { tone: "warn", short: "Σε παύση", chip: "Σε παύση έως " + t, long: "Σε παύση έως " + t };
+    }
+    return { tone: "ok", short: "Ανοιχτές", chip: "Παραγγελίες ανοιχτές", long: "Δέχεται παραγγελίες τώρα" };
+  })();
 
   return (
     <div className="adm">
@@ -270,24 +290,48 @@ export default function Admin() {
       <Toasts />
 
       <aside className="adm-side">
-        <div className="adm-brand">
-          <img src="/katalogos/logo-light.svg" alt="" />
-          <div><small>ΔΙΑΧΕΙΡΙΣΤΙΚΟ</small><span style={{ fontSize: 11, opacity: 0.5 }}><VersionTag /></span></div>
+        <div className="adm-prof">
+          <span className="adm-ava"><img src="/katalogos/logo-dark.svg" alt="" /></span>
+          <div style={{ minWidth: 0 }}>
+            <b>ΠΑΠΑΧΡΗΣΤΟΣ</b>
+            <small>Ψητοπωλείο · Τρίκαλα</small>
+          </div>
         </div>
+
+        <div className="adm-scard">
+          <div className="adm-scard-h">
+            <span>ONLINE ΠΑΡΑΓΓΕΛΙΕΣ</span>
+            <span className={"adm-dotchip " + ordState.tone}>● {ordState.short}</span>
+          </div>
+          <b>{newOrders > 0 ? `${newOrders} ${newOrders === 1 ? "νέα παραγγελία" : "νέες παραγγελίες"}` : "Καμία νέα παραγγελία"}</b>
+          <small><Icon name="clock" size={13} /> {ordState.long}</small>
+          <button className="adm-btn" onClick={() => { setOrdTab("board"); go("orders"); }}><Icon name="cart" size={15} /> Οθόνη παραγγελιών</button>
+        </div>
+
         <nav className="adm-nav">
-          {TABS.map(([k, label, icon]) => (
-            <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
-              <Icon name={icon} />{label}
-              {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
-              {k === "orders" && newOrders > 0 && <span className="adm-badge">{newOrders}</span>}
-            </button>
+          {SECTIONS.map(([sk, sl]) => (
+            <div key={sk} className="adm-navsec">
+              <div className="adm-navh">{sl}</div>
+              {TABS.filter((t) => t[4] === sk).map(([k, label, icon]) => (
+                <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
+                  <Icon name={icon} />{label}
+                  {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
+                  {k === "orders" && newOrders > 0 && <span className="adm-badge">{newOrders}</span>}
+                </button>
+              ))}
+            </div>
           ))}
+          <div className="adm-navsec">
+            <div className="adm-navh">Δημόσιες σελίδες</div>
+            <a href="/" target="_blank" rel="noreferrer"><Icon name="globe" />Ιστοσελίδα<Icon name="ext" size={13} style={{ marginLeft: "auto", opacity: 0.5 }} /></a>
+            <a href="/menu" target="_blank" rel="noreferrer"><Icon name="qr" />Κατάλογος (QR)<Icon name="ext" size={13} style={{ marginLeft: "auto", opacity: 0.5 }} /></a>
+            <a href="/paraggelia" target="_blank" rel="noreferrer"><Icon name="bag" />Παραγγελιοληψία<Icon name="ext" size={13} style={{ marginLeft: "auto", opacity: 0.5 }} /></a>
+          </div>
         </nav>
+
         <div className="adm-side-foot">
-          <a href="/" target="_blank" rel="noreferrer">↗ Ιστοσελίδα</a>
-          <a href="/menu" target="_blank" rel="noreferrer">↗ Κατάλογος (QR)</a>
-          <a href="/paraggelia" target="_blank" rel="noreferrer">↗ Παραγγελιοληψία</a>
-          <button onClick={logout}>⎋ Αποσύνδεση</button>
+          <span className="adm-ver"><VersionTag /></span>
+          <button onClick={logout}><Icon name="out" size={18} /> Αποσύνδεση</button>
         </div>
       </aside>
 
@@ -301,24 +345,28 @@ export default function Admin() {
         ))}
       </nav>
 
-      <main className="adm-main">
-        <div className="adm-top">
-          <div>
-            <h1>{cur[1]}</h1>
-            <p>{cur[3]}</p>
-          </div>
+      <header className="adm-head">
+        <div style={{ minWidth: 0 }}>
+          <h1>{cur[1]}</h1>
+          <p>{cur[3]}</p>
+        </div>
+        <div className="adm-chips">
           {tab === "menu" && <SaveBadge state={saveState} />}
+          <span className="adm-chip adm-mv"><Icon name="store" size={16} /> ΨΗΤΟΠΩΛΕΙΟ ΠΑΠΑΧΡΗΣΤΟΥ - ΤΡΙΚΑΛΑ</span>
+          <button className={"adm-chip " + ordState.tone} onClick={() => { setOrdTab("board"); go("orders"); }}>● {ordState.chip}</button>
           <button className="adm-btn ghost sm adm-monly" onClick={logout}>Αποσύνδεση</button>
         </div>
+      </header>
 
+      <main className="adm-main">
         {tab === "home" && <Dashboard go={go} onPending={setPending} />}
         {tab === "orders" && (
           <>
-            <div className="adm-row" style={{ gap: 6, marginBottom: 14 }}>
-              <button className={"adm-btn sm " + (ordTab === "board" ? "" : "ghost")} onClick={() => setOrdTab("board")}>Οθόνη παραγγελιών</button>
-              <button className={"adm-btn sm " + (ordTab === "avail" ? "" : "ghost")} onClick={() => setOrdTab("avail")}>Διαθεσιμότητα προϊόντων</button>
-              <button className={"adm-btn sm " + (ordTab === "settings" ? "" : "ghost")} onClick={() => setOrdTab("settings")}>Ρυθμίσεις</button>
-            </div>
+            <div className="adm-seg-wrap" style={{ marginBottom: 16 }}><div className="adm-seg">
+              <button className={ordTab === "board" ? "on" : ""} onClick={() => setOrdTab("board")}>Οθόνη παραγγελιών</button>
+              <button className={ordTab === "avail" ? "on" : ""} onClick={() => setOrdTab("avail")}>Διαθεσιμότητα προϊόντων</button>
+              <button className={ordTab === "settings" ? "on" : ""} onClick={() => setOrdTab("settings")}>Ρυθμίσεις</button>
+            </div></div>
             {ordTab === "board" && <OrdersBoard onNew={setNewOrders} />}
             {ordTab === "avail" && <OrderAvailability />}
             {ordTab === "settings" && <OrderSettings />}
@@ -327,7 +375,7 @@ export default function Admin() {
         {tab === "customers" && <Customers />}
         {tab === "site" && <SiteEditor />}
         {tab === "res" && <ResSettings />}
-        {tab === "stats" && <Stats />}
+        {tab === "stats" && <Sales />}
         {tab === "apps" && <Apps />}
 
         {tab === "menu" && <>
