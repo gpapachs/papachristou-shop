@@ -12,7 +12,7 @@ export default async function handler(req, res) {
     staff: STAFF_EMAILS,
     env: process.env.VERCEL_ENV || null,
   };
-  if (req.method !== "POST") return res.status(200).json(info);
+  if (req.method !== "POST" && req.query.send !== "1") return res.status(200).json(info);
   const r = await sendMail({
     to: STAFF_EMAILS,
     subject: "Δοκιμή email από το site",
