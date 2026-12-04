@@ -20,7 +20,7 @@ const L = {
     pickup: "Παραλαβή από το κατάστημα", delivery: "Διανομή", fee: "Διανομή", total: "Σύνολο",
     awaitingText: "Η παραγγελία ΔΕΝ στάλθηκε στο κατάστημα γιατί η πληρωμή δεν ολοκληρώθηκε. Κάνε ξανά την παραγγελία ή πάρε μας τηλέφωνο.",
     newText: "Η παραγγελία έφτασε στο κατάστημα. Η σελίδα ενημερώνεται μόνη της.", again: "Νέα παραγγελία", call: "Πάρε μας τηλέφωνο",
-    notFound: "Δεν βρέθηκε η παραγγελία.",
+    notFound: "Δεν βρέθηκε η παραγγελία.", receipt: "Η απόδειξή σου",
     accTitle: "Θες λογαριασμό; Μόνο email και κωδικός", accSub: "Την επόμενη φορά τα στοιχεία σου θα είναι έτοιμα και θα βλέπεις το ιστορικό σου.", accPw: "Κωδικός (6+ χαρακτήρες)", accBtn: "Δημιουργία", accDone: "Ο λογαριασμός σου είναι έτοιμος.", myAcc: "Ο λογαριασμός μου →",
   },
   en: {
@@ -31,7 +31,7 @@ const L = {
     pickup: "Pickup from the shop", delivery: "Delivery", fee: "Delivery", total: "Total",
     awaitingText: "The order was NOT sent to the shop because the payment was not completed. Please order again or call us.",
     newText: "Your order reached the shop. This page updates automatically.", again: "New order", call: "Call us",
-    notFound: "Order not found.",
+    notFound: "Order not found.", receipt: "Your receipt",
     accTitle: "Want an account? Just email and password", accSub: "Next time your details will be ready and you'll see your order history.", accPw: "Password (6+ characters)", accBtn: "Create", accDone: "Your account is ready.", myAcc: "My account →",
   },
 };
@@ -109,6 +109,7 @@ export default function Status({ site, lang }) {
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
               <a className="od-btn" href="/paraggelia">{t.again}</a>
               <a className="od-btn ghost" href={"tel:+30" + SHOP.phone}>☎ {t.call}</a>
+              {o.receipt_url && <a className="od-btn ghost" href={o.receipt_url} target="_blank" rel="noreferrer">🧾 {t.receipt}</a>}
             </div>
           </div>
         )}

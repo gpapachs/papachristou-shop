@@ -68,7 +68,16 @@ export default function Print({ o, auto, copy }) {
         </div>
       )}
       <hr />
-      <div className="c sm">Δελτίο παραγγελίας — δεν αποτελεί νόμιμη απόδειξη</div>
+      {o.receipt && o.receipt.mark ? (
+        <div className="c">
+          <div className="big">ΑΠΟΔΕΙΞΗ {o.receipt.series}{o.receipt.num}</div>
+          <div className="sm">ΜΑΡΚ {o.receipt.mark}{o.receipt.uid ? <><br />UID {o.receipt.uid}</> : null}</div>
+          {o.receipt.qr_url && <img alt="QR" width="140" height="140" style={{ marginTop: 4 }} src={"https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=" + encodeURIComponent(o.receipt.qr_url)} />}
+          <div className="sm">Εκδόθηκε μέσω Wrapp (πάροχος ηλ. τιμολόγησης)</div>
+        </div>
+      ) : (
+        <div className="c sm">Δελτίο παραγγελίας — δεν αποτελεί νόμιμη απόδειξη</div>
+      )}
     </div>
   );
 }

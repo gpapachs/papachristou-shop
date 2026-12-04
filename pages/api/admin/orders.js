@@ -1,6 +1,23 @@
 import { isAuthed } from "../../../lib/auth";
 import { listOrders, getOrder, updateOrder, getOrderSettings, saveOrderSettings } from "../../../lib/orders";
 import { sendToDeliveryman, deliverymanConfigured, geocode } from "../../../lib/deliveryman";
+import { issueReceipt, wrappConfigured } from "../../../lib/wrapp";
+import { getMenu } from "../../../lib/store";
+
+async function productCats() {
+  const m = await getMenu();
+  const map = {};
+  (m.products || []).forEach((p) => { map[p.id] = p.categoryId; });
+  return map;
+}
+async function doReceipt(o, cfg) {
+  try {
+    const rec = await issueReceipt(o, cfg, await productCats());
+    return await updateOrder(o.id, { receipt: rec });
+  } catch (e) {
+    return await updateOrder(o.id, { receipt: { error: e.message, tried_at: new Date().toISOString() } });
+  }
+}
 
 // Οθόνη παραγγελιών του καταστήματος
 export default async function handler(req, res) {
@@ -15,7 +32,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         orders: all.filter((o) => o.status !== "awaiting_payment"),
         awaiting: all.filter((o) => o.status === "awaiting_payment").length,
-        cfg: { enabled: cfg.enabled, paused_until: cfg.paused_until, auto_print: cfg.auto_print, prep_min: cfg.prep_min, delivery_time_min: cfg.delivery_time_min, deliveryman: deliverymanConfigured(), deliveryman_auto: cfg.deliveryman_auto },
+        cfg: { enabled: cfg.enabled, paused_until: cfg.paused_until, auto_print: cfg.auto_print, prep_min: cfg.prep_min, delivery_time_min: cfg.delivery_time_min, deliveryman: deliverymanConfigured(), deliveryman_auto: cfg.deliveryman_auto, wrapp: wrappConfigured() && !!cfg.wrapp_book_id, wrapp_auto: cfg.wrapp_auto },
         now: new Date().toISOString(),
       });
     }
@@ -40,6 +57,12 @@ export default async function handler(req, res) {
         if (b.status === "cancelled") patch.cancel_reason = String(b.reason || "").slice(0, 200) || null;
         if (b.eta_min) patch.eta_min = Math.max(5, Math.min(240, parseInt(b.eta_min, 10)));
         if (b.status === "done" && o.payment === "cash") patch.paid = true;
+      } else if (b.action === "receipt") {
+        if (o.receipt && o.receipt.mark) return res.status(400).json({ error: `Έχει ήδη απόδειξη (ΜΑΡΚ ${o.receipt.mark}).` });
+        const cfg = await getOrderSettings();
+        const out = await doReceipt(o, cfg);
+        if (out.receipt && out.receipt.error) return res.status(400).json({ error: out.receipt.error, order: out });
+        return res.status(200).json({ ok: true, order: out });
       } else if (b.action === "courier") {
         // Αποστολή στο DeliveryMan (ή διόρθωση συντεταγμένων πρώτα)
         let order = o;
@@ -76,6 +99,13 @@ export default async function handler(req, res) {
           } catch (e) {
             out = await updateOrder(o.id, { courier: { provider: "deliveryman", error: e.message, tried_at: new Date().toISOString() } });
           }
+        }
+      }
+      // Αυτόματη απόδειξη όταν φεύγει η διανομή ή παραδίδεται η παραλαβή
+      if (b.action === "status" && ((o.method === "delivery" && ["out", "done"].includes(b.status)) || (o.method === "pickup" && ["ready", "done"].includes(b.status))) && !(out.receipt && out.receipt.mark)) {
+        const cfg = await getOrderSettings();
+        if (cfg.wrapp_auto && wrappConfigured() && cfg.wrapp_book_id && (o.payment === "cash" || o.paid)) {
+          if (!(o.method === "pickup" && b.status === "ready")) out = await doReceipt(out, cfg);
         }
       }
       return res.status(200).json({ ok: true, order: out });

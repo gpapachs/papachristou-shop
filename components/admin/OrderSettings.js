@@ -10,8 +10,12 @@ export default function OrderSettings() {
   const [orig, setOrig] = useState("");
   const [meta, setMeta] = useState({});
   const [saving, setSaving] = useState(false);
+  const [wr, setWr] = useState(null);
+  const [cats, setCats] = useState([]);
 
   useEffect(() => {
+    fetch("/api/admin/wrapp").then((r) => r.json()).then(setWr).catch(() => setWr({ configured: false, books: [] }));
+    fetch("/api/admin/menu").then((r) => r.json()).then((m) => setCats(m.categories || [])).catch(() => {});
     fetch("/api/admin/order-settings").then((r) => r.json()).then((j) => { setC(j.cfg); setOrig(JSON.stringify(j.cfg)); setMeta({ viva: j.viva, demo: j.vivaDemo, dm: j.deliveryman }); });
   }, []);
   if (!c) return <p style={{ opacity: 0.6 }}>Φόρτωση…</p>;
@@ -54,6 +58,36 @@ export default function OrderSettings() {
           <div className="adm-stack" style={{ gap: 12 }}>
             <Switch checked={!!c.deliveryman_auto} onChange={(v) => set({ deliveryman_auto: v })} label="Αποστολή στο DeliveryMan αυτόματα με την «Αποδοχή» μιας διανομής" />
             <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Αν είναι κλειστό, στέλνεις χειροκίνητα με το κουμπί «🛵 DeliveryMan» σε κάθε διανομή. Η ώρα παραλαβής = χρόνος που έδωσες − 15′.</p>
+          </div>
+        </Card>
+
+        <Card title="Αποδείξεις (Wrapp)" sub={!wr ? "Έλεγχος…" : !wr.configured ? "Δεν έχουν μπει ακόμα WRAPP_API_KEY και WRAPP_EMAIL στο Vercel." : wr.error ? "Σφάλμα σύνδεσης: " + wr.error : wr.staging ? "Συνδεδεμένο σε ΔΟΚΙΜΑΣΤΙΚΟ περιβάλλον (staging) — οι αποδείξεις δεν πάνε στο myDATA." : "✓ Συνδεδεμένο με τη Wrapp (κανονικές αποδείξεις στο myDATA)."}>
+          <div className="adm-stack" style={{ gap: 12 }}>
+            <label className="adm-lbl">Σειρά αποδείξεων (μπλοκ 11.1) για τις online παραγγελίες
+              <select className="adm-in" value={c.wrapp_book_id || ""} onChange={(e) => set({ wrapp_book_id: e.target.value })}>
+                <option value="">— διάλεξε —</option>
+                {(wr?.books || []).map((b) => <option key={b.id} value={b.id}>{b.name} ({b.series}, επόμενος {b.number})</option>)}
+              </select>
+            </label>
+            <Switch checked={!!c.wrapp_auto} onChange={(v) => set({ wrapp_auto: v })} label="Αυτόματη απόδειξη: όταν πατάς «Έφυγε για διανομή» ή «Ολοκληρώθηκε» (παραλαβή)" />
+            <Switch checked={c.wrapp_email_customer !== false} onChange={(v) => set({ wrapp_email_customer: v })} label="Αποστολή της απόδειξης με email στον πελάτη" />
+            <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Κάρτα online → τρόπος πληρωμής «Κάρτα» (3) · Μετρητά → «Μετρητά» (0). Οι online παραγγελίες ΔΕΝ περνιούνται στο FastOrder, αλλιώς βγαίνει διπλή απόδειξη.</p>
+          </div>
+        </Card>
+
+        <Card title="ΦΠΑ ανά κατηγορία" sub="Οι τιμές του καταλόγου είναι τελικές· η απόδειξη χωρίζει καθαρό ποσό και ΦΠΑ με αυτά τα ποσοστά. Επιβεβαίωσέ τα με τον λογιστή.">
+          <div className="adm-stack" style={{ gap: 8 }}>
+            <label className="adm-lbl">Προεπιλογή (φαγητό) %<input className="adm-in" type="number" value={c.vat_default ?? 13} onChange={(e) => set({ vat_default: Number(e.target.value) })} /></label>
+            {cats.map((cat) => (
+              <div key={cat.id} className="adm-row" style={{ justifyContent: "space-between" }}>
+                <span style={{ fontSize: 14 }}>{cat.name}</span>
+                <select className="adm-in" style={{ width: 120 }} value={(c.vat_by_category || {})[cat.id] ?? ""} onChange={(e) => { const m = { ...(c.vat_by_category || {}) }; if (e.target.value === "") delete m[cat.id]; else m[cat.id] = Number(e.target.value); set({ vat_by_category: m }); }}>
+                  <option value="">προεπιλογή</option>
+                  {[24, 13, 6].map((v) => <option key={v} value={v}>{v}%</option>)}
+                </select>
+              </div>
+            ))}
+            <label className="adm-lbl">Έξοδα αποστολής %<input className="adm-in" type="number" value={c.vat_fee ?? 24} onChange={(e) => set({ vat_fee: Number(e.target.value) })} /></label>
           </div>
         </Card>
 
