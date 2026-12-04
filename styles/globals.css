@@ -724,7 +724,9 @@ html,body{overflow-x:hidden; max-width:100%;}
 .adm-dotchip.warn,.adm-chip.warn{color:#B45309; background:#FFFBEB; border-color:#FCD34D;}
 .adm-dotchip.bad,.adm-chip.bad{color:#B91C1C; background:#FEF2F2; border-color:#FECACA;}
 .adm-dotchip.mute,.adm-chip.mute{color:var(--a-mute); background:var(--a-soft); border-color:var(--a-line);}
-.adm-nav{gap:0; margin-top:4px;}
+.adm-nav{gap:0; margin-top:4px; align-items:stretch; justify-content:flex-start; flex-direction:column; padding:0; border:none;}
+.adm-mbar{border-bottom:none;}
+.adm-navsec{width:100%;}
 .adm-navsec{display:flex; flex-direction:column; gap:2px; padding:6px 0;}
 .adm-navh{font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#9CA3AF; padding:8px 12px 4px;}
 .adm-nav button,.adm-nav a{display:flex; align-items:center; gap:12px; width:100%; text-align:left; background:none; border:1px solid transparent; color:#374151; opacity:1; padding:10px 12px; border-radius:10px; font-size:14.5px; font-weight:500; cursor:pointer; text-decoration:none; font-family:inherit; transition:background .15s, color .15s;}
