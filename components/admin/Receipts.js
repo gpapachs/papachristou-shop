@@ -66,7 +66,7 @@ export default function Receipts() {
   }
 
   function reprint(r) {
-    const w = window.open(`/admin/print?id=${r.id}&only=receipt&auto=1&copy=${encodeURIComponent("ΑΝΤΙΓΡΑΦΟ")}`, "_blank", "width=420,height=700");
+    const w = window.open(`/admin/print?id=${r.id}&only=receipt&auto=1&copy=${encodeURIComponent("ΕΠΑΝΕΚΤΥΠΩΣΗ")}`, "_blank", "width=420,height=700");
     if (!w) toast("Ο browser μπλόκαρε το παράθυρο εκτύπωσης.", "bad");
   }
 

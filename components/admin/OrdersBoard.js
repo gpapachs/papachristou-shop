@@ -112,7 +112,7 @@ export default function OrdersBoard({ onNew }) {
       fetch("/api/admin/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: o.id, action: "printed" }) }).catch(() => {});
     };
     // Αν έχει ήδη τυπωθεί, το νέο χαρτί γράφει «ΑΝΤΙΓΡΑΦΟ» ώστε να ξεχωρίζει από το πρωτότυπο
-    f.src = `/admin/print?id=${o.id}${o.printed_at ? "&copy=" + encodeURIComponent("ΑΝΤΙΓΡΑΦΟ") : ""}&t=${Date.now()}`;
+    f.src = `/admin/print?id=${o.id}${o.printed_at ? "&copy=" + encodeURIComponent("ΕΠΑΝΕΚΤΥΠΩΣΗ") : ""}&t=${Date.now()}`;
   }
   async function pause(minutes) {
     await fetch("/api/admin/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pause", minutes }) });

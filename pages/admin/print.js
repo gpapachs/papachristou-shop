@@ -57,6 +57,7 @@ export default function Print({ o, lines, biz, auto, copy, only }) {
         .tk { width: 72mm; margin: 0 auto; padding: 3mm 0 10mm; font: 13px/1.35 Arial, Helvetica, sans-serif; color: #000; }
         .tk + .tk { break-before: page; page-break-before: always; }
         .tk .c { text-align: center; }
+        .tk .reprint { border: 2px solid #000; text-align: center; font: 800 15px/1.3 Arial, Helvetica, sans-serif; padding: 4px 2px; margin: 0 0 8px; letter-spacing: .5px; }
         .tk h1 { font-size: 22px; margin: 2px 0; text-align: center; }
         .tk .big { font-size: 17px; font-weight: 800; }
         .tk hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
@@ -87,8 +88,9 @@ export default function Print({ o, lines, biz, auto, copy, only }) {
 
       {showOrder && (
         <div className="tk">
+          {copy && <div className="reprint">*** {copy} ***</div>}
           <h1>ONLINE #{o.code}</h1>
-          <div className="c" style={{ fontWeight: 800 }}>— {o.method === "delivery" ? "DELIVERY" : "ΠΑΡΑΛΑΒΗ"} —{copy ? ` · ${copy}` : ""}</div>
+          <div className="c" style={{ fontWeight: 800 }}>— {o.method === "delivery" ? "DELIVERY" : "ΠΑΡΑΛΑΒΗ"} —</div>
           <div className="c">Ημ/νία &amp; Ώρα: {when}</div>
           {o.wanted_at && <div className="c big">ΓΙΑ ΤΙΣ {o.wanted_at}</div>}
           <hr />
@@ -131,6 +133,7 @@ export default function Print({ o, lines, biz, auto, copy, only }) {
         const license = rc.license || (rc.provider === "viva" ? "" : WRAPP_LICENSE);
         return (
           <div className="tk rc">
+            {copy && <div className="reprint">*** {copy} ***</div>}
             <div className="c"><img src="/katalogos/logo-dark.svg" alt="" style={{ height: 70, filter: "grayscale(1) contrast(2)" }} /></div>
             <div className="c brand">{biz.brand}</div>
             <div className="c tag">{biz.tagline}</div>
@@ -144,7 +147,6 @@ export default function Print({ o, lines, biz, auto, copy, only }) {
             <div className="c" style={{ marginTop: 4 }}>ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ</div>
             <div className="c">Α/Α: {rc.series} {rc.num}</div>
             <div className="row"><span>ΗΜΕΡ.:{date}</span><span>ΩΡΑ.:{time}</span></div>
-            {copy && <div className="c" style={{ fontWeight: 700 }}>*** {copy} ***</div>}
             <hr />
             <table className="ln">
               <thead><tr><th>ΠΕΡΙΓΡΑΦΗ</th><th className="v">ΑΞΙΑ</th><th className="f">ΦΠΑ%</th></tr></thead>
