@@ -62,6 +62,7 @@ export default async function handler(req, res) {
         street: String(a.street || "").trim().slice(0, 100), number: String(a.number || "").trim().slice(0, 10),
         area: String(a.area || "").trim().slice(0, 60), floor: String(a.floor || "").trim().slice(0, 20),
         bell: String(a.bell || "").trim().slice(0, 40),
+        notes: String(a.notes || "").trim().slice(0, 160),
       };
       if (!address.street || !address.number) return res.status(400).json({ error: "Συμπλήρωσε οδό και αριθμό." });
       const pos = await geocode(address); // για τον διανομέα (DeliveryMan) και το κουμπί χάρτη

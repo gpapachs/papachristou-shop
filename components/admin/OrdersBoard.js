@@ -221,7 +221,7 @@ function OrderCard({ o, act, print, open, toggle, cfg }) {
       <div style={{ fontSize: 13.5, color: "var(--a-mute)" }}>
         <b style={{ color: "var(--cream)" }}>{o.name}</b> · <a href={"tel:" + o.phone}>{o.phone}</a>
         {o.method === "delivery" && o.address && (
-          <div>📍 {o.address.street} {o.address.number}{o.address.area ? `, ${o.address.area}` : ""}{o.address.floor ? ` · όρ. ${o.address.floor}` : ""}{o.address.bell ? ` · κουδ. ${o.address.bell}` : ""}
+          <div>📍 {o.address.street} {o.address.number}{o.address.area ? `, ${o.address.area}` : ""}{o.address.floor ? ` · όρ. ${o.address.floor}` : ""}{o.address.bell ? ` · κουδ. ${o.address.bell}` : ""}{o.address.notes ? ` · ${o.address.notes}` : ""}
             {" "}<a href={o.address.lat != null ? `https://www.google.com/maps?q=${o.address.lat},${o.address.lng}` : `https://www.google.com/maps/search/${encodeURIComponent(`${o.address.street} ${o.address.number}, Τρίκαλα`)}`} target="_blank" rel="noreferrer">χάρτης ↗</a>
             {o.address.lat == null && <span style={{ color: "var(--a-warn)" }}> · δεν εντοπίστηκε στον χάρτη</span>}
           </div>

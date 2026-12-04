@@ -32,10 +32,10 @@ const T = {
     cart: "Το καλάθι σου", empty: "Το καλάθι είναι άδειο. Πρόσθεσε κάτι νόστιμο!", items: "τεμ.", subtotal: "Προϊόντα", fee: "Διανομή", total: "Σύνολο",
     next: "Συνέχεια", back: "Πίσω στο καλάθι", unavailable: "Μη διαθέσιμο",
     how: "Πώς θα το πάρεις;", pickup: "Παραλαβή", pickupSub: "από το κατάστημα", delivery: "Διανομή", deliverySub: "στην πόρτα σου",
-    area: "Περιοχή", chooseArea: "Διάλεξε περιοχή", min: "ελάχ.", free: "δωρεάν", street: "Οδός", number: "Αριθμός", floor: "Όροφος", bell: "Κουδούνι / όνομα",
+    area: "Περιοχή", chooseArea: "Διάλεξε περιοχή", min: "ελάχ.", free: "δωρεάν", street: "Οδός", number: "Αριθμός", floor: "Όροφος", bell: "Κουδούνι / όνομα", addrNotes: "Οδηγίες για τον διανομέα (π.χ. είσοδος από το πλάι)", itemNote: "Σχόλιο", itemNotePh: "π.χ. χωρίς κρεμμύδι, καλοψημένο",
     saved: "Αποθηκευμένες διευθύνσεις",
     when: "Πότε;", asap: "Το συντομότερο", later: "Αργότερα σήμερα", minutes: "λεπτά περίπου",
-    you: "Τα στοιχεία σου", name: "Ονοματεπώνυμο", phone: "Κινητό", email: "Email (για την απόδειξη της κάρτας)", notes: "Σχόλια (π.χ. χωρίς κρεμμύδι)",
+    you: "Τα στοιχεία σου", name: "Ονοματεπώνυμο", phone: "Κινητό", email: "Email (για την απόδειξη της κάρτας)", notes: "Σχόλια για όλη την παραγγελία",
     pay: "Πληρωμή", card: "Κάρτα online", cardSub: "ασφαλής πληρωμή μέσω Viva", cash: "Μετρητά", cashSubP: "στην παραλαβή", cashSubD: "στον διανομέα",
     place: "Ολοκλήρωση παραγγελίας", placeCard: "Πληρωμή με κάρτα", wait: "Μια στιγμή…",
     account: "Έχεις λογαριασμό; Σύνδεση",
@@ -51,10 +51,10 @@ const T = {
     cart: "Your order", empty: "Your cart is empty. Add something tasty!", items: "items", subtotal: "Items", fee: "Delivery", total: "Total",
     next: "Continue", back: "Back to cart", unavailable: "Unavailable",
     how: "How would you like it?", pickup: "Pickup", pickupSub: "from the shop", delivery: "Delivery", deliverySub: "to your door",
-    area: "Area", chooseArea: "Choose area", min: "min.", free: "free", street: "Street", number: "No.", floor: "Floor", bell: "Doorbell / name",
+    area: "Area", chooseArea: "Choose area", min: "min.", free: "free", street: "Street", number: "No.", floor: "Floor", bell: "Doorbell / name", addrNotes: "Directions for the driver (e.g. side entrance)", itemNote: "Note", itemNotePh: "e.g. no onion, well done",
     saved: "Saved addresses",
     when: "When?", asap: "As soon as possible", later: "Later today", minutes: "minutes approx.",
-    you: "Your details", name: "Full name", phone: "Mobile", email: "Email (for the card receipt)", notes: "Notes (e.g. no onion)",
+    you: "Your details", name: "Full name", phone: "Mobile", email: "Email (for the card receipt)", notes: "Notes for the whole order",
     pay: "Payment", card: "Card online", cardSub: "secure payment via Viva", cash: "Cash", cashSubP: "on pickup", cashSubD: "to the driver",
     place: "Place order", placeCard: "Pay by card", wait: "One moment…",
     account: "Have an account? Sign in",
@@ -66,6 +66,7 @@ const T = {
 };
 
 const CART_KEY = "papachristou_cart_v1";
+const NOTES_KEY = "papachristou_cart_notes_v1";
 
 export default function Order({ data, lang, site, payFail }) {
   const t = T[lang] || T.el;
@@ -73,14 +74,17 @@ export default function Order({ data, lang, site, payFail }) {
   const en = lang === "en";
   const [cfg, setCfg] = useState(null);
   const [cart, setCart] = useState({});
+  const [inotes, setInotes] = useState({}); // σχόλιο ανά προϊόν
+  const [openNote, setOpenNote] = useState(null);
   const [step, setStep] = useState("menu"); // menu | checkout
   const [sheet, setSheet] = useState(false); // καλάθι σε κινητό
-  const [f, setF] = useState({ create_account: false, password: "", method: "pickup", area: "", street: "", number: "", floor: "", bell: "", when: "", name: "", phone: "", email: "", notes: "", payment: "", website: "" });
+  const [f, setF] = useState({ create_account: false, password: "", method: "pickup", area: "", street: "", number: "", floor: "", bell: "", addr_notes: "", when: "", name: "", phone: "", email: "", notes: "", payment: "", website: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(payFail ? t.payFail : "");
 
   useEffect(() => {
     try { const c = JSON.parse(localStorage.getItem(CART_KEY) || "{}"); if (c && typeof c === "object") setCart(c); } catch {}
+    try { const n = JSON.parse(localStorage.getItem(NOTES_KEY) || "{}"); if (n && typeof n === "object") setInotes(n); } catch {}
     const preview = new URLSearchParams(location.search).get("preview") === "1";
     fetch("/api/orders").then((r) => r.json()).then((c) => {
       // ?preview=1: δοκιμή της σελίδας πριν ανοίξουν οι παραγγελίες (ο server δεν δέχεται παραγγελία)
@@ -96,6 +100,7 @@ export default function Order({ data, lang, site, payFail }) {
     }).catch(() => setCfg({ enabled: false }));
   }, []);
   useEffect(() => { try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch {} }, [cart]);
+  useEffect(() => { try { localStorage.setItem(NOTES_KEY, JSON.stringify(inotes)); } catch {} }, [inotes]);
 
   const products = data.products;
   const visibleCats = useMemo(() => data.categories.filter((c) => products.some((p) => p.categoryId === c.id)), [data, products]);
@@ -125,14 +130,14 @@ export default function Order({ data, lang, site, payFail }) {
         body: JSON.stringify({
           lang, create_account: !cfg.me && f.create_account, password: f.create_account ? f.password : "", method: f.method, payment: f.payment, name: f.name, phone: f.phone, email: f.email, notes: f.notes, website: f.website,
           wanted_at: f.when || null,
-          address: isDel ? { street: f.street, number: f.number, area: f.area, floor: f.floor, bell: f.bell } : null,
-          items: lines.map((l) => ({ id: l.p.id, qty: l.qty })),
+          address: isDel ? { street: f.street, number: f.number, area: f.area, floor: f.floor, bell: f.bell, notes: f.addr_notes } : null,
+          items: lines.map((l) => ({ id: l.p.id, qty: l.qty, ...(inotes[l.p.id] && inotes[l.p.id].trim() ? { note: inotes[l.p.id].trim() } : {}) })),
         }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || "Σφάλμα");
       if (j.pay_url) { window.location.href = j.pay_url; return; }
-      setCart({});
+      setCart({}); setInotes({});
       try { localStorage.removeItem(CART_KEY); } catch {}
       router.push(`/paraggelia/katastasi?id=${j.order.id}`);
     } catch (e2) {
@@ -150,10 +155,21 @@ export default function Order({ data, lang, site, payFail }) {
       <h3>{t.cart}</h3>
       {lines.length === 0 && <p className="od-muted">{t.empty}</p>}
       {lines.map((l) => (
-        <div key={l.p.id} className="od-cline">
+        <div key={l.p.id} className="od-cline" style={{ flexWrap: "wrap" }}>
           <Qty q={l.qty} onChange={(q) => setQty(l.p.id, q)} small />
-          <span className="od-cname">{prodName(l.p, lang)}</span>
+          <span className="od-cname">{prodName(l.p, lang)}
+            {openNote !== l.p.id && (
+              <button type="button" className="od-inote" onClick={() => setOpenNote(l.p.id)}>
+                {inotes[l.p.id] ? `✎ ${inotes[l.p.id]}` : `+ ${t.itemNote}`}
+              </button>
+            )}
+          </span>
           <span>{formatPrice(l.qty * l.p.priceDeliveryCents, lang)}</span>
+          {openNote === l.p.id && (
+            <input className="od-inote-in" autoFocus maxLength={120} placeholder={t.itemNotePh} value={inotes[l.p.id] || ""}
+              onChange={(e) => setInotes({ ...inotes, [l.p.id]: e.target.value })}
+              onBlur={() => setOpenNote(null)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); setOpenNote(null); } }} />
+          )}
         </div>
       ))}
       {lines.length > 0 && (
@@ -256,6 +272,7 @@ export default function Order({ data, lang, site, payFail }) {
                     <label className="od-l sm">{t.number}<input required value={f.number} onChange={(e) => set({ number: e.target.value })} /></label>
                     <label className="od-l sm">{t.floor}<input value={f.floor} onChange={(e) => set({ floor: e.target.value })} /></label>
                     <label className="od-l grow">{t.bell}<input value={f.bell} onChange={(e) => set({ bell: e.target.value })} /></label>
+                    <label className="od-l full">{t.addrNotes}<input value={f.addr_notes} maxLength={160} onChange={(e) => set({ addr_notes: e.target.value })} /></label>
                   </div>
                 )}
               </fieldset>

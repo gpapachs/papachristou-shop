@@ -102,19 +102,20 @@ export default function Print({ o, lines, biz, auto, copy, only }) {
               {o.address.area && <><span>ΠΕΡΙΟΧΗ:</span><b>{o.address.area}</b></>}
               {o.address.floor && <><span>ΟΡΟΦΟΣ:</span><b>{o.address.floor}</b></>}
               {o.address.bell && <><span>ΚΟΥΔΟΥΝΙ:</span><b>{o.address.bell}</b></>}
+              {o.address.notes && <><span>ΟΔΗΓΙΕΣ:</span><b>{o.address.notes}</b></>}
             </>}
           </div>
           <hr />
           <table><tbody>
             {o.items.map((l, i) => (
-              <tr key={i}><td className="q">{l.qty}</td><td style={{ fontWeight: 700 }}>{up(l.name)}{l.note ? <div className="n">** {l.note}</div> : null}</td><td className="p">{eur(l.total_cents)}</td></tr>
+              <tr key={i}><td className="q">{l.qty}</td><td style={{ fontWeight: 700 }}>{up(l.name)}{l.note ? <div style={{ fontSize: 14, fontWeight: 800, marginTop: 1 }}>** {up(l.note)}</div> : null}</td><td className="p">{eur(l.total_cents)}</td></tr>
             ))}
             {o.delivery_fee_cents > 0 && <tr><td className="q" /><td>Κόστος διανομής</td><td className="p">{eur(o.delivery_fee_cents)}</td></tr>}
           </tbody></table>
           <hr />
           <div className="big">ΣΥΝΟΛΟ: {eur(o.total_cents)}</div>
           <div className="big">{o.payment === "card" ? (o.paid ? "ΠΛΗΡΩΜΕΝΗ ΜΕ ΚΑΡΤΑ" : "ΚΑΡΤΑ — ΑΠΛΗΡΩΤΗ") : "ΜΕ ΜΕΤΡΗΤΑ"}</div>
-          {o.notes && (<><hr /><div style={{ fontSize: 14, fontWeight: 700 }}>ΣΧΟΛΙΟ: {o.notes}</div></>)}
+          {o.notes && (<><hr /><div style={{ fontSize: 15, fontWeight: 800, border: "2px solid #000", padding: "4px 6px" }}>ΣΧΟΛΙΟ: {o.notes}</div></>)}
           <hr />
           <div className="c" style={{ fontSize: 11 }}>{rc ? `Απόδειξη: ${rc.series} ${rc.num}` : "Δελτίο παραγγελίας — δεν αποτελεί απόδειξη"}</div>
         </div>

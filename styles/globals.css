@@ -878,3 +878,6 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 .adm-ring{display:flex; width:100%; justify-content:center; align-items:center; gap:8px; margin:0 0 16px; padding:14px 18px; border:none; border-radius:14px; background:#DC2626; color:#fff; font-size:16px; font-weight:800; font-family:inherit; cursor:pointer; animation:admRing 1s ease-in-out infinite;}
 .adm-ring.warn{background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; animation:none; font-size:14px; font-weight:700;}
 @keyframes admRing{50%{background:#991B1B; box-shadow:0 0 0 6px rgba(220,38,38,.25);}}
+.od-inote{display:block; background:none; border:none; padding:2px 0 0; color:var(--rose-bright); font-size:12.5px; cursor:pointer; text-align:left; font-family:inherit; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.od-inote-in{flex:1 1 100%; margin-top:6px; background:rgba(0,0,0,.25); border:1px solid var(--line); border-radius:10px; padding:9px 11px; font-size:14px; color:var(--cream); font-family:inherit; outline:none;}
+.od-inote-in:focus{border-color:var(--rose-bright);}
