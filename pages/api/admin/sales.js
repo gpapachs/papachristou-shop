@@ -25,7 +25,8 @@ export default async function handler(req, res) {
     if (isNaN(from) || isNaN(to) || from >= to) return res.status(400).json({ error: "Μη έγκυρο διάστημα." });
 
     const [all, menu] = await Promise.all([listOrders({ sinceIso: from.toISOString(), limit: 5000 }), getMenu()]);
-    const orders = all.filter((o) => new Date(o.created_at) < to && o.status !== "awaiting_payment");
+    // οι δοκιμαστικές παραγγελίες ([ΔΟΚΙΜΗ] στα σχόλια) δεν μετράνε
+    const orders = all.filter((o) => new Date(o.created_at) < to && o.status !== "awaiting_payment" && !String(o.notes || "").startsWith("[ΔΟΚΙΜΗ]"));
     const live = orders.filter((o) => o.status !== "cancelled");
 
     const catOf = {}; (menu.products || []).forEach((p) => (catOf[p.id] = p.categoryId));

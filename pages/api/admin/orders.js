@@ -90,6 +90,11 @@ export default async function handler(req, res) {
         }
       } else if (b.action === "printed") {
         patch.printed_at = new Date().toISOString();
+      } else if (b.action === "test") {
+        // Σήμανση ως δοκιμαστική: σχόλιο «[ΔΟΚΙΜΗ]» — δεν μετράει στα στατιστικά πωλήσεων
+        const cur = String(o.notes || "");
+        patch.notes = cur.startsWith("[ΔΟΚΙΜΗ]") ? cur : ("[ΔΟΚΙΜΗ] " + (b.note || "Δοκιμαστική παραγγελία") + (cur ? " · " + cur : "")).slice(0, 300);
+        if (o.status === "cancelled" && !o.cancel_reason) patch.cancel_reason = "Δοκιμή";
       } else if (b.action === "eta") {
         patch.eta_min = Math.max(5, Math.min(240, parseInt(b.eta_min, 10) || 0));
       } else {
