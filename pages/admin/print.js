@@ -127,7 +127,7 @@ export default function Print({ o, lines, biz, auto, copy, only }) {
         lines.forEach((l) => { const b = byVat[l.vat] || (byVat[l.vat] = { vat: l.vat, net: 0, va: 0, tot: 0 }); b.net += l.net; b.va += l.vat_amt; b.tot += l.total; });
         const vats = Object.values(byVat).sort((a, b) => a.vat - b.vat);
         const T = vats.reduce((s, v) => ({ net: s.net + v.net, va: s.va + v.va, tot: s.tot + v.tot }), { net: 0, va: 0, tot: 0 });
-        const provider = rc.provider === "viva" ? "VIVA.COM" : "WRAPP.AI";
+        const provider = rc.provider === "viva" ? "VIVA WALLET - www.viva.com" : "WRAPP - www.wrapp.ai";
         const license = rc.license || (rc.provider === "viva" ? "" : WRAPP_LICENSE);
         return (
           <div className="tk rc">
@@ -173,9 +173,9 @@ export default function Print({ o, lines, biz, auto, copy, only }) {
             {rc.qr_url && <div className="c"><img alt="QR" width="120" height="120" src={"https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=0&data=" + encodeURIComponent(rc.qr_url)} /></div>}
             <div className="meta" style={{ marginTop: 4 }}>
               <div>ΣΗΜΑΝΣΗ: {rc.mark}</div>
-              {rc.uid && <div>UID: {rc.uid}</div>}
-              {rc.auth && <div>ΚΩΔΙΚΟΣ: {rc.auth}</div>}
-              <div>ΥΠΑΗΕΣ: {provider}</div>
+              {rc.uid && <div>UID (Αναγνωριστικό): {rc.uid}</div>}
+              <div>ΚΩΔΙΚΟΣ: {rc.auth || "—"}</div>
+              <div>ΥΠΑΗΕΣ (Πάροχος): {provider}</div>
               {license && <div>Άδεια καταλληλότητας: {license}</div>}
               {rc.staging && <div style={{ fontWeight: 700 }}>ΔΟΚΙΜΗ — ΧΩΡΙΣ ΦΟΡΟΛΟΓΙΚΗ ΙΣΧΥ</div>}
             </div>
