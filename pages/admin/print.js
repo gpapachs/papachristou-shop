@@ -1,7 +1,8 @@
 import Head from "next/head";
 import { useEffect } from "react";
 import { isAuthed } from "../../lib/auth";
-import { getOrder } from "../../lib/orders";
+import { getOrder, getOrderSettings } from "../../lib/orders";
+import { getMenu } from "../../lib/store";
 import { SHOP } from "../../lib/site";
 
 // Δελτίο παραγγελίας για θερμικό εκτυπωτή 80 mm (ΔΕΝ είναι νόμιμη απόδειξη)
@@ -9,12 +10,25 @@ export async function getServerSideProps({ req, query }) {
   if (!isAuthed(req)) return { redirect: { destination: "/admin", permanent: false } };
   const o = await getOrder({ id: String(query.id || "") });
   if (!o) return { notFound: true };
-  return { props: { o, auto: query.auto === "1", copy: query.copy || "" } };
+  // Ανάλυση ΦΠΑ για το τμήμα της απόδειξης (ίδιοι συντελεστές με αυτούς που στάλθηκαν στον πάροχο)
+  let vat = [];
+  if (o.receipt && o.receipt.mark) {
+    const [cfg, menu] = await Promise.all([getOrderSettings(), getMenu()]);
+    const cat = {}; (menu.products || []).forEach((p) => (cat[p.id] = p.categoryId));
+    const rateOf = (id) => { const v = cfg.vat_by_category && cfg.vat_by_category[cat[id]]; return Number(v != null && v !== "" ? v : cfg.vat_default ?? 13); };
+    const by = {};
+    const add = (rate, gross) => { const net = Math.round(gross / (1 + rate / 100)); const b = by[rate] || (by[rate] = { rate, net: 0, vat: 0, gross: 0 }); b.net += net; b.vat += gross - net; b.gross += gross; };
+    (o.items || []).forEach((it) => add(rateOf(it.id), it.total_cents || 0));
+    if (o.delivery_fee_cents > 0) add(Number(cfg.vat_fee ?? 24), o.delivery_fee_cents);
+    vat = Object.values(by).sort((a, b) => a.rate - b.rate);
+    o.__afm = cfg.afm || "";
+  }
+  return { props: { o, vat, auto: query.auto === "1", copy: query.copy || "" } };
 }
 
 const eur = (c) => (c / 100).toFixed(2).replace(".", ",") + " €";
 
-export default function Print({ o, auto, copy }) {
+export default function Print({ o, vat, auto, copy }) {
   useEffect(() => {
     if (auto) setTimeout(() => window.print(), 200);
   }, [auto]);
@@ -35,7 +49,13 @@ export default function Print({ o, auto, copy }) {
         .tk table { width: 100%; border-collapse: collapse; }
         .tk td { vertical-align: top; padding: 2px 0; font-size: 14px; }
         .tk td.q { width: 28px; font-weight: 800; font-size: 16px; }
-        .tk td.p { text-align: right; white-space: nowrap; }
+        .tk td.p { text-align: right; white-space: nowrap; padding-left: 8px; }
+        .tk .rc { border: 2px solid #000; padding: 6px; margin-top: 4px; }
+        .tk .rc table td { font-size: 12px; padding: 1px 0; }
+        .tk .rc th { font-size: 11px; text-align: right; font-weight: 700; }
+        .tk .rc th:first-child, .tk .rc td:first-child { text-align: left; }
+        .tk .rc td { text-align: right; }
+        .tk .brk { word-break: break-all; }
         .tk .n { font-size: 12px; font-style: italic; }
         .tk .tot { font-size: 18px; font-weight: 800; display: flex; justify-content: space-between; }
         .tk .sm { font-size: 11px; }
@@ -69,11 +89,22 @@ export default function Print({ o, auto, copy }) {
       )}
       <hr />
       {o.receipt && o.receipt.mark ? (
-        <div className="c">
-          <div className="big">ΑΠΟΔΕΙΞΗ {o.receipt.series}{o.receipt.num}</div>
-          <div className="sm">ΜΑΡΚ {o.receipt.mark}{o.receipt.uid ? <><br />UID {o.receipt.uid}</> : null}</div>
-          {o.receipt.qr_url && <img alt="QR" width="140" height="140" style={{ marginTop: 4 }} src={"https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=" + encodeURIComponent(o.receipt.qr_url)} />}
-          <div className="sm">Εκδόθηκε μέσω Wrapp (πάροχος ηλ. τιμολόγησης)</div>
+        <div className="rc">
+          <div className="c sm"><b>ΠΑΠΑΧΡΗΣΤΟΣ ΓΕΩΡΓΙΟΣ</b> · ΨΗΤΟΠΩΛΕΙΟ<br />{SHOP.address}<br />ΑΦΜ {o.__afm} · Τηλ. {SHOP.phone}</div>
+          <hr />
+          <div className="c big">ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ</div>
+          <div className="c" style={{ fontWeight: 800, fontSize: 16 }}>{o.receipt.series} {o.receipt.num}</div>
+          <div className="c sm">{o.receipt.issued_at && /T/.test(o.receipt.issued_at) ? new Date(o.receipt.issued_at).toLocaleString("el-GR", { timeZone: "Europe/Athens" }) : o.receipt.issued_at} · {o.payment === "card" ? "Κάρτα" : "Μετρητά"}</div>
+          {vat.length > 0 && (
+            <table style={{ marginTop: 4 }}><thead><tr><th>ΦΠΑ</th><th>Καθαρή</th><th>ΦΠΑ</th><th>Σύνολο</th></tr></thead><tbody>
+              {vat.map((v) => <tr key={v.rate}><td>{v.rate}%</td><td>{eur(v.net)}</td><td>{eur(v.vat)}</td><td>{eur(v.gross)}</td></tr>)}
+            </tbody></table>
+          )}
+          <hr />
+          <div className="c sm">ΜΑΡΚ <b>{o.receipt.mark}</b></div>
+          {o.receipt.uid && <div className="c sm brk">UID {o.receipt.uid}</div>}
+          {o.receipt.qr_url && <div className="c"><img alt="QR" width="130" height="130" style={{ marginTop: 4 }} src={"https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=" + encodeURIComponent(o.receipt.qr_url)} /></div>}
+          <div className="c sm">{o.receipt.provider === "viva" ? "Πάροχος ηλ. τιμολόγησης: Viva (viva.com)" : "Πάροχος ηλ. τιμολόγησης: Wrapp (wrapp.ai)"}{o.receipt.staging ? " · ΔΟΚΙΜΗ — χωρίς φορολογική ισχύ" : ""}</div>
         </div>
       ) : (
         <div className="c sm">Δελτίο παραγγελίας — δεν αποτελεί νόμιμη απόδειξη</div>
