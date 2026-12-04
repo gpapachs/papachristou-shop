@@ -1,114 +1,190 @@
 import Head from "next/head";
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { isAuthed } from "../../lib/auth";
 import { getOrder, getOrderSettings } from "../../lib/orders";
 import { getMenu } from "../../lib/store";
 import { SHOP } from "../../lib/site";
+import { WRAPP_LICENSE } from "../../lib/wrapp";
 
-// Δελτίο παραγγελίας για θερμικό εκτυπωτή 80 mm (ΔΕΝ είναι νόμιμη απόδειξη)
+// Εκτύπωση για θερμικό 80 mm σε ΔΥΟ χωριστά χαρτιά (ο εκτυπωτής κόβει ανάμεσα):
+//   1) Δελτίο παραγγελίας (κουζίνα / διανομέας) — δεν είναι απόδειξη
+//   2) Φορολογική απόδειξη (μόνο αν έχει εκδοθεί) — με τα στοιχεία που τυπώνει και το ταμείο
+// ?only=order ή ?only=receipt για ένα από τα δύο.
 export async function getServerSideProps({ req, query }) {
   if (!isAuthed(req)) return { redirect: { destination: "/admin", permanent: false } };
   const o = await getOrder({ id: String(query.id || "") });
   if (!o) return { notFound: true };
-  // Ανάλυση ΦΠΑ για το τμήμα της απόδειξης (ίδιοι συντελεστές με αυτούς που στάλθηκαν στον πάροχο)
-  let vat = [];
-  if (o.receipt && o.receipt.mark) {
-    const [cfg, menu] = await Promise.all([getOrderSettings(), getMenu()]);
+  const cfg = await getOrderSettings();
+  const rc = o.receipt && o.receipt.mark ? o.receipt : null;
+  let lines = rc && Array.isArray(rc.lines) ? rc.lines : null;
+  if (rc && !lines) {
+    // παλιότερες αποδείξεις χωρίς αποθηκευμένες γραμμές: ξαναϋπολογίζουμε με τους ίδιους συντελεστές
+    const menu = await getMenu();
     const cat = {}; (menu.products || []).forEach((p) => (cat[p.id] = p.categoryId));
     const rateOf = (id) => { const v = cfg.vat_by_category && cfg.vat_by_category[cat[id]]; return Number(v != null && v !== "" ? v : cfg.vat_default ?? 13); };
-    const by = {};
-    const add = (rate, gross) => { const net = Math.round(gross / (1 + rate / 100)); const b = by[rate] || (by[rate] = { rate, net: 0, vat: 0, gross: 0 }); b.net += net; b.vat += gross - net; b.gross += gross; };
-    (o.items || []).forEach((it) => add(rateOf(it.id), it.total_cents || 0));
-    if (o.delivery_fee_cents > 0) add(Number(cfg.vat_fee ?? 24), o.delivery_fee_cents);
-    vat = Object.values(by).sort((a, b) => a.rate - b.rate);
-    o.__afm = cfg.afm || "";
+    const mk = (name, qty, total, vat) => { const net = Math.round(total / (1 + vat / 100)); return { name, qty, unit: Math.round(total / qty), total, vat, net, vat_amt: total - net }; };
+    lines = (o.items || []).map((it) => mk(it.name, it.qty || 1, it.total_cents || 0, rateOf(it.id)));
+    if (o.delivery_fee_cents > 0) lines.push(mk("Κόστος Διανομής", 1, o.delivery_fee_cents, Number(cfg.vat_fee ?? 24)));
   }
-  return { props: { o, vat, auto: query.auto === "1", copy: query.copy || "" } };
+  const biz = {
+    brand: cfg.biz_brand, tagline: cfg.biz_tagline, name: cfg.biz_name, activity: cfg.biz_activity,
+    address: cfg.biz_address, doy: cfg.biz_doy, phone: cfg.biz_phone, afm: cfg.afm,
+  };
+  return { props: { o, lines: lines || [], biz, auto: query.auto === "1", copy: String(query.copy || ""), only: String(query.only || "") } };
 }
 
 const eur = (c) => (c / 100).toFixed(2).replace(".", ",") + " €";
+const num = (c) => (c / 100).toFixed(2);
+const pad = (n) => String(n).padStart(2, "0");
 
-export default function Print({ o, vat, auto, copy }) {
+export default function Print({ o, lines, biz, auto, copy, only }) {
   useEffect(() => {
-    if (auto) setTimeout(() => window.print(), 200);
+    if (auto) setTimeout(() => window.print(), 250);
   }, [auto]);
-  const d = new Date(o.created_at);
-  const when = d.toLocaleString("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const rc = o.receipt && o.receipt.mark ? o.receipt : null;
+  const showOrder = only !== "receipt";
+  const showReceipt = rc && only !== "order";
+  const when = new Date(o.created_at).toLocaleString("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
   return (
-    <div className="tk">
+    <div>
       <Head><title>{`#${o.code}`}</title></Head>
       <style>{`
         @page { size: 80mm auto; margin: 0; }
         html, body { background: #fff !important; color: #000 !important; margin: 0; }
-        .tk { width: 72mm; margin: 0 auto; padding: 3mm 0 8mm; font: 13px/1.35 Arial, Helvetica, sans-serif; color: #000; }
-        .tk h1 { font-size: 30px; margin: 2px 0; text-align: center; letter-spacing: 1px; }
+        .tk { width: 72mm; margin: 0 auto; padding: 3mm 0 10mm; font: 13px/1.35 Arial, Helvetica, sans-serif; color: #000; }
+        .tk + .tk { break-before: page; page-break-before: always; }
         .tk .c { text-align: center; }
-        .tk .big { font-size: 18px; font-weight: 800; }
-        .tk .box { border: 2px solid #000; padding: 4px 6px; margin: 6px 0; text-align: center; font-weight: 800; font-size: 16px; }
+        .tk h1 { font-size: 22px; margin: 2px 0; text-align: center; }
+        .tk .big { font-size: 17px; font-weight: 800; }
         .tk hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
         .tk table { width: 100%; border-collapse: collapse; }
-        .tk td { vertical-align: top; padding: 2px 0; font-size: 14px; }
-        .tk td.q { width: 28px; font-weight: 800; font-size: 16px; }
-        .tk td.p { text-align: right; white-space: nowrap; padding-left: 8px; }
-        .tk .rc { border: 2px solid #000; padding: 6px; margin-top: 4px; }
-        .tk .rc table td { font-size: 12px; padding: 1px 0; }
-        .tk .rc th { font-size: 11px; text-align: right; font-weight: 700; }
-        .tk .rc th:first-child, .tk .rc td:first-child { text-align: left; }
-        .tk .rc td { text-align: right; }
-        .tk .brk { word-break: break-all; }
-        .tk .n { font-size: 12px; font-style: italic; }
-        .tk .tot { font-size: 18px; font-weight: 800; display: flex; justify-content: space-between; }
-        .tk .sm { font-size: 11px; }
-        @media screen { body { background: #ddd !important; } .tk { background: #fff; padding: 6mm 4mm; margin: 10px auto; box-shadow: 0 2px 10px rgba(0,0,0,.2); } }
+        .tk td { vertical-align: top; padding: 3px 0; }
+        .tk td.q { width: 30px; font-weight: 800; font-size: 15px; }
+        .tk td.p { text-align: right; white-space: nowrap; padding-left: 8px; font-weight: 700; }
+        .tk .kv { display: grid; grid-template-columns: 82px 1fr; gap: 1px 6px; font-size: 14px; }
+        .tk .kv b { font-weight: 800; }
+        .tk .n { font-size: 12.5px; font-style: italic; }
+        /* φορολογική απόδειξη: μονοδιάστατη γραμματοσειρά όπως στο ταμείο */
+        .rc { font: 12px/1.35 "Courier New", Courier, monospace; }
+        .rc .brand { font: 800 21px/1.1 Georgia, "Times New Roman", serif; letter-spacing: 1px; }
+        .rc .tag { font-size: 10px; letter-spacing: 1px; }
+        .rc .tt { font-size: 15px; font-weight: 700; }
+        .rc .row { display: flex; justify-content: space-between; gap: 6px; }
+        .rc table.ln td { padding: 0; font-size: 12px; }
+        .rc table.ln td.v { text-align: right; white-space: nowrap; width: 62px; }
+        .rc table.ln td.f { text-align: right; white-space: nowrap; width: 38px; }
+        .rc table.ln th { font-weight: 400; text-align: left; font-size: 12px; padding-bottom: 2px; }
+        .rc table.ln th.v, .rc table.ln th.f { text-align: right; }
+        .rc table.vt td, .rc table.vt th { text-align: right; font-size: 12px; padding: 0; font-weight: 400; }
+        .rc table.vt td:first-child, .rc table.vt th:first-child { text-align: left; }
+        .rc .tot { font-size: 16px; font-weight: 700; }
+        .rc .meta { font-size: 9.5px; line-height: 1.3; word-break: break-all; }
+        @media screen { body { background: #ddd !important; } .tk { background: #fff; padding: 6mm 4mm; margin: 12px auto; box-shadow: 0 2px 10px rgba(0,0,0,.2); } }
       `}</style>
-      <div className="c sm">{SHOP.name} · {SHOP.phone}</div>
-      <div className="c">ONLINE ΠΑΡΑΓΓΕΛΙΑ{copy ? ` · ${copy}` : ""}</div>
-      <h1>#{o.code}</h1>
-      <div className="c">{when}</div>
-      <div className="box">{o.method === "delivery" ? "ΔΙΑΝΟΜΗ" : "ΠΑΡΑΛΑΒΗ"} · {o.payment === "card" ? (o.paid ? "ΠΛΗΡΩΜΕΝΗ ΜΕ ΚΑΡΤΑ" : "ΚΑΡΤΑ — ΑΠΛΗΡΩΤΗ") : "ΜΕΤΡΗΤΑ"}</div>
-      {o.wanted_at && <div className="box">ΓΙΑ ΤΙΣ {o.wanted_at}</div>}
-      <hr />
-      <table><tbody>
-        {o.items.map((l, i) => (
-          <tr key={i}><td className="q">{l.qty}x</td><td>{l.name}{l.note ? <div className="n">{l.note}</div> : null}</td><td className="p">{eur(l.total_cents)}</td></tr>
-        ))}
-      </tbody></table>
-      <hr />
-      {o.delivery_fee_cents > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Διανομή</span><span>{eur(o.delivery_fee_cents)}</span></div>}
-      <div className="tot"><span>ΣΥΝΟΛΟ</span><span>{eur(o.total_cents)}</span></div>
-      {o.notes && (<><hr /><div className="big">ΣΧΟΛΙΑ:</div><div style={{ fontSize: 15 }}>{o.notes}</div></>)}
-      <hr />
-      <div className="big">{o.name}</div>
-      <div className="big">☎ {o.phone}</div>
-      {o.method === "delivery" && o.address && (
-        <div style={{ fontSize: 15, marginTop: 4 }}>
-          <b>{o.address.street} {o.address.number}</b>{o.address.area ? `, ${o.address.area}` : ""}
-          {o.address.floor ? <div>Όροφος: {o.address.floor}</div> : null}
-          {o.address.bell ? <div>Κουδούνι: {o.address.bell}</div> : null}
+
+      {showOrder && (
+        <div className="tk">
+          <h1>ONLINE #{o.code}</h1>
+          <div className="c" style={{ fontWeight: 800 }}>— {o.method === "delivery" ? "DELIVERY" : "ΠΑΡΑΛΑΒΗ"} —{copy ? ` · ${copy}` : ""}</div>
+          <div className="c">Ημ/νία &amp; Ώρα: {when}</div>
+          {o.wanted_at && <div className="c big">ΓΙΑ ΤΙΣ {o.wanted_at}</div>}
+          <hr />
+          <div className="kv">
+            <span>ΟΝΟΜΑ:</span><b>{o.name}</b>
+            <span>ΤΗΛ.:</span><b>{o.phone}</b>
+            {o.method === "delivery" && o.address && <>
+              <span>ΔΙΕΥΘΥΝΣΗ:</span><b>{o.address.street} {o.address.number}</b>
+              {o.address.area && <><span>ΠΕΡΙΟΧΗ:</span><b>{o.address.area}</b></>}
+              {o.address.floor && <><span>ΟΡΟΦΟΣ:</span><b>{o.address.floor}</b></>}
+              {o.address.bell && <><span>ΚΟΥΔΟΥΝΙ:</span><b>{o.address.bell}</b></>}
+            </>}
+          </div>
+          <hr />
+          <table><tbody>
+            {o.items.map((l, i) => (
+              <tr key={i}><td className="q">{l.qty}</td><td style={{ fontWeight: 700, textTransform: "uppercase" }}>{l.name}{l.note ? <div className="n">** {l.note}</div> : null}</td><td className="p">{eur(l.total_cents)}</td></tr>
+            ))}
+            {o.delivery_fee_cents > 0 && <tr><td className="q" /><td>Κόστος διανομής</td><td className="p">{eur(o.delivery_fee_cents)}</td></tr>}
+          </tbody></table>
+          <hr />
+          <div className="big">ΣΥΝΟΛΟ: {eur(o.total_cents)}</div>
+          <div className="big">{o.payment === "card" ? (o.paid ? "ΠΛΗΡΩΜΕΝΗ ΜΕ ΚΑΡΤΑ" : "ΚΑΡΤΑ — ΑΠΛΗΡΩΤΗ") : "ΜΕ ΜΕΤΡΗΤΑ"}</div>
+          {o.notes && (<><hr /><div style={{ fontSize: 14, fontWeight: 700 }}>ΣΧΟΛΙΟ: {o.notes}</div></>)}
+          <hr />
+          <div className="c" style={{ fontSize: 11 }}>{rc ? `Απόδειξη: ${rc.series} ${rc.num}` : "Δελτίο παραγγελίας — δεν αποτελεί απόδειξη"}</div>
         </div>
       )}
-      <hr />
-      {o.receipt && o.receipt.mark ? (
-        <div className="rc">
-          <div className="c sm"><b>ΠΑΠΑΧΡΗΣΤΟΣ ΓΕΩΡΓΙΟΣ</b> · ΨΗΤΟΠΩΛΕΙΟ<br />{SHOP.address}<br />ΑΦΜ {o.__afm} · Τηλ. {SHOP.phone}</div>
-          <hr />
-          <div className="c big">ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ</div>
-          <div className="c" style={{ fontWeight: 800, fontSize: 16 }}>{o.receipt.series} {o.receipt.num}</div>
-          <div className="c sm">{o.receipt.issued_at && /T/.test(o.receipt.issued_at) ? new Date(o.receipt.issued_at).toLocaleString("el-GR", { timeZone: "Europe/Athens" }) : o.receipt.issued_at} · {o.payment === "card" ? "Κάρτα" : "Μετρητά"}</div>
-          {vat.length > 0 && (
-            <table style={{ marginTop: 4 }}><thead><tr><th>ΦΠΑ</th><th>Καθαρή</th><th>ΦΠΑ</th><th>Σύνολο</th></tr></thead><tbody>
-              {vat.map((v) => <tr key={v.rate}><td>{v.rate}%</td><td>{eur(v.net)}</td><td>{eur(v.vat)}</td><td>{eur(v.gross)}</td></tr>)}
-            </tbody></table>
-          )}
-          <hr />
-          <div className="c sm">ΜΑΡΚ <b>{o.receipt.mark}</b></div>
-          {o.receipt.uid && <div className="c sm brk">UID {o.receipt.uid}</div>}
-          {o.receipt.qr_url && <div className="c"><img alt="QR" width="130" height="130" style={{ marginTop: 4 }} src={"https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=" + encodeURIComponent(o.receipt.qr_url)} /></div>}
-          <div className="c sm">{o.receipt.provider === "viva" ? "Πάροχος ηλ. τιμολόγησης: Viva (viva.com)" : "Πάροχος ηλ. τιμολόγησης: Wrapp (wrapp.ai)"}{o.receipt.staging ? " · ΔΟΚΙΜΗ — χωρίς φορολογική ισχύ" : ""}</div>
-        </div>
-      ) : (
-        <div className="c sm">Δελτίο παραγγελίας — δεν αποτελεί νόμιμη απόδειξη</div>
-      )}
+
+      {showReceipt && (() => {
+        const iso = rc.issued_at && /T/.test(rc.issued_at) ? new Date(rc.issued_at) : new Date(o.done_at || o.created_at);
+        const ath = new Date(iso.toLocaleString("en-US", { timeZone: "Europe/Athens" }));
+        const date = `${pad(ath.getDate())}/${pad(ath.getMonth() + 1)}/${ath.getFullYear()}`;
+        const time = `${pad(ath.getHours())}:${pad(ath.getMinutes())}`;
+        const byVat = {};
+        lines.forEach((l) => { const b = byVat[l.vat] || (byVat[l.vat] = { vat: l.vat, net: 0, va: 0, tot: 0 }); b.net += l.net; b.va += l.vat_amt; b.tot += l.total; });
+        const vats = Object.values(byVat).sort((a, b) => a.vat - b.vat);
+        const T = vats.reduce((s, v) => ({ net: s.net + v.net, va: s.va + v.va, tot: s.tot + v.tot }), { net: 0, va: 0, tot: 0 });
+        const provider = rc.provider === "viva" ? "VIVA.COM" : "WRAPP.AI";
+        const license = rc.license || (rc.provider === "viva" ? "" : WRAPP_LICENSE);
+        return (
+          <div className="tk rc">
+            <div className="c"><img src="/katalogos/logo-dark.svg" alt="" style={{ height: 70, filter: "grayscale(1) contrast(2)" }} /></div>
+            <div className="c brand">{biz.brand}</div>
+            <div className="c tag">{biz.tagline}</div>
+            <div className="c tt" style={{ marginTop: 6 }}>ΦΟΡΟΛΟΓΙΚΗ ΑΠΟΔΕΙΞΗ</div>
+            <div className="c tt">{biz.name}</div>
+            <div className="c">{biz.activity}</div>
+            <div className="c">{biz.address}</div>
+            <div className="c">ΑΦΜ: {biz.afm}</div>
+            <div className="c">ΔΟΥ: {biz.doy}</div>
+            <div className="c">ΤΗΛ: {biz.phone || SHOP.phone}</div>
+            <div className="c" style={{ marginTop: 4 }}>ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ</div>
+            <div className="c">Α/Α: {rc.series} {rc.num}</div>
+            <div className="row"><span>ΗΜΕΡ.:{date}</span><span>ΩΡΑ.:{time}</span></div>
+            {copy && <div className="c" style={{ fontWeight: 700 }}>*** {copy} ***</div>}
+            <hr />
+            <table className="ln">
+              <thead><tr><th>ΠΕΡΙΓΡΑΦΗ</th><th className="v">ΑΞΙΑ</th><th className="f">ΦΠΑ%</th></tr></thead>
+              <tbody>
+                {lines.map((l, i) => (
+                  <Fragment key={i}>
+                    <tr><td colSpan={3}>{l.name}</td></tr>
+                    <tr><td>&nbsp;{l.qty} x {num(l.unit)}€</td><td className="v">{num(l.total)}€</td><td className="f">{l.vat}%</td></tr>
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+            <hr />
+            <div>ΑΝΑΛΥΣΗ ΦΠΑ</div>
+            <table className="vt">
+              <thead><tr><th>ΦΠΑ%</th><th>ΚΑΘΑΡΗ</th><th>ΦΠΑ</th><th>ΣΥΝΟΛΟ</th></tr></thead>
+              <tbody>
+                {vats.map((v) => <tr key={v.vat}><td>{v.vat}%</td><td>{num(v.net)}</td><td>{num(v.va)}</td><td>{num(v.tot)}</td></tr>)}
+                <tr><td>ΣΥΝ.</td><td>{num(T.net)}</td><td>{num(T.va)}</td><td>{num(T.tot)}</td></tr>
+              </tbody>
+            </table>
+            <hr />
+            <div className="row tot"><span>ΣΥΝΟΛΟ:</span><span>{num(T.tot)}€</span></div>
+            <div className="row tot"><span>{o.payment === "card" ? "ΜΕ ΚΑΡΤΑ:" : "ΜΕΤΡΗΤΑ:"}</span><span>{num(T.tot)}€</span></div>
+            <hr />
+            {rc.qr_url && <div className="c"><img alt="QR" width="120" height="120" src={"https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=0&data=" + encodeURIComponent(rc.qr_url)} /></div>}
+            <div className="meta" style={{ marginTop: 4 }}>
+              <div>ΣΗΜΑΝΣΗ: {rc.mark}</div>
+              {rc.uid && <div>UID: {rc.uid}</div>}
+              {rc.auth && <div>ΚΩΔΙΚΟΣ: {rc.auth}</div>}
+              <div>ΥΠΑΗΕΣ: {provider}</div>
+              {license && <div>Άδεια καταλληλότητας: {license}</div>}
+              {rc.staging && <div style={{ fontWeight: 700 }}>ΔΟΚΙΜΗ — ΧΩΡΙΣ ΦΟΡΟΛΟΓΙΚΗ ΙΣΧΥ</div>}
+            </div>
+            <hr />
+            <div className="c">Thank you - Ευχαριστούμε πολύ!</div>
+            <div className="c" style={{ fontSize: 10.5 }}>Online παραγγελία #{o.code}</div>
+          </div>
+        );
+      })()}
+
+      {!showOrder && !showReceipt && <div className="tk c">Η παραγγελία δεν έχει απόδειξη.</div>}
     </div>
   );
 }

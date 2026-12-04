@@ -66,7 +66,7 @@ export default function Receipts() {
   }
 
   function reprint(r) {
-    const w = window.open(`/admin/print?id=${r.id}&auto=1&copy=${encodeURIComponent("ΑΝΤΙΓΡΑΦΟ")}`, "_blank", "width=420,height=700");
+    const w = window.open(`/admin/print?id=${r.id}&only=receipt&auto=1&copy=${encodeURIComponent("ΑΝΤΙΓΡΑΦΟ")}`, "_blank", "width=420,height=700");
     if (!w) toast("Ο browser μπλόκαρε το παράθυρο εκτύπωσης.", "bad");
   }
 
@@ -157,7 +157,7 @@ export default function Receipts() {
                       <td className="r tot"><b>{eur(r.total_cents)}</b></td>
                       <td className="c" style={{ whiteSpace: "nowrap" }}>
                         {r.state === "issued" && rc.url && <a className="adm-btn ghost sm" href={rc.url} target="_blank" rel="noreferrer" title="Άνοιγμα απόδειξης"><Icon name="ext" size={14} /> Άνοιγμα</a>}{" "}
-                        <button className="adm-btn ghost sm" title="Επανεκτύπωση (αντίγραφο)" onClick={() => reprint(r)}>🖨</button>{" "}
+                        <button className="adm-btn ghost sm" title="Επανεκτύπωση απόδειξης (αντίγραφο)" onClick={() => reprint(r)}>🖨</button>{" "}
                         {r.state !== "issued" && r.state !== "pending" && r.status !== "cancelled" && (r.payment === "cash" || r.paid) && (
                           <button className="adm-btn sm" disabled={busy === r.id} onClick={() => issue(r)}>{busy === r.id ? "…" : "🧾 Έκδοση"}</button>
                         )}

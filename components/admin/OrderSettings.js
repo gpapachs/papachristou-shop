@@ -91,6 +91,14 @@ export default function OrderSettings() {
                 <Switch checked={c.wrapp_email_customer !== false} onChange={(v) => set({ wrapp_email_customer: v })} label="Αποστολή της απόδειξης με email στον πελάτη" />
               </>
             )}
+            <details>
+              <summary style={{ cursor: "pointer", fontSize: 13.5, fontWeight: 600 }}>Στοιχεία εκδότη στην εκτύπωση</summary>
+              <div className="adm-grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10, marginTop: 10 }}>
+                {[["biz_brand", "Επωνυμία (τίτλος)"], ["biz_tagline", "Υπότιτλος"], ["biz_name", "Ονοματεπώνυμο / Επωνυμία"], ["biz_activity", "Δραστηριότητα"], ["biz_address", "Διεύθυνση"], ["biz_doy", "ΔΟΥ"], ["biz_phone", "Τηλέφωνο"]].map(([k, l]) => (
+                  <label key={k} className="adm-lbl">{l}<input className="adm-in" value={c[k] || ""} onChange={(e) => set({ [k]: e.target.value })} /></label>
+                ))}
+              </div>
+            </details>
             <Switch checked={!!c.wrapp_auto} onChange={(v) => set({ wrapp_auto: v })} label="Αυτόματη απόδειξη: όταν πατάς «Έφυγε για διανομή» ή «Ολοκληρώθηκε» (παραλαβή)" />
             <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Οι online παραγγελίες ΔΕΝ περνιούνται στο FastOrder, αλλιώς βγαίνει διπλή απόδειξη.</p>
           </div>
