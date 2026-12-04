@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card, Switch, Icon, toast, GRDATE, DOW } from "./ui";
 
 // «Αρχική» του διαχειριστικού: τα συχνά πράγματα σε μία οθόνη, με άμεση αποθήκευση.
@@ -43,17 +43,33 @@ export default function Dashboard({ go, onPending }) {
     catch (e) { toast("Απέτυχε: " + e.message, "bad"); loadRes().catch(() => {}); }
   }
 
-  async function saveAnn(next) {
+  const siteRef = useRef(null);
+  siteRef.current = site;
+  const [annState, setAnnState] = useState(""); // "", "pending", "saving", "saved", "error"
+
+  async function saveAnn(next, quiet) {
     const a = next || ann;
-    setBusy("ann");
+    setBusy("ann"); setAnnState("saving");
     try {
-      const body = { ...site, announcementOn: a.on, announcement: a.el, announcementEn: a.en, announcementLink: a.link };
+      const body = { ...siteRef.current, announcementOn: a.on, announcement: a.el, announcementEn: a.en, announcementLink: a.link };
       const r = await fetch("/api/admin/site", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Σφάλμα");
-      setSite(body); toast("✓ Η ανακοίνωση ενημερώθηκε");
-    } catch (e) { toast("Απέτυχε: " + e.message, "bad"); }
+      setSite(body); setAnnState("saved");
+      if (!quiet) toast("✓ Η ανακοίνωση ενημερώθηκε");
+    } catch (e) { setAnnState("error"); toast("Απέτυχε: " + e.message, "bad"); }
     setBusy("");
   }
+
+  // Αυτόματη αποθήκευση της ανακοίνωσης 1″ μετά την τελευταία πληκτρολόγηση
+  const annKey = ann ? `${ann.el}\u0001${ann.en}\u0001${ann.link}` : "";
+  const savedKey = site ? `${site.announcement || ""}\u0001${site.announcementEn || ""}\u0001${site.announcementLink || ""}` : "";
+  useEffect(() => {
+    if (!ann || !site || annKey === savedKey) return;
+    setAnnState("pending");
+    const t = setTimeout(() => saveAnn(ann, true), 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [annKey]);
 
   if (err && !res) return <p style={{ color: "var(--a-bad)" }}>Δεν φορτώθηκαν τα στοιχεία: {err}</p>;
   if (!res) return <p style={{ opacity: 0.6 }}>Φόρτωση…</p>;
@@ -128,7 +144,9 @@ export default function Dashboard({ go, onPending }) {
               <textarea className="adm-in" rows={2} placeholder="Κείμενο (ΕΛ)" value={ann.el} onChange={(e) => setAnn({ ...ann, el: e.target.value })} />
               <textarea className="adm-in" rows={2} placeholder="Text (EN)" value={ann.en} onChange={(e) => setAnn({ ...ann, en: e.target.value })} />
               <input className="adm-in" placeholder="Σύνδεσμος (π.χ. /kratisi)" value={ann.link} onChange={(e) => setAnn({ ...ann, link: e.target.value })} />
-              <button className="adm-btn" disabled={!annDirty || busy === "ann"} onClick={() => saveAnn()}>{busy === "ann" ? "Αποθήκευση…" : "Αποθήκευση ανακοίνωσης"}</button>
+              <span style={{ fontSize: 12.5, color: annState === "error" ? "var(--a-bad)" : annState === "saved" || !annDirty ? "var(--a-ok)" : "var(--a-mute)" }}>
+                {annState === "pending" ? "● Αλλαγές… αποθηκεύονται αυτόματα" : annState === "saving" ? "Αποθήκευση…" : annState === "error" ? "✕ Δεν αποθηκεύτηκε — ξαναδοκίμασε" : "✓ Αποθηκεύεται αυτόματα"}
+              </span>
             </div>
           )}
         </Card>
