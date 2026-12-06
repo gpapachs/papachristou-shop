@@ -84,6 +84,7 @@ export default function Admin() {
   const [authed, setAuthed] = useState(false);
   const [checking, setChecking] = useState(true);
   const [password, setPassword] = useState("");
+  const [username, setUsername] = useState("");
   const [loginError, setLoginError] = useState(null);
 
   const [data, setData] = useState(null);
@@ -165,7 +166,7 @@ export default function Admin() {
   async function login(e) {
     e.preventDefault();
     setLoginError(null);
-    const res = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password }) });
+    const res = await fetch("/api/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password, username: username.trim() || undefined }) });
     if (!res.ok) {
       const j = await res.json().catch(() => ({}));
       setLoginError(j.error || "Κάτι πήγε στραβά.");
@@ -230,7 +231,9 @@ export default function Admin() {
         <form onSubmit={login} className="adm-card" style={{ width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 14 }}>
           <img src="/katalogos/logo-dark.svg" alt="Ψητοπωλείο Παπαχρήστου" style={{ height: 54, alignSelf: "center" }} />
           <h1 style={{ margin: 0, fontSize: 22, textAlign: "center" }}>Διαχειριστικό</h1>
-          <input type="password" className="adm-in" placeholder="Κωδικός" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+          <input className="adm-in" placeholder="Όνομα χρήστη (όπως στις Κρατήσεις)" value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" autoFocus />
+          <input type="password" className="adm-in" placeholder="Κωδικός" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+          <div style={{ fontSize: 12, color: "var(--a-mute)", marginTop: -6 }}>Ίδιο όνομα και κωδικός με τις Κρατήσεις (μόνο διαχειριστές). Με κενό όνομα δέχεται και τον παλιό κωδικό του site.</div>
           {loginError && <div style={{ color: "var(--a-bad)", fontSize: 13 }}>{loginError}</div>}
           <button className="adm-btn" type="submit">Σύνδεση</button>
         </form>
