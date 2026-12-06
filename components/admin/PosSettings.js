@@ -231,7 +231,12 @@ export default function PosSettings() {
               <li>Δεξί κλικ στο αρχείο → <b>«Run with PowerShell»</b>. Μένει ανοιχτό ένα παράθυρο — μην το κλείνεις.</li>
               <li>Βάλε την <b>IP του εκτυπωτή</b> παραπάνω (Επεξεργασία). Τη βρίσκεις τυπώνοντας «self-test»: κλειστός εκτυπωτής, κράτα πατημένο το FEED και άναψέ τον.</li>
             </ol>
-            <button className="adm-btn ghost sm" style={{ justifySelf: "start" }} onClick={async () => { if (!confirm("Νέο κλειδί; Το παλιό πρόγραμμα θα σταματήσει να δουλεύει.")) return; await api({ action: "agent_key" }); load(); }}>Νέο κλειδί</button>
+            <div style={{ marginTop: 6, paddingTop: 10, borderTop: "1px solid var(--a-line, #e5e7eb)" }}>
+              <b>📞 Αναγνώριση κλήσεων (modem)</b>
+              <div style={{ color: "var(--a-mute)", margin: "4px 0 8px" }}>Στον υπολογιστή όπου είναι συνδεδεμένο το modem (US Robotics): κατέβασε και τρέξε το πρόγραμμα. Σε κάθε κλήση, στο ταμείο του POS εμφανίζεται ο αριθμός και τα στοιχεία του πελάτη.</div>
+              <a className="adm-btn sm" href={"/api/pos-agent?script=cid&key=" + encodeURIComponent(d.agent.key)}>⬇ Πρόγραμμα αναγνώρισης κλήσεων</a>
+            </div>
+            <button className="adm-btn ghost sm" style={{ justifySelf: "start" }} onClick={async () => { if (!confirm("Νέο κλειδί; Τα παλιά προγράμματα θα σταματήσουν να δουλεύουν.")) return; await api({ action: "agent_key" }); load(); }}>Νέο κλειδί</button>
           </div>
         )}
       </Card>

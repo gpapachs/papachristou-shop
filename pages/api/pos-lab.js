@@ -41,7 +41,7 @@ export default async function handler(req, res) {
         const fn = { floor: () => POS.floor(), open: () => POS.openTicket(b.table_id, who), view: () => POS.ticketView(b.ticket_id),
           add: () => POS.addDraft(b.ticket_id, { itemId: b.item_id, qty: b.qty || 1, notes: b.notes, extras: b.extras }, who), send: () => POS.sendRound(b.ticket_id, who),
           cancel: () => POS.cancelQty(b.line_id, b.qty, b.reason, who), pay: () => POS.pay(b.ticket_id, { sel: b.sel, all: b.all, payment: b.payment }, who),
-          catalog: () => POS.catalog() }[b.op];
+          catalog: () => POS.catalog(), counter: () => POS.openCounter(b.kind, b.customer, who), caller: () => POS.lookupCaller(b.number), calls: () => POS.recentCalls() }[b.op];
         if (!fn) throw new Error("op");
         out = await fn(); break;
       }

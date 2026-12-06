@@ -18,11 +18,91 @@ async function api(action, body, method) {
   return j;
 }
 
+function useWide() {
+  const [w, setW] = useState(false);
+  useEffect(() => { const f = () => setW(window.innerWidth >= 900); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
+  return w;
+}
+
+// Ειδοποίηση εισερχόμενης κλήσης (από το modem μέσω του προγράμματος αναγνώρισης κλήσεων)
+function CallBanner({ onOrder, onErr }) {
+  const [call, setCall] = useState(null);
+  const [info, setInfo] = useState(null);
+  const seen = useRef(new Set());
+  useEffect(() => {
+    let alive = true;
+    const tick = async () => {
+      try {
+        const { calls } = await api("calls", null, "GET");
+        const c = (calls || []).find((x) => !x.handled && Date.now() - new Date(x.at).getTime() < 180000 && !seen.current.has(x.id));
+        if (c && alive && (!call || call.id !== c.id)) {
+          setCall(c); setInfo(null);
+          try { const i = await api("caller", { number: c.number }, "GET"); if (alive) setInfo(i); } catch (e) {}
+          try { new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=").play().catch(() => {}); } catch (e) {}
+        }
+      } catch (e) { if (e.auth) onErr(e); }
+    };
+    tick(); const t = setInterval(tick, 3000);
+    return () => { alive = false; clearInterval(t); };
+  }, [call && call.id]);
+  if (!call) return null;
+  const close = async () => { seen.current.add(call.id); setCall(null); try { await api("call-done", { id: call.id }); } catch (e) {} };
+  const c = info && info.customer;
+  return (
+    <div className="pos-call">
+      <div className="ci">📞</div>
+      <div className="cb">
+        <div className="cn">{call.number}{c && c.name ? ` · ${c.name}` : ""}</div>
+        <div className="cs">
+          {info ? (c ? [c.address, c.orders_count ? `${c.orders_count} online παραγγελίες` : null, c.notes].filter(Boolean).join(" · ") || "Γνωστός πελάτης" : "Νέος αριθμός") : "Αναζήτηση πελάτη…"}
+          {info && info.reservations && info.reservations.length > 0 && <> · 📅 κράτηση {info.reservations[0].res_date.slice(5).split("-").reverse().join("/")} {String(info.reservations[0].res_time).slice(0, 5)} ({info.reservations[0].party_size} άτ.)</>}
+          {info && info.orders && info.orders[0] && <div className="co">Τελευταία: {info.orders[0].items}</div>}
+        </div>
+      </div>
+      <button className="pos-btn" onClick={() => { seen.current.add(call.id); const cc = call; setCall(null); onOrder({ phone: cc.number, name: (c && c.name) || "", address: (c && c.address) || "", notes: "", call_id: cc.id }); }}>Νέα παραγγελία</button>
+      <button className="pos-ghost" onClick={close}>✕</button>
+    </div>
+  );
+}
+
+// Φόρμα πελάτη για τηλεφωνική παραγγελία (με αναζήτηση από το τηλέφωνο)
+function PhoneForm({ init, onCancel, onOpen, onErr }) {
+  const [f, setF] = useState({ phone: "", name: "", address: "", notes: "", type: "pickup", ...(init || {}) });
+  const [hist, setHist] = useState(null);
+  useEffect(() => {
+    const d = String(f.phone || "").replace(/\D/g, "");
+    if (d.length < 10) { setHist(null); return; }
+    const t = setTimeout(async () => {
+      try {
+        const i = await api("caller", { number: d }, "GET");
+        setHist(i);
+        if (i.customer) setF((x) => ({ ...x, name: x.name || i.customer.name || "", address: x.address || i.customer.address || "" }));
+      } catch (e) {}
+    }, 350);
+    return () => clearTimeout(t);
+  }, [f.phone]);
+  return (
+    <Sheet title="Τηλεφωνική παραγγελία" onClose={onCancel}>
+      <div className="pos-chips">
+        <button className={f.type === "pickup" ? "on" : ""} onClick={() => setF({ ...f, type: "pickup" })}>🛍 Παραλαβή</button>
+        <button className={f.type === "delivery" ? "on" : ""} onClick={() => setF({ ...f, type: "delivery" })}>🛵 Διανομή</button>
+      </div>
+      <input className="dnote" inputMode="tel" placeholder="Τηλέφωνο" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
+      <input className="dnote" placeholder="Όνομα" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+      {f.type === "delivery" && <input className="dnote" placeholder="Διεύθυνση, όροφος, κουδούνι" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} />}
+      <input className="dnote" placeholder="Σημειώσεις (π.χ. ώρα παραλαβής)" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+      {hist && hist.orders && hist.orders.length > 0 && <div className="pos-hint" style={{ textAlign: "left" }}>Τελευταίες: {hist.orders.map((o) => o.items).join(" | ")}</div>}
+      <button className="pos-btn big" disabled={!f.phone && !f.name} onClick={async () => { try { const j = await api("counter", { kind: "phone", customer: f, call_id: f.call_id }); onOpen(j.ticket_id); } catch (e) { onErr(e); } }}>Άνοιγμα παραγγελίας</button>
+    </Sheet>
+  );
+}
+
 export default function Pos() {
   const [user, setUser] = useState(undefined);
   const [toast, setToast] = useState(null);
   const say = (m, bad) => { setToast({ m, bad }); setTimeout(() => setToast(null), bad ? 4500 : 2200); };
   const [ticketId, setTicketId] = useState(null);
+  const [phoneForm, setPhoneForm] = useState(null);
 
   useEffect(() => { api("me", null, "GET").then((j) => setUser(j.user)).catch(() => setUser(null)); }, []);
   const onErr = (e) => { if (e.auth) setUser(null); say(e.message, true); };
@@ -36,7 +116,9 @@ export default function Pos() {
       {user === undefined ? <div className="pos-center">Φόρτωση…</div>
         : !user ? <Login onIn={setUser} />
         : ticketId ? <Ticket id={ticketId} user={user} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
-        : <Floor user={user} onOpen={setTicketId} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
+        : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
+      {user && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
+      {phoneForm && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setTicketId(id); }} onErr={onErr} />}
       {toast && <div className={"pos-toast" + (toast.bad ? " bad" : "")}>{toast.m}</div>}
       <style jsx global>{CSS}</style>
     </div>
@@ -63,46 +145,85 @@ function Login({ onIn }) {
 }
 
 // ---------------- Τραπέζια ----------------
-function Floor({ user, onOpen, say, onErr, onOut }) {
+function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
+  const wide = useWide();
   const [f, setF] = useState(null);
   const [area, setArea] = useState(null);
+  const [view, setView] = useState(null); // map | grid
   const [, tick] = useState(0);
+  const boxRef = useRef(null);
+  const [boxW, setBoxW] = useState(800);
   async function load() { try { const j = await api("floor", null, "GET"); setF(j); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
-  useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 8000); return () => clearInterval(t); }, []);
+  useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 6000); return () => clearInterval(t); }, []);
+  useEffect(() => { const m = () => boxRef.current && setBoxW(boxRef.current.clientWidth); m(); window.addEventListener("resize", m); return () => window.removeEventListener("resize", m); }, [f, area, view, wide]);
   if (!f) return <div className="pos-center">Φόρτωση τραπεζιών…</div>;
-  const openBy = new Map(f.open.map((t) => [t.table_id, t]));
-  const tables = f.tables.filter((t) => !area || t.area_id === area);
-  const openCount = f.open.length;
-  async function open(t) {
-    try { const j = await api("open", { table_id: t.id }); onOpen(j.ticket_id); } catch (e) { onErr(e); }
-  }
+  const mode = view || (wide ? "map" : "grid");
+  const tableOpen = f.open.filter((t) => t.table_id);
+  const counter = f.open.filter((t) => !t.table_id);
+  const openBy = new Map(tableOpen.map((t) => [t.table_id, t]));
+  const ar = f.areas.find((a) => a.id === area) || f.areas[0];
+  const tables = f.tables.filter((t) => !ar || t.area_id === ar.id);
+  async function open(t) { try { const j = await api("open", { table_id: t.id }); onOpen(j.ticket_id); } catch (e) { onErr(e); } }
+  async function takeaway() { try { const j = await api("counter", { kind: "counter" }); onOpen(j.ticket_id); } catch (e) { onErr(e); } }
+  const scale = ar && ar.width ? boxW / ar.width : 1;
   return (
-    <div className="pos-page">
+    <div className={"pos-page" + (wide ? " wide" : "")}>
       <header className="pos-top">
-        <div><b>Τραπέζια</b><div className="pos-sub">{openCount} ανοιχτά · {user.name}</div></div>
-        <button className="pos-ghost" onClick={onOut}>Έξοδος</button>
+        <div><b>Τραπέζια</b><div className="pos-sub">{tableOpen.length} ανοιχτά · {user.name}</div></div>
+        <div style={{ display: "flex", gap: 8 }}>
+          <button className="pos-btn" onClick={takeaway}>🛍 Πακέτο</button>
+          <button className="pos-btn" onClick={onPhone}>📞 Τηλεφωνική</button>
+          <button className="pos-ghost" onClick={onOut}>Έξοδος</button>
+        </div>
       </header>
-      <div className="pos-tabs">
-        {f.areas.map((a) => <button key={a.id} className={area === a.id ? "on" : ""} onClick={() => setArea(a.id)}>{a.name}</button>)}
-      </div>
-      <div className="pos-grid">
-        {tables.map((t) => {
-          const o = openBy.get(t.id);
-          return (
-            <button key={t.id} className={"pos-table" + (o ? " busy" : "")} onClick={() => open(t)}>
-              <span className="tn">{t.name}</span>
-              {o ? <><span className="tt">{eur(o.due)}</span><span className="tm">{mins(o.opened_at)}′{o.drafts ? ` · ${o.drafts} πρόχ.` : ""}</span></>
-                 : <span className="tm">{t.seats} θέσεις</span>}
+      {counter.length > 0 && (
+        <div className="pos-counter">
+          {counter.map((t) => (
+            <button key={t.id} onClick={() => onOpen(t.id)}>
+              <b>{t.table_name}</b><span>{eur(t.due)} · {mins(t.opened_at)}′{t.customer && t.customer.type === "delivery" ? " · 🛵" : ""}</span>
             </button>
-          );
-        })}
+          ))}
+        </div>
+      )}
+      <div className="pos-tabs">
+        {f.areas.map((a) => <button key={a.id} className={ar && ar.id === a.id ? "on" : ""} onClick={() => setArea(a.id)}>{a.name}</button>)}
+        <span style={{ flex: 1 }} />
+        <button onClick={() => setView(mode === "map" ? "grid" : "map")}>{mode === "map" ? "▦ Λίστα" : "🗺 Χάρτης"}</button>
       </div>
+      {mode === "map" && ar ? (
+        <div ref={boxRef} className="pos-map" style={{ height: (ar.height || 700) * scale }}>
+          {tables.map((t) => {
+            const o = openBy.get(t.id);
+            return (
+              <button key={t.id} className={"pos-mt" + (o ? " busy" : "") + (t.shape === "round" ? " round" : "")} onClick={() => open(t)}
+                style={{ left: t.x * scale, top: t.y * scale, width: (t.w || 70) * scale, height: (t.h || 70) * scale, transform: t.rot ? `rotate(${t.rot}deg)` : undefined }}>
+                <span className="tn">{t.name}</span>
+                {o ? <span className="tt">{eur(o.due)} · {mins(o.opened_at)}′</span> : <span className="tm">{t.seats}</span>}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="pos-grid">
+          {tables.map((t) => {
+            const o = openBy.get(t.id);
+            return (
+              <button key={t.id} className={"pos-table" + (o ? " busy" : "")} onClick={() => open(t)}>
+                <span className="tn">{t.name}</span>
+                {o ? <><span className="tt">{eur(o.due)}</span><span className="tm">{mins(o.opened_at)}′{o.drafts ? ` · ${o.drafts} πρόχ.` : ""}</span></>
+                   : <span className="tm">{t.seats} θέσεις</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
 // ---------------- Λογαριασμός τραπεζιού ----------------
 function Ticket({ id, user, onBack, say, onErr }) {
+  const wide = useWide();
   const [v, setV] = useState(null);
   const [cat, setCat] = useState(null);
   const [q, setQ] = useState("");
@@ -148,12 +269,17 @@ function Ticket({ id, user, onBack, say, onErr }) {
         <button className="pos-ghost" onClick={onBack}>‹ Τραπέζια</button>
         <div style={{ textAlign: "right" }}><b>{v.ticket.table_name}</b><div className="pos-sub">Υπόλοιπο {eur(v.due)}</div></div>
       </header>
-      <div className="pos-tabs two">
+      {v.ticket.customer && (
+        <div className="pos-cust">{v.ticket.customer.type === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"} · <b>{v.ticket.customer.name}</b> {v.ticket.customer.phone && <a href={"tel:" + v.ticket.customer.phone}>{v.ticket.customer.phone}</a>}{v.ticket.customer.address ? " · " + v.ticket.customer.address : ""}{v.ticket.customer.notes ? " · " + v.ticket.customer.notes : ""}</div>
+      )}
+      {!wide && <div className="pos-tabs two">
         <button className={view === "menu" ? "on" : ""} onClick={() => setView("menu")}>Παραγγελία</button>
         <button className={view === "bill" ? "on" : ""} onClick={() => setView("bill")}>Λογαριασμός ({sent.reduce((a, l) => a + l.qty - l.paid_qty - l.comp_qty, 0)})</button>
-      </div>
+      </div>}
+      <div className={wide ? "pos-split" : ""}>
+      <div className={wide ? "col menu" : ""}>
 
-      {view === "menu" && (
+      {(wide || view === "menu") && (
         <>
           <div className="pos-search"><input placeholder="🔍 Αναζήτηση ή κωδικός…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
           {!q && catalog && (
@@ -180,9 +306,12 @@ function Ticket({ id, user, onBack, say, onErr }) {
         </>
       )}
 
-      {view === "bill" && (
+      </div>
+      <div className={wide ? "col bill" : ""}>
+      {(wide || view === "bill") && (
         <>
           <div className="pos-bill">
+            {wide && <div className="pos-billh">Λογαριασμός · <b>{eur(v.due)}</b> υπόλοιπο</div>}
             {v.rounds.filter((r) => r.status === "sent").map((r, i) => {
               const ls = sent.filter((l) => l.round_id === r.id);
               if (!ls.length) return null;
@@ -221,6 +350,9 @@ function Ticket({ id, user, onBack, say, onErr }) {
           </div>
         </>
       )}
+
+      </div>
+      </div>
 
       {sheet && sheet.k === "drafts" && (
         <Sheet title={`Νέος γύρος · ${v.ticket.table_name}`} onClose={() => setSheet(null)}>
@@ -388,6 +520,24 @@ const CSS = `
 .pos-row{display:flex;justify-content:space-between;align-items:center}
 .pos-sum{display:flex;justify-content:space-between;padding:10px 0;font-size:17px}
 .pos-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pos-page.wide .pos-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.pos-map{position:relative;margin:6px 14px 14px;background:#141c17;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.pos-mt{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:10px;border:2px solid #3a4a40;background:var(--card);padding:2px;overflow:hidden}
+.pos-mt.round{border-radius:50%} .pos-mt .tn{font-weight:900;font-size:14px;line-height:1.1} .pos-mt .tt{font-size:11.5px;font-weight:800;color:#fff} .pos-mt .tm{font-size:11px;color:var(--mute)}
+.pos-mt.busy{background:#3a2a1a;border-color:var(--warn)}
+.pos-counter{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 0}
+.pos-counter button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:#1c2a3a;border:1px solid #2f5f9e;border-radius:12px;padding:8px 12px}
+.pos-counter span{font-size:12.5px;color:#a8c8ef}
+.pos-cust{margin:8px 14px 0;padding:10px 12px;border-radius:12px;background:#1c2a3a;border:1px solid #2f5f9e;font-size:14px} .pos-cust a{color:#9fd8ff}
+.pos-split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:0;flex:1;min-height:0}
+.pos-split .col{position:relative;display:flex;flex-direction:column;min-height:calc(100dvh - 70px);padding-bottom:90px}
+.pos-split .col.bill{border-left:1px solid var(--line);background:#121914}
+.pos-split .pos-bar{position:absolute;left:0;right:0;bottom:0}
+.pos-billh{padding:8px 2px;font-size:15px;color:var(--mute)}
+.pos-page.wide .pos-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.pos-call{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:40;width:min(680px,94vw);display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#12304f;border:2px solid #4aa3ff;box-shadow:0 12px 40px rgba(0,0,0,.5);animation:posring 1s ease-in-out 3}
+.pos-call .ci{font-size:28px} .pos-call .cb{flex:1;min-width:0} .pos-call .cn{font-weight:900;font-size:18px} .pos-call .cs{font-size:13.5px;color:#cfe6ff} .pos-call .co{color:#9fc4ea;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes posring{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 6px))}75%{transform:translateX(calc(-50% + 6px))}}
 .pos-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;background:#22312a;border:1px solid var(--acc);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;max-width:92vw;text-align:center}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;

@@ -16,6 +16,11 @@ export default async function handler(req, res) {
   if (!cfg.pos || !same(key, cfg.pos.agent_key)) return res.status(403).json({ error: "forbidden" });
   const s = await db();
 
+  if (req.method === "GET" && req.query.script === "cid") {
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="papachristou-callerid.ps1"');
+    return res.send("\uFEFF" + cidScript(`https://${req.headers.host}/api/pos-agent`, key).replace(/\n/g, "\r\n"));
+  }
   if (req.method === "GET" && req.query.script === "1") {
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="papachristou-print-agent.ps1"');
@@ -47,6 +52,14 @@ export default async function handler(req, res) {
     return res.json(out);
   }
 
+  if (req.method === "POST" && (req.body || {}).callerid !== undefined) {
+    const num = String(req.body.callerid || "").replace(/[^\d+]/g, "").slice(0, 20);
+    if (num.length < 3) return res.json({ ok: true, ignored: true });
+    // ίδια κλήση μέσα σε 60" (πολλαπλά RING) → μία εγγραφή
+    const { data: dup } = await s.from("pos_calls").select("id").eq("number", num).gte("at", new Date(Date.now() - 60000).toISOString()).limit(1);
+    if (!dup || !dup.length) await s.from("pos_calls").insert({ number: num, line: String(req.body.line || "").slice(0, 40) || null });
+    return res.json({ ok: true });
+  }
   if (req.method === "POST") {
     const b = req.body || {};
     const id = Number(b.id);
@@ -87,6 +100,54 @@ while ($true) {
     }
   } catch { Write-Host ("{0:HH:mm:ss}  χωρίς σύνδεση ({1}) - ξαναδοκιμάζω..." -f (Get-Date), $_.Exception.Message) -ForegroundColor Yellow; Start-Sleep -Seconds 3 }
   Start-Sleep -Milliseconds 1500
+}
+`;
+}
+
+function cidScript(url, key) {
+  return `# Αναγνώριση κλήσεων — Ψητοπωλείο Παπαχρήστου POS
+# Διαβάζει τον αριθμό που καλεί από το modem (US Robotics κ.ά.) και τον στέλνει στο ταμείο του POS.
+# Εκκίνηση: δεξί κλικ -> "Run with PowerShell". Αν το modem είναι σε συγκεκριμένη θύρα, γράψε τη στο $Port (π.χ. "COM3").
+$ErrorActionPreference = "Continue"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$Url = "${url}"
+$Key = "${key}"
+$Port = ""
+$Host.UI.RawUI.WindowTitle = "Παπαχρήστου - αναγνώριση κλήσεων"
+
+function Send-Call($num) {
+  $body = @{ key = $Key; callerid = $num } | ConvertTo-Json
+  try { Invoke-RestMethod -Uri $Url -UseBasicParsing -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType "application/json; charset=utf-8" -TimeoutSec 10 | Out-Null; Write-Host ("{0:HH:mm:ss}  ΚΛΗΣΗ: {1}" -f (Get-Date), $num) -ForegroundColor Green }
+  catch { Write-Host ("Αποτυχία αποστολής: {0}" -f $_.Exception.Message) -ForegroundColor Red }
+}
+
+function Open-Modem($name) {
+  $sp = New-Object System.IO.Ports.SerialPort $name, 115200, "None", 8, "One"
+  $sp.NewLine = "\`r"; $sp.ReadTimeout = 1500; $sp.DtrEnable = $true; $sp.RtsEnable = $true
+  $sp.Open(); Start-Sleep -Milliseconds 300; $sp.DiscardInBuffer()
+  $sp.Write("ATZ\`r"); Start-Sleep -Milliseconds 800
+  $resp = $sp.ReadExisting()
+  if ($resp -notmatch "OK") { $sp.Close(); return $null }
+  # ενεργοποίηση αναγνώρισης κλήσης (διαφορετικές εντολές ανά chipset)
+  foreach ($cmd in @("AT+VCID=1", "AT#CID=1", "AT%CCID=1")) { $sp.Write("$cmd\`r"); Start-Sleep -Milliseconds 500; $r = $sp.ReadExisting(); if ($r -match "OK") { Write-Host "Αναγνώριση κλήσης: $cmd OK"; break } }
+  return $sp
+}
+
+while ($true) {
+  $sp = $null
+  $ports = if ($Port) { @($Port) } else { [System.IO.Ports.SerialPort]::GetPortNames() }
+  foreach ($p in $ports) { try { $sp = Open-Modem $p; if ($sp) { Write-Host "Modem στη θύρα $p - περιμένω κλήσεις..." -ForegroundColor Green; break } } catch {} }
+  if (-not $sp) { Write-Host "Δεν βρέθηκε modem (θύρες: $($ports -join ', ')). Ξαναδοκιμάζω σε 15''..." -ForegroundColor Yellow; Start-Sleep -Seconds 15; continue }
+  try {
+    while ($sp.IsOpen) {
+      try { $line = $sp.ReadLine().Trim() } catch [System.TimeoutException] { continue }
+      if (-not $line) { continue }
+      if ($line -match "(NMBR|NUMBER|CALLER NUMBER)\\s*=\\s*(\\S+)") { Send-Call $matches[2] }
+      elseif ($line -match "^(RING)$") { Write-Host ("{0:HH:mm:ss}  RING" -f (Get-Date)) }
+    }
+  } catch { Write-Host ("Το modem αποσυνδέθηκε: {0}" -f $_.Exception.Message) -ForegroundColor Yellow }
+  try { $sp.Close() } catch {}
+  Start-Sleep -Seconds 5
 }
 `;
 }
