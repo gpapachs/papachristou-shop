@@ -41,7 +41,7 @@ module.exports = {
     return {
       beforeFiles: [
         { source: "/", has: host, destination: "/esoda/index.html" },
-        { source: "/:path((?!esoda/).*)", has: host, destination: "/esoda/:path" },
+        { source: "/:path((?!esoda/|api/).*)", has: host, destination: "/esoda/:path" },
       ],
     };
   },

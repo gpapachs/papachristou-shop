@@ -52,6 +52,11 @@ tr.drow td:first-child{padding-left:26px}
 td.gross,th.gross{background:rgba(59,130,246,.06)}
 .subtools{display:none;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 12px}
 .subtools.on{display:flex}
+.pchk{width:20px;height:20px;accent-color:var(--green);cursor:pointer;vertical-align:middle}
+tr.paidrow td{opacity:.55} tr.paidrow td.pc{opacity:1}
+.card.pend{border-left:5px solid #f97316;cursor:pointer}
+.pendbar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;font-size:13.5px;margin:0 0 10px;color:var(--muted)}
+.pendbar b{color:#fb923c;font-size:15px}
 .subtools input[type=text]{min-width:min(260px,60vw);flex:1}
 .subtools label{color:var(--muted);font-size:13px}
 .muted{color:var(--muted)}
@@ -129,6 +134,7 @@ td.gross,th.gross{background:rgba(59,130,246,.06)}
       <div class="card red"><div class="lbl">Έξοδα (καθαρά)</div><div class="big" id="cExpNet">—</div><div class="sub">ΦΠΑ εισροών: <span id="cExpVat">—</span></div></div>
       <div class="card blue"><div class="lbl">Αποτέλεσμα (καθαρά)</div><div class="big" id="cProfit">—</div><div class="sub">Έσοδα − Έξοδα</div></div>
       <div class="card amber"><div class="lbl">Χρεωστικό ΦΠΑ</div><div class="big" id="cVat">—</div><div class="sub">ΦΠΑ εκροών − ΦΠΑ εισροών</div></div>
+      <div class="card pend" id="cardPend" title="Δες τα απλήρωτα"><div class="lbl">Απλήρωτα τιμολόγια (σύνολο)</div><div class="big" id="cPend">—</div><div class="sub" id="cPendSub">—</div></div>
     </div>
 
     <div class="chartbox"><canvas id="chart" height="110"></canvas></div>
@@ -147,8 +153,11 @@ td.gross,th.gross{background:rgba(59,130,246,.06)}
       <input type="text" id="expQ" placeholder="🔍 Αναζήτηση προμηθευτή ή ΑΦΜ…">
       <label>Από</label><input type="date" id="expFrom">
       <label>Έως</label><input type="date" id="expTo">
+      <select id="expPaid"><option value="">Όλα</option><option value="unpaid">Απλήρωτα</option><option value="paid">Πληρωμένα</option></select>
       <button id="expClear">Καθαρισμός</button>
+      <button id="expPayAll" title="Σήμανση όλων των τιμολογίων της λίστας ως πληρωμένα">✓ Όλα της λίστας πληρωμένα</button>
     </div>
+    <div class="pendbar" id="pendBar" style="display:none"></div>
     <div class="subtools" id="supTools">
       <label>Ανάλυση</label>
       <select id="supGran"><option value="month">Μηνιαία</option><option value="week">Εβδομαδιαία</option><option value="day">Ημερήσια</option><option value="year">Ετήσια</option></select>
@@ -173,7 +182,7 @@ td.gross,th.gross{background:rgba(59,130,246,.06)}
 const eur = (n) => (Number(n)||0).toLocaleString('el-GR',{style:'currency',currency:'EUR'});
 const cfg = window.KDS_CONFIG;
 const DEMO = !cfg || !cfg.SUPABASE_URL || cfg.SUPABASE_URL.includes('YOUR-');
-let sb = null, daily = [], expenses = [], tab = 'sum', chart = null, expanded = new Set(), supData = [], expandedSup = new Set();
+let sb = null, daily = [], expenses = [], allExp = [], paid = {}, tab = 'sum', chart = null, expanded = new Set(), supData = [], expandedSup = new Set();
 
 // default date range: current year
 const now = new Date();
@@ -215,8 +224,44 @@ async function load(){
   if (res.error){ setStatus('Σφάλμα: '+res.error.message); return; }
   daily = res.data||[]; expenses = exp.data||[];
   setStatus('');
+  await loadPaid();
   refresh();
 }
+
+// ---- Πληρωμές τιμολογίων εξόδων (σήμανση «πληρώθηκε» ανά ΜΑΡΚ, αποθήκευση στον server) ----
+const isCredit = x => /^5\./.test(x.inv_type||'');          // πιστωτικά: μειώνουν το υπόλοιπο
+const owed = x => (isCredit(x) ? -1 : 1) * (Number(x.gross)||0);
+const isPaid = x => !!paid[x.mark];
+async function api(method, body){
+  const { data:{ session } } = await sb.auth.getSession();
+  const r = await fetch('/api/esoda/paid', { method, headers:{ 'Content-Type':'application/json', Authorization:'Bearer '+(session?session.access_token:'') }, body: body?JSON.stringify(body):undefined });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error||('HTTP '+r.status));
+  return j;
+}
+async function loadPaid(){
+  try{
+    const [p, all] = await Promise.all([
+      api('GET'),
+      sb.from('fin_expense_docs').select('mark,issue_date,inv_type,gross,supplier_name,supplier_vat').order('issue_date',{ascending:true}).limit(20000),
+    ]);
+    paid = p.paid||{}; allExp = all.data||[];
+  }catch(e){ setStatus('Πληρωμές: '+e.message); }
+}
+async function setPaid(marks, v){
+  if(DEMO){ marks.forEach(k=>{ if(v) paid[k]={at:new Date().toISOString(),by:'demo'}; else delete paid[k]; }); refresh(); return; }
+  try{ const j = await api('POST', { marks, paid:v }); paid = j.paid||paid; refresh(); }
+  catch(e){ setStatus('Δεν αποθηκεύτηκε: '+e.message); renderTable(); }
+}
+function renderPending(){
+  const src = DEMO ? expenses : allExp;
+  const un = src.filter(x=>!isPaid(x));
+  const tot = un.reduce((s,x)=>s+owed(x),0);
+  document.getElementById('cPend').textContent = eur(tot);
+  const old = un.filter(x=>!isCredit(x)).map(x=>x.issue_date).filter(Boolean).sort()[0];
+  document.getElementById('cPendSub').textContent = un.length+' τιμολόγια'+(old?' · παλαιότερο '+old.split('-').reverse().join('/'):'');
+}
+const paidCell = x => `<td class="pc" style="text-align:center"><input type="checkbox" class="pchk" data-mark="${x.mark}" ${isPaid(x)?'checked':''} title="${isPaid(x)?'Πληρώθηκε '+(paid[x.mark].at||'').slice(0,10)+(paid[x.mark].by?' · '+paid[x.mark].by:''):'Απλήρωτο'}"></td>`;
 
 document.getElementById('apply').onclick = () => DEMO ? (genDemo(), refresh()) : load();
 document.getElementById('sync').onclick = async () => {
@@ -268,9 +313,22 @@ document.getElementById('supCsv').onclick = () => {
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download='agores_promithefti_'+tag+'.csv'; a.click();
 };
-['expQ','expFrom','expTo'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{ if(tab==='exp') renderTable(); }));
-document.getElementById('expClear').onclick = () => { document.getElementById('expQ').value=''; document.getElementById('expFrom').value=''; document.getElementById('expTo').value=''; renderTable(); };
+['expQ','expFrom','expTo','expPaid'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{ if(tab==='exp') renderTable(); }));
+document.getElementById('expClear').onclick = () => { document.getElementById('expPaid').value=''; document.getElementById('expQ').value=''; document.getElementById('expFrom').value=''; document.getElementById('expTo').value=''; renderTable(); };
+document.getElementById('cardPend').onclick = () => { tab='exp'; document.getElementById('expPaid').value='unpaid'; setTabs(); renderTable(); document.getElementById('tabExp').scrollIntoView({behavior:'smooth'}); };
+document.getElementById('expPayAll').onclick = () => {
+  const rows = filteredExpenses().filter(x=>!isPaid(x));
+  if(!rows.length){ setStatus('Δεν υπάρχουν απλήρωτα στη λίστα'); return; }
+  const tot = rows.reduce((s,x)=>s+owed(x),0);
+  if(!confirm('Σήμανση '+rows.length+' τιμολογίων ('+eur(tot)+') ως πληρωμένα;')) return;
+  setPaid(rows.map(x=>x.mark), true);
+};
+document.getElementById('tbody').addEventListener('change', (e) => {
+  const c = e.target.closest('input.pchk'); if(!c) return;
+  setPaid([c.dataset.mark], c.checked);
+});
 document.getElementById('tbody').addEventListener('click', (e) => {
+  if(e.target.closest('input.pchk, td.pc')) return;
   if(tab==='sup'){
     const sr=e.target.closest('tr.srow'); if(!sr) return;
     const key=decodeURIComponent(sr.dataset.key);
@@ -296,7 +354,7 @@ function refresh(){
   const p=document.getElementById('cProfit'); p.textContent=eur(profit); p.className='big '+(profit>=0?'pos':'neg');
   const v=document.getElementById('cVat'); v.textContent=eur(vatDue); v.className='big '+(vatDue>=0?'neg':'pos');
   document.getElementById('nExp').textContent=expenses.length;
-  drawChart(); renderQuarters(); renderTable();
+  renderPending(); drawChart(); renderQuarters(); renderTable();
 }
 function renderQuarters(){
   const q={};
@@ -350,7 +408,7 @@ async function loadSupplierData(){
   if(!from){ supData=[]; renderTable(); return; }
   if(DEMO){ supData=(expenses||[]).filter(x=>(x.issue_date||'')>=from && (x.issue_date||'')<=to); renderTable(); return; }
   setStatus('Φόρτωση αγορών…');
-  const r=await sb.from('fin_expense_docs').select('supplier_name,supplier_vat,net,vat,gross,issue_date,series,aa,inv_type').gte('issue_date',from).lte('issue_date',to).order('issue_date',{ascending:false}).limit(20000);
+  const r=await sb.from('fin_expense_docs').select('mark,supplier_name,supplier_vat,net,vat,gross,issue_date,series,aa,inv_type').gte('issue_date',from).lte('issue_date',to).order('issue_date',{ascending:false}).limit(20000);
   if(r.error){ setStatus('Σφάλμα: '+r.error.message); return; }
   supData=r.data||[]; setStatus(''); renderTable();
 }
@@ -358,8 +416,8 @@ function supKey(x){ return (x.supplier_vat||'')+'|'+(x.supplier_name||'—'); }
 function supplierRows(){
   const m={};
   (supData||[]).forEach(x=>{ const key=supKey(x);
-    const o=m[key]=m[key]||{key,name:x.supplier_name||'—',vat:x.supplier_vat||'',n:0,net:0,vat_:0,gross:0};
-    o.n++; o.net+=+x.net||0; o.vat_+=+x.vat||0; o.gross+=+x.gross||0; });
+    const o=m[key]=m[key]||{key,name:x.supplier_name||'—',vat:x.supplier_vat||'',n:0,net:0,vat_:0,gross:0,pend:0};
+    o.n++; if(!isPaid(x)) o.pend+=owed(x); o.net+=+x.net||0; o.vat_+=+x.vat||0; o.gross+=+x.gross||0; });
   let rows=Object.values(m).sort((a,b)=>b.net-a.net);
   const q=(document.getElementById('supQ').value||'').trim().toLowerCase();
   if(q) rows=rows.filter(r=>((r.name||'')+' '+(r.vat||'')).toLowerCase().includes(q));
@@ -372,6 +430,9 @@ function filteredExpenses(){
     if(f && (x.issue_date||'')<f) return false;
     if(t && (x.issue_date||'')>t) return false;
     if(q){ const hay=((x.supplier_name||'')+' '+(x.supplier_vat||'')).toLowerCase(); if(!hay.includes(q)) return false; }
+    const pf=document.getElementById('expPaid').value;
+    if(pf==='unpaid' && isPaid(x)) return false;
+    if(pf==='paid' && !isPaid(x)) return false;
     return true;
   });
 }
@@ -397,31 +458,35 @@ function renderTable(){
   const thead=document.getElementById('thead'), tbody=document.getElementById('tbody');
   const tableEl=thead.parentElement;
   tableEl.className = (tab==='exp' ? 'fixed exp' : tab==='sup' ? 'fixed sup' : 'sum');
+  if(tab!=='exp') document.getElementById('pendBar').style.display='none';
   if(tab==='sup'){
     const rows=supplierRows();
-    const t={n:0,net:0,vat_:0,gross:0}; rows.forEach(r=>{t.n+=r.n;t.net+=r.net;t.vat_+=r.vat_;t.gross+=r.gross;});
-    thead.innerHTML='<tr><th style="width:34px">#</th><th>Προμηθευτής</th><th style="width:92px">ΑΦΜ</th><th class="r" style="width:46px">Τιμ.</th><th class="r" style="width:88px">Καθαρό</th><th class="r" style="width:76px">ΦΠΑ</th><th class="r" style="width:92px">Σύνολο</th></tr>';
+    const t={n:0,net:0,vat_:0,gross:0,pend:0}; rows.forEach(r=>{t.n+=r.n;t.net+=r.net;t.vat_+=r.vat_;t.gross+=r.gross;t.pend+=r.pend;});
+    thead.innerHTML='<tr><th style="width:34px">#</th><th>Προμηθευτής</th><th style="width:92px">ΑΦΜ</th><th class="r" style="width:46px">Τιμ.</th><th class="r" style="width:88px">Καθαρό</th><th class="r" style="width:76px">ΦΠΑ</th><th class="r" style="width:92px">Σύνολο</th><th class="r" style="width:92px">Απλήρωτα</th></tr>';
     const invRows=(key)=>supData.filter(x=>supKey(x)===key).map(x=>{
       const doc=[x.inv_type,(x.series||'')+(x.aa?(' '+x.aa):'')].filter(Boolean).join(' · ');
-      return `<tr class="drow"><td></td><td class="wrap muted">${x.issue_date||''}${doc?' — '+doc:''}</td><td></td><td></td><td class="r">${eur(x.net)}</td><td class="r muted">${eur(x.vat)}</td><td class="r">${eur(x.gross)}</td></tr>`;
+      return `<tr class="drow${isPaid(x)?' paidrow':''}">${paidCell(x)}<td class="wrap muted">${x.issue_date||''}${doc?' — '+doc:''}</td><td></td><td></td><td class="r">${eur(x.net)}</td><td class="r muted">${eur(x.vat)}</td><td class="r">${eur(x.gross)}</td><td class="r">${isPaid(x)?'<span class=muted>πληρ.</span>':eur(owed(x))}</td></tr>`;
     }).join('');
     tbody.innerHTML=rows.map((r,i)=>{
       const open=expandedSup.has(r.key);
-      const row=`<tr class="srow" data-key="${encodeURIComponent(r.key)}"><td class="muted">${i+1}</td><td class="wrap"><span class="arw">${open?'▾':'▸'}</span> ${r.name}</td><td class="muted">${r.vat}</td><td class="r muted">${r.n}</td><td class="r">${eur(r.net)}</td><td class="r muted">${eur(r.vat_)}</td><td class="r">${eur(r.gross)}</td></tr>`;
+      const row=`<tr class="srow" data-key="${encodeURIComponent(r.key)}"><td class="muted">${i+1}</td><td class="wrap"><span class="arw">${open?'▾':'▸'}</span> ${r.name}</td><td class="muted">${r.vat}</td><td class="r muted">${r.n}</td><td class="r">${eur(r.net)}</td><td class="r muted">${eur(r.vat_)}</td><td class="r">${eur(r.gross)}</td><td class="r" style="color:${r.pend>0.005?'#fb923c':'var(--muted)'}">${r.pend>0.005?eur(r.pend):'✓'}</td></tr>`;
       return row + (open ? invRows(r.key) : '');
     }).join('')
-      +(rows.length?`<tr><td></td><td class="wrap"><strong>Σύνολο (${rows.length})</strong></td><td></td><td class="r"><strong>${t.n}</strong></td><td class="r"><strong>${eur(t.net)}</strong></td><td class="r"><strong>${eur(t.vat_)}</strong></td><td class="r"><strong>${eur(t.gross)}</strong></td></tr>`:'');
-    if(!rows.length) tbody.innerHTML='<tr><td colspan=7 class="muted" style="padding:20px">Καμία αγορά για την περίοδο</td></tr>';
+      +(rows.length?`<tr><td></td><td class="wrap"><strong>Σύνολο (${rows.length})</strong></td><td></td><td class="r"><strong>${t.n}</strong></td><td class="r"><strong>${eur(t.net)}</strong></td><td class="r"><strong>${eur(t.vat_)}</strong></td><td class="r"><strong>${eur(t.gross)}</strong></td><td class="r" style="color:#fb923c"><strong>${eur(t.pend)}</strong></td></tr>`:'');
+    if(!rows.length) tbody.innerHTML='<tr><td colspan=8 class="muted" style="padding:20px">Καμία αγορά για την περίοδο</td></tr>';
     return;
   }
   if(tab==='exp'){
     const rows=filteredExpenses();
     document.getElementById('nExp').textContent=rows.length;
     const tot=rows.reduce((s,x)=>s+(Number(x.net)||0),0);
-    thead.innerHTML='<tr><th style="width:88px">Ημ/νία</th><th>Προμηθευτής</th><th style="width:92px">ΑΦΜ</th><th style="width:52px">Τύπ.</th><th class="r" style="width:84px">Καθαρό</th><th class="r" style="width:74px">ΦΠΑ</th><th class="r" style="width:90px">Σύνολο</th></tr>';
-    tbody.innerHTML=rows.map(x=>`<tr><td class="muted">${x.issue_date||''}</td><td class="wrap">${x.supplier_name||'<span class=muted>—</span>'}</td><td class="muted">${x.supplier_vat||''}</td><td class="muted">${x.inv_type||''}</td><td class="r">${eur(x.net)}</td><td class="r muted">${eur(x.vat)}</td><td class="r">${eur(x.gross)}</td></tr>`).join('')
-      +(rows.length?`<tr><td></td><td class="wrap"><strong>Σύνολο (${rows.length})</strong></td><td></td><td></td><td class="r"><strong>${eur(tot)}</strong></td><td></td><td></td></tr>`:'');
-    if(!rows.length) tbody.innerHTML='<tr><td colspan=7 class="muted" style="padding:20px">Καμία εγγραφή εξόδων για τα φίλτρα</td></tr>';
+    const un=rows.filter(x=>!isPaid(x)), unTot=un.reduce((s,x)=>s+owed(x),0);
+    const pb=document.getElementById('pendBar'); pb.style.display='flex';
+    pb.innerHTML=`<span>Στη λίστα: απλήρωτα <b>${eur(unTot)}</b> (${un.length} τιμολόγια)</span><span>Πληρωμένα: ${rows.length-un.length}</span><span>Σύνολο απλήρωτων (όλες οι ημερομηνίες): <b>${document.getElementById('cPend').textContent}</b></span>`;
+    thead.innerHTML='<tr><th style="width:44px">Πληρ.</th><th style="width:88px">Ημ/νία</th><th>Προμηθευτής</th><th style="width:92px">ΑΦΜ</th><th style="width:52px">Τύπ.</th><th class="r" style="width:84px">Καθαρό</th><th class="r" style="width:74px">ΦΠΑ</th><th class="r" style="width:90px">Σύνολο</th></tr>';
+    tbody.innerHTML=rows.map(x=>`<tr class="${isPaid(x)?'paidrow':''}">${paidCell(x)}<td class="muted">${x.issue_date||''}</td><td class="wrap">${x.supplier_name||'<span class=muted>—</span>'}</td><td class="muted">${x.supplier_vat||''}</td><td class="muted">${x.inv_type||''}</td><td class="r">${eur(x.net)}</td><td class="r muted">${eur(x.vat)}</td><td class="r">${eur(x.gross)}</td></tr>`).join('')
+      +(rows.length?`<tr><td></td><td></td><td class="wrap"><strong>Σύνολο (${rows.length})</strong></td><td></td><td></td><td class="r"><strong>${eur(tot)}</strong></td><td></td><td class="r" style="color:#fb923c" title="Απλήρωτα"><strong>${eur(unTot)}</strong></td></tr>`:'');
+    if(!rows.length) tbody.innerHTML='<tr><td colspan=8 class="muted" style="padding:20px">Καμία εγγραφή εξόδων για τα φίλτρα</td></tr>';
     return;
   }
   thead.innerHTML='<tr><th>Μήνας</th><th class="r">Έσοδα (καθαρά)</th><th class="r">ΦΠΑ εσόδων</th><th class="r gross">Μικτά έσοδα</th><th class="r">Έξοδα (καθαρά)</th><th class="r">ΦΠΑ εξόδων</th><th class="r">Αποτέλεσμα</th><th class="r">Χρεωστ. ΦΠΑ</th></tr>';
