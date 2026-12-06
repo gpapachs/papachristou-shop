@@ -267,7 +267,27 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
     try { await fn(); } catch (e) { onErr(e); }
     busyRef.current = false; setBusy(false);
   }
-  async function reload() { try { setV(await api("ticket", { id }, "GET")); } catch (e) { onErr(e); } }
+  // Γρήγορη προσθήκη: το πάτημα φαίνεται αμέσως, ο server ενημερώνεται μαζεμένα λίγο μετά
+  const pend = useRef(new Map()); // key → { item_id, extras, qty }
+  const flushT = useRef(null);
+  const flushing = useRef(null);
+  async function flush() {
+    clearTimeout(flushT.current); flushT.current = null;
+    if (flushing.current) { await flushing.current; }
+    if (!pend.current.size) return;
+    const jobs = [...pend.current.values()]; pend.current.clear();
+    flushing.current = (async () => {
+      let last = null;
+      for (const j of jobs) {
+        try { last = await api("add", { ticket_id: id, item_id: j.item_id, extras: j.extras, qty: j.qty }); }
+        catch (e) { onErr(e); }
+      }
+      if (!pend.current.size) { if (last) setV(last); else reload(); }
+    })();
+    await flushing.current; flushing.current = null;
+  }
+  useEffect(() => () => { if (pend.current.size) flush(); }, []);
+  async function reload() { if (pend.current.size || flushing.current) return; try { setV(await api("ticket", { id }, "GET")); } catch (e) { onErr(e); } }
   useEffect(() => {
     reload();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
@@ -287,12 +307,28 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const draftQty = drafts.reduce((a, l) => a + l.qty, 0);
   const draftSum = drafts.reduce((a, l) => a + l.qty * l.price_cents, 0);
 
-  const addNow = (it, extras) => run(async () => { setV(await api("add", { ticket_id: id, item_id: it.id, extras })); say(`+1 ${it.name}`); });
   const groupsOf = (it) => (it.extras || []).map((gid) => catalog.groups.find((g) => g.id === gid)).filter(Boolean);
+  const addNow = (it, extras) => {
+    try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
+    const chosen = [];
+    for (const g of groupsOf(it)) for (const e of (extras || []).filter((x) => x.group === g.id)) { const o = g.options.find((x) => x.id === e.option); if (o) chosen.push({ group: g.name, name: o.name, price_cents: o.price_cents }); }
+    const sig = JSON.stringify(chosen.map((e) => e.name));
+    const key = it.id + "|" + sig;
+    const pj = pend.current.get(key) || { item_id: it.id, extras: extras || [], qty: 0 };
+    pj.qty += 1; pend.current.set(key, pj);
+    setV((cur) => {
+      const lines = cur.lines.slice();
+      const i = lines.findIndex((l) => l.status === "draft" && l.item_id === it.id && !l.notes && JSON.stringify((l.extras || []).map((e) => e.name)) === sig);
+      if (i >= 0) lines[i] = { ...lines[i], qty: lines[i].qty + 1 };
+      else lines.push({ id: "tmp-" + key, item_id: it.id, name: it.name, qty: 1, price_cents: it.price + chosen.reduce((a, e) => a + e.price_cents, 0), extras: chosen, notes: null, status: "draft", paid_qty: 0, comp_qty: 0, tmp: true });
+      return { ...cur, lines };
+    });
+    clearTimeout(flushT.current); flushT.current = setTimeout(flush, 450);
+  };
   const add = (it) => (groupsOf(it).some((g) => g.required) ? setOpenX({ id: it.id, pick: {} }) : addNow(it));
   const toggleX = (it) => setOpenX((o) => (o && o.id === it.id ? null : { id: it.id, pick: {} }));
-  const setDraft = (l, qty, notes) => run(async () => setV(await api("draft", { ticket_id: id, line_id: l.id, qty, notes })));
-  const send = () => run(async () => { const r = await api("send", { ticket_id: id }); setV(r.view); setSheet(null); say("Στάλθηκε ✓"); });
+  const setDraft = (l, qty, notes) => run(async () => { await flush(); const cur = String(l.id).startsWith("tmp-") ? null : l.id; if (!cur) { await reload(); return; } setV(await api("draft", { ticket_id: id, line_id: cur, qty, notes })); });
+  const send = () => run(async () => { await flush(); const r = await api("send", { ticket_id: id }); setV(r.view); setSheet(null); say("Στάλθηκε ✓"); });
 
   return (
     <div className="pos-page">
@@ -341,7 +377,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               const isOpen = openX && openX.id === it.id;
               const tile = (
                 <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "")} style={{ "--h": catHue(catalog, it.cat) }}>
-                  <button className="tmain" onClick={() => add(it)} disabled={busy}>
+                  <button className="tmain" onClick={() => add(it)}>
                     <span className="in">{it.name}</span>
                     {ui.prices && <span className="ip">{eur(it.price)}</span>}
                     {inDraft > 0 && <span className="badge">{inDraft}</span>}
@@ -386,7 +422,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
             {!items.length && <div className="pos-empty">Τίποτα εδώ.</div>}
           </div>
           <div className="pos-bar">
-            <button className="pos-btn big" disabled={!draftQty} onClick={() => setSheet({ k: "drafts" })}>
+            <button className="pos-btn big" disabled={!draftQty} onClick={() => { flush(); setSheet({ k: "drafts" }); }}>
               {draftQty ? `Έλεγχος & αποστολή · ${draftQty} τμχ · ${eur(draftSum)}` : "Πάτα είδη για να τα προσθέσεις"}
             </button>
           </div>
@@ -633,7 +669,7 @@ const CSS = `
 .pos-tile{position:relative;display:flex;border-radius:18px;background:var(--card);border:1px solid var(--line);overflow:visible;min-height:var(--th,92px)}
 .sz-s .pos-tile{--th:74px} .sz-l .pos-tile{--th:118px}
 .pos-tile .tmain{flex:1;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:6px;text-align:left;background:transparent;border:0;padding:12px;border-radius:18px;min-width:0}
-.pos-tile .tmain:active{background:rgba(127,127,127,.15)}
+.pos-tile .tmain:active{background:rgba(127,127,127,.18)} .pos-tile:active{transform:scale(.97)} .pos-tile{transition:transform 60ms} .pos button{-webkit-user-select:none;user-select:none}
 .pos-tile .in{font-weight:800;line-height:1.2;font-size:var(--fs,15px);word-break:break-word} .sz-s .pos-tile{--fs:13.5px} .sz-l .pos-tile{--fs:17px}
 .pos-tile .ip{color:var(--mute);font-size:13.5px;font-weight:700}
 .pos-tile .tplus{flex:none;width:44px;border:0;border-left:1px dashed var(--line);background:color-mix(in srgb,var(--x) 12%,transparent);color:var(--x);font-size:24px;font-weight:900;border-radius:0 18px 18px 0}
