@@ -27,11 +27,9 @@ function useUi() {
   return [ui, set];
 }
 
-function useWide() {
-  const [w, setW] = useState(false);
-  useEffect(() => { const f = () => setW(window.innerWidth >= 900); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
-  return w;
-}
+// Δύο εφαρμογές: /pos (κινητό σερβιτόρου, πάντα στενή διάταξη) και /tameio (ταμείο, πάντα φαρδιά διάταξη)
+let MODE = "mobile";
+function useWide() { return MODE === "counter"; }
 
 // Ειδοποίηση εισερχόμενης κλήσης (από το modem μέσω του προγράμματος αναγνώρισης κλήσεων)
 function CallBanner({ onOrder, onErr }) {
@@ -106,7 +104,12 @@ function PhoneForm({ init, onCancel, onOpen, onErr }) {
   );
 }
 
-export default function Pos() {
+export function PosApp({ mode = "mobile" }) {
+  MODE = mode;
+  return <Pos />;
+}
+
+function Pos() {
   const [ui, setUi] = useUi();
   const [user, setUser] = useState(undefined);
   const [toast, setToast] = useState(null);
@@ -120,14 +123,14 @@ export default function Pos() {
   return (
     <div className={"pos" + (ui.theme === "light" ? " light" : "")}>
       <Head>
-        <title>POS — Παπαχρήστου</title>
+        <title>{MODE === "counter" ? "Ταμείο — Παπαχρήστου" : "POS — Παπαχρήστου"}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
       </Head>
       {user === undefined ? <div className="pos-center">Φόρτωση…</div>
         : !user ? <Login onIn={setUser} />
         : ticketId ? <Ticket id={ticketId} user={user} ui={ui} setUi={setUi} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
         : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
-      {user && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
+      {user && MODE === "counter" && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
       {phoneForm && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setTicketId(id); }} onErr={onErr} />}
       {toast && <div className={"pos-toast" + (toast.bad ? " bad" : "")}>{toast.m}</div>}
       <style jsx global>{CSS}</style>
@@ -633,3 +636,5 @@ const CSS = `
 .pos-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;background:#22312a;border:1px solid var(--acc);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;max-width:92vw;text-align:center}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
+
+export default function MobilePos() { return <PosApp mode="mobile" />; }

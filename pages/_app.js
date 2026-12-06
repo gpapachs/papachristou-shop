@@ -60,11 +60,12 @@ export default function App({ Component, pageProps }) {
 
   const isAdmin = router.pathname.startsWith("/admin");
   const isPos = router.pathname === "/pos";
+  const isTameio = router.pathname === "/tameio";
   return (
     <>
       <Head>
-        <link rel="manifest" href={isPos ? "/pos.webmanifest" : isAdmin ? "/admin.webmanifest" : "/manifest.webmanifest"} key="manifest" />
-        <meta name="theme-color" content={isPos ? "#0f1512" : isAdmin ? "#7A4A47" : "#22372A"} key="theme" />
+        <link rel="manifest" href={isTameio ? "/tameio.webmanifest" : isPos ? "/pos.webmanifest" : isAdmin ? "/admin.webmanifest" : "/manifest.webmanifest"} key="manifest" />
+        <meta name="theme-color" content={isPos || isTameio ? "#0f1512" : isAdmin ? "#7A4A47" : "#22372A"} key="theme" />
         <link rel="apple-touch-icon" href={isAdmin ? "/icons/admin-apple-180.png" : "/icons/apple-180.png"} key="apple-icon" />
         <meta name="apple-mobile-web-app-capable" content="yes" key="apple-cap" />
         <meta name="mobile-web-app-capable" content="yes" key="cap" />
