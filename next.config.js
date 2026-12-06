@@ -48,7 +48,11 @@ module.exports = {
     };
   },
   async redirects() {
-    return APP_LINKS.map(([source, destination]) => ({ source, destination, permanent: false }));
+    return [
+      // το διαχειριστικό ζει πλέον στο δικό του subdomain (εγκαθίσταται ως ξεχωριστή εφαρμογή)
+      { source: "/admin", has: [{ type: "host", value: "psitopoleiopapachristou.gr" }], destination: "https://admin.psitopoleiopapachristou.gr/", permanent: false },
+      ...APP_LINKS.map(([source, destination]) => ({ source, destination, permanent: false })),
+    ];
   },
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version,
