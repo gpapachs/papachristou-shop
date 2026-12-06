@@ -335,25 +335,31 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   }
   // Γρήγορη προσθήκη: το πάτημα φαίνεται αμέσως, ο server ενημερώνεται μαζεμένα λίγο μετά
   const pend = useRef(new Map()); // key → { item_id, extras, qty }
+  const pq = useRef(new Map()); // line_id → νέα ποσότητα
   const flushT = useRef(null);
   const flushing = useRef(null);
   async function flush() {
     clearTimeout(flushT.current); flushT.current = null;
     if (flushing.current) { await flushing.current; }
-    if (!pend.current.size) return;
-    const jobs = [...pend.current.values()]; pend.current.clear();
+    if (!pend.current.size && !pq.current.size) return;
+    const jobs = [...pend.current.values()].filter((j) => j.qty > 0); pend.current.clear();
+    const qs = [...pq.current.entries()]; pq.current.clear();
     flushing.current = (async () => {
       let last = null;
+      for (const [lid, qty] of qs) {
+        try { last = await api("draft", { ticket_id: id, line_id: lid, qty }); }
+        catch (e) { onErr(e); }
+      }
       for (const j of jobs) {
         try { last = await api("add", { ticket_id: id, item_id: j.item_id, extras: j.extras, qty: j.qty }); }
         catch (e) { onErr(e); }
       }
-      if (!pend.current.size) { if (last) setV(last); else reload(); }
+      if (!pend.current.size && !pq.current.size) { if (last) setV(last); else { flushing.current = null; reload(); } }
     })();
     await flushing.current; flushing.current = null;
   }
   useEffect(() => () => { if (pend.current.size) flush(); }, []);
-  async function reload() { if (pend.current.size || flushing.current) return; try { setV(await api("ticket", { id }, "GET")); } catch (e) { onErr(e); } }
+  async function reload() { if (pend.current.size || pq.current.size || flushing.current) return; try { setV(await api("ticket", { id }, "GET")); } catch (e) { onErr(e); } }
   useEffect(() => {
     reload();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
@@ -393,6 +399,23 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   };
   const add = (it) => (groupsOf(it).some((g) => g.required) ? setOpenX({ id: it.id, pick: {} }) : addNow(it));
   const toggleX = (it) => setOpenX((o) => (o && o.id === it.id ? null : { id: it.id, pick: {} }));
+  // Άμεση αλλαγή ποσότητας πρόχειρης γραμμής (0 = αφαίρεση)
+  const setQty = (l, qty) => {
+    qty = Math.max(0, Math.min(999, Math.round(Number(qty) || 0)));
+    try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
+    if (String(l.id).startsWith("tmp-")) { const k = String(l.id).slice(4); const j = pend.current.get(k); if (j) j.qty = qty; }
+    else pq.current.set(l.id, qty);
+    setV((cur) => ({ ...cur, lines: qty > 0 ? cur.lines.map((x) => (x.id === l.id ? { ...x, qty } : x)) : cur.lines.filter((x) => x.id !== l.id) }));
+    clearTimeout(flushT.current); flushT.current = setTimeout(flush, 450);
+  };
+  const clearAll = () => run(async () => {
+    clearTimeout(flushT.current); pend.current.clear(); pq.current.clear();
+    if (flushing.current) await flushing.current;
+    setV((cur) => ({ ...cur, lines: cur.lines.filter((x) => x.status !== "draft") }));
+    setV(await api("clear", { ticket_id: id })); setSheet(null); say("Αφαιρέθηκαν όλα τα πρόχειρα");
+  });
+  const [kp, setKp] = useState(null); // { line, val } αριθμητικό πληκτρολόγιο
+  const [sure, setSure] = useState(false);
   const setDraft = (l, qty, notes) => run(async () => { await flush(); const cur = String(l.id).startsWith("tmp-") ? null : l.id; if (!cur) { await reload(); return; } setV(await api("draft", { ticket_id: id, line_id: cur, qty, notes })); });
   const send = () => run(async () => { await flush(); const r = await api("send", { ticket_id: id }); setV(r.view); setSheet(null); say("Στάλθηκε ✓"); });
 
@@ -551,13 +574,35 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                 <input className="dnote" placeholder="σχόλιο (π.χ. χωρίς κρεμμύδι)" defaultValue={l.notes || ""} onBlur={(e) => { if ((e.target.value || "") !== (l.notes || "")) setDraft(l, undefined, e.target.value); }} />
               </div>
               <div className="pos-step">
-                <button onClick={() => setDraft(l, l.qty - 1)} disabled={busy}>−</button><b>{l.qty}</b><button onClick={() => setDraft(l, l.qty + 1)} disabled={busy}>+</button>
+                <button onClick={() => setQty(l, l.qty - 1)}>−</button>
+                <button className="qn" onClick={() => setKp({ line: l, val: "" })}>{l.qty}</button>
+                <button onClick={() => setQty(l, l.qty + 1)}>+</button>
+                <button className="del" onClick={() => setQty(l, 0)} title="Αφαίρεση">🗑</button>
               </div>
             </div>
           ))}
           <div className="pos-sum">Σύνολο γύρου <b>{eur(draftSum)}</b></div>
+          {drafts.length > 0 && <button className={"pos-btn big " + (sure ? "danger" : "ghost")} style={{ marginBottom: 8 }} onClick={() => { if (!sure) { setSure(true); setTimeout(() => setSure(false), 3000); } else { setSure(false); clearAll(); } }}>{sure ? "Πάτα ξανά για αφαίρεση όλων" : "🗑 Αφαίρεση όλων των ειδών"}</button>}
           <button className="pos-btn big" disabled={busy || !drafts.length} onClick={send}>{busy ? "Αποστολή…" : "Αποστολή στην κουζίνα"}</button>
         </Sheet>
+      )}
+
+      {kp && (
+        <div className="pos-kpw" onClick={() => setKp(null)}>
+          <div className="pos-kp" onClick={(e) => e.stopPropagation()}>
+            <div className="kh">{kp.line.name}</div>
+            <div className="kv">{kp.val || <span>{kp.line.qty}</span>}</div>
+            <div className="kg">
+              {["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"].map((k) => (
+                <button key={k} onClick={() => setKp((o) => ({ ...o, val: k === "C" ? "" : k === "⌫" ? o.val.slice(0, -1) : (o.val + k).replace(/^0+/, "").slice(0, 3) }))}>{k}</button>
+              ))}
+            </div>
+            <div className="ka">
+              <button className="pos-btn ghost" onClick={() => setKp(null)}>Άκυρο</button>
+              <button className="pos-btn" onClick={() => { const n = kp.val === "" ? kp.line.qty : Number(kp.val); const cur = drafts.find((x) => x.item_id === kp.line.item_id && x.id === kp.line.id) || kp.line; setQty(cur, n); setKp(null); }}>OK{kp.val === "0" ? " (αφαίρεση)" : ""}</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {sheet && sheet.k === "cancel" && (() => {
@@ -778,6 +823,14 @@ const CSS = `
 .cf-empty{grid-column:1/-1;color:var(--mute);padding:30px;text-align:center}
 .cf-foot{position:sticky;bottom:0;display:flex;gap:22px;align-items:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);color:var(--mute);font-size:14px} .cf-foot b{color:var(--txt)}
 .cf-leg{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12.5px} .cf-leg i{width:12px;height:12px;border-radius:4px;display:inline-block;margin-left:8px} .cf-leg i.busy{background:#5DCAA5} .cf-leg i.draft{background:#EF9F27} .cf-leg i.paid{background:#85B7EB}
+.pos-step button.qn{width:auto;min-width:48px;padding:0 8px;font-size:18px;background:transparent;border-style:dashed}
+.pos-step button.del{border-color:transparent;background:transparent;font-size:18px}
+.pos-step button:active{transform:scale(.92)}
+.pos-kpw{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.pos-kp{width:min(420px,100%);background:var(--sheet);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:12px}
+.pos-kp .kh{font-weight:800;color:var(--mute)} .pos-kp .kv{font-size:40px;font-weight:900;text-align:center;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--card)} .pos-kp .kv span{opacity:.35}
+.pos-kp .kg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .pos-kp .kg button{height:60px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:24px;font-weight:800} .pos-kp .kg button:active{background:var(--press);transform:scale(.96)}
+.pos-kp .ka{display:grid;grid-template-columns:1fr 2fr;gap:8px}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 
