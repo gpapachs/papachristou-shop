@@ -327,6 +327,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const [sheet, setSheet] = useState(null); // drafts | cancel{line} | pay | note{line}
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const [kp, setKp] = useState(null); // { line, val } αριθμητικό πληκτρολόγιο
+  const [sure, setSure] = useState(false);
 
   async function run(fn) {
     if (busyRef.current) return; busyRef.current = true; setBusy(true);
@@ -414,8 +416,6 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
     setV((cur) => ({ ...cur, lines: cur.lines.filter((x) => x.status !== "draft") }));
     setV(await api("clear", { ticket_id: id })); setSheet(null); say("Αφαιρέθηκαν όλα τα πρόχειρα");
   });
-  const [kp, setKp] = useState(null); // { line, val } αριθμητικό πληκτρολόγιο
-  const [sure, setSure] = useState(false);
   const setDraft = (l, qty, notes) => run(async () => { await flush(); const cur = String(l.id).startsWith("tmp-") ? null : l.id; if (!cur) { await reload(); return; } setV(await api("draft", { ticket_id: id, line_id: cur, qty, notes })); });
   const send = () => run(async () => { await flush(); const r = await api("send", { ticket_id: id }); setV(r.view); setSheet(null); say("Στάλθηκε ✓"); });
 
