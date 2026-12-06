@@ -33,8 +33,8 @@ const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
 function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
-  const key = MODE === "counter" ? "pos_ui" : "pos_ui_m2";
-  const def = MODE === "counter" ? UI_DEFAULT : { ...UI_DEFAULT, theme: "ember", catColor: true };
+  const key = MODE === "counter" ? "pos_ui_c2" : "pos_ui_m2";
+  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "light" } : { ...UI_DEFAULT, theme: "ember", catColor: true };
   const [ui, setUi] = useState(def);
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); if (v) setUi({ ...def, ...v }); } catch (e) {} }, []);
   const set = (patch) => setUi((u) => { const n = { ...u, ...patch }; try { localStorage.setItem(key, JSON.stringify(n)); } catch (e) {} return n; });
@@ -143,6 +143,7 @@ function Pos() {
       {user === undefined ? <div className="pos-center">Φόρτωση…</div>
         : !user ? <Login onIn={setUser} />
         : ticketId ? <Ticket id={ticketId} user={user} ui={ui} setUi={setUi} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
+        : MODE === "counter" ? <CounterFloor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />
         : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
       {user && MODE === "counter" && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
       {phoneForm && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setTicketId(id); }} onErr={onErr} />}
@@ -244,6 +245,71 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+// ---------------- Ταμείο: κάτοψη σάλας (Τ2) ----------------
+function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
+  const [f, setF] = useState(null);
+  const [tab, setTab] = useState(null); // area id | "pack" | "phone"
+  const [, tick] = useState(0);
+  async function load() { try { const j = await api("floor", null, "GET"); setF(j); setTab((a) => a || (j.areas[0] ? j.areas[0].id : "pack")); } catch (e) { onErr(e); } }
+  useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 5000); return () => clearInterval(t); }, []);
+  if (!f) return <div className="pos-center">Φόρτωση…</div>;
+  const tableOpen = f.open.filter((t) => t.table_id);
+  const openBy = new Map(tableOpen.map((t) => [t.table_id, t]));
+  const isPhone = (t) => !t.table_id && t.customer;
+  const packs = f.open.filter((t) => !t.table_id && !t.customer);
+  const phones = f.open.filter(isPhone);
+  const total = f.open.reduce((a, t) => a + t.due, 0);
+  const st = (o) => (!o ? "free" : o.drafts ? "draft" : o.due > 0 ? "busy" : "paid");
+  const lbl = (o) => (!o ? "" : o.drafts ? `${o.drafts} πρόχειρα` : o.due > 0 ? eur(o.due) : "εξοφλήθηκε");
+  async function open(t) { try { const j = await api("open", { table_id: t.id }); onOpen(j.ticket_id); } catch (e) { onErr(e); } }
+  async function takeaway() { try { const j = await api("counter", { kind: "counter" }); onOpen(j.ticket_id); } catch (e) { onErr(e); } }
+  const ar = f.areas.find((a) => a.id === tab);
+  const card = (t) => (
+    <button key={t.id} className={"cf-t " + st(t)} onClick={() => onOpen(t.id)}>
+      <span className="n">{t.table_name}</span>
+      <span className="v">{lbl(t) || eur(0)}</span>
+      <span className="m">{mins(t.opened_at)}′{t.customer ? " · " + (t.customer.type === "delivery" ? "🛵 " : "🛍 ") + (t.customer.name || "") : ""}</span>
+    </button>
+  );
+  return (
+    <div className="pos-page cf">
+      <header className="cf-bar">
+        <div className="cf-tabs">
+          {f.areas.map((a) => {
+            const n = tableOpen.filter((t) => f.tables.some((x) => x.id === t.table_id && x.area_id === a.id)).length;
+            return <button key={a.id} className={tab === a.id ? "on" : ""} onClick={() => setTab(a.id)}>{a.name}{n ? <i>{n}</i> : null}</button>;
+          })}
+          <button className={tab === "pack" ? "on" : ""} onClick={() => setTab("pack")}>Πακέτα{packs.length ? <i>{packs.length}</i> : null}</button>
+          <button className={tab === "phone" ? "on" : ""} onClick={() => setTab("phone")}>Τηλεφωνικές{phones.length ? <i>{phones.length}</i> : null}</button>
+        </div>
+        <div className="cf-act">
+          <button className="pos-btn" onClick={takeaway}>+ Πακέτο</button>
+          <button className="pos-btn" onClick={onPhone}>+ Τηλεφωνική</button>
+          <button className="pos-ghost" onClick={onOut} title={user.name}>Έξοδος</button>
+        </div>
+      </header>
+      <div className="cf-grid">
+        {ar ? f.tables.filter((t) => t.area_id === ar.id).map((t) => {
+          const o = openBy.get(t.id);
+          return (
+            <button key={t.id} className={"cf-t " + st(o)} onClick={() => open(t)}>
+              <span className="n">{t.name}</span>
+              <span className="v">{o ? lbl(o) : t.seats + " θέσεις"}</span>
+              {o && <span className="m">{mins(o.opened_at)}′{o.waiter ? " · " + o.waiter : ""}</span>}
+            </button>
+          );
+        }) : (tab === "pack" ? packs : phones).map(card)}
+        {!ar && !(tab === "pack" ? packs : phones).length && <div className="cf-empty">{tab === "pack" ? "Κανένα ανοιχτό πακέτο." : "Καμία ανοιχτή τηλεφωνική."}</div>}
+      </div>
+      <footer className="cf-foot">
+        <span>Ανοιχτά <b>{f.open.length}</b></span>
+        <span>Σύνολο ανοιχτών <b>{eur(total)}</b></span>
+        <span className="cf-leg"><i className="busy" />σε εξέλιξη <i className="draft" />μη σταλμένα <i className="paid" />εξοφλημένα</span>
+      </footer>
     </div>
   );
 }
@@ -698,6 +764,20 @@ const CSS = `
 .pos.light .pos-items.catc .pos-tile .ip{color:hsl(var(--h) 55% 32%)}
 .pos-chips button.sw{display:inline-flex;align-items:center;gap:6px}
 .pos-chips button.sw i{width:18px;height:18px;border-radius:50%;border:2px solid;display:inline-flex;align-items:center;justify-content:center} .pos-chips button.sw i b{width:7px;height:7px;border-radius:50%}
+.cf{padding-bottom:0}
+.cf-bar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.cf-tabs{display:flex;gap:6px;flex:1;overflow-x:auto} .cf-tabs button{flex:none;border:0;background:transparent;color:var(--mute);font-weight:800;padding:10px 16px;border-radius:10px;display:flex;align-items:center;gap:8px}
+.cf-tabs button.on{background:var(--txt);color:var(--bg)} .cf-tabs i{font-style:normal;font-size:12px;background:var(--acc);color:#fff;border-radius:999px;padding:1px 7px}
+.cf-act{display:flex;gap:8px}
+.cf-grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;padding:16px;align-content:start}
+.cf-t{min-height:104px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:12px;text-align:left;gap:4px}
+.cf-t:active{transform:scale(.97)} .cf-t .n{font-weight:900;font-size:17px} .cf-t .v{font-weight:800;font-size:16px} .cf-t .m{font-size:12.5px;opacity:.8}
+.cf-t.free .v{color:var(--mute);font-weight:600;font-size:13px}
+.cf-t.busy{background:#E1F5EE;border:2px solid #5DCAA5;color:#085041} .cf-t.draft{background:#FAEEDA;border:2px solid #EF9F27;color:#633806} .cf-t.paid{background:#E6F1FB;border:2px solid #85B7EB;color:#0C447C}
+.pos:not(.light) .cf-t.busy{background:#0b3a2d;border-color:#1D9E75;color:#9FE1CB} .pos:not(.light) .cf-t.draft{background:#3d2a08;border-color:#BA7517;color:#FAC775} .pos:not(.light) .cf-t.paid{background:#0c2a4a;border-color:#378ADD;color:#B5D4F4}
+.cf-empty{grid-column:1/-1;color:var(--mute);padding:30px;text-align:center}
+.cf-foot{position:sticky;bottom:0;display:flex;gap:22px;align-items:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line);color:var(--mute);font-size:14px} .cf-foot b{color:var(--txt)}
+.cf-leg{margin-left:auto;display:flex;gap:6px;align-items:center;font-size:12.5px} .cf-leg i{width:12px;height:12px;border-radius:4px;display:inline-block;margin-left:8px} .cf-leg i.busy{background:#5DCAA5} .cf-leg i.draft{background:#EF9F27} .cf-leg i.paid{background:#85B7EB}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 
