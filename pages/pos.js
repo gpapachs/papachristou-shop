@@ -19,11 +19,25 @@ async function api(action, body, method) {
 }
 
 // Ρυθμίσεις εμφάνισης ανά συσκευή (αποθηκεύονται στη συσκευή)
-const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0 };
+// Χρωματικά θέματα (κλάση th-<κλειδί> στο .pos)
+const THEMES = [
+  ["ember", "Κάρβουνο", "#1a1614", "#e8692c"],
+  ["navy", "Νύχτα", "#0e1420", "#3b82f6"],
+  ["wine", "Κρασί", "#1a1013", "#c2415d"],
+  ["dark", "Πράσινο", "#0f1512", "#2f9e5f"],
+  ["cream", "Κρεμ", "#f6f1ea", "#c2562a"],
+  ["light", "Λευκό", "#f4f6f5", "#1f8a4c"],
+];
+const LIGHT = { cream: 1, light: 1 };
+const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
+function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
+const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
-  const [ui, setUi] = useState(UI_DEFAULT);
-  useEffect(() => { try { const v = JSON.parse(localStorage.getItem("pos_ui") || "null"); if (v) setUi({ ...UI_DEFAULT, ...v }); } catch (e) {} }, []);
-  const set = (patch) => setUi((u) => { const n = { ...u, ...patch }; try { localStorage.setItem("pos_ui", JSON.stringify(n)); } catch (e) {} return n; });
+  const key = MODE === "counter" ? "pos_ui" : "pos_ui_m2";
+  const def = MODE === "counter" ? UI_DEFAULT : { ...UI_DEFAULT, theme: "ember", catColor: true };
+  const [ui, setUi] = useState(def);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); if (v) setUi({ ...def, ...v }); } catch (e) {} }, []);
+  const set = (patch) => setUi((u) => { const n = { ...u, ...patch }; try { localStorage.setItem(key, JSON.stringify(n)); } catch (e) {} return n; });
   return [ui, set];
 }
 
@@ -121,7 +135,7 @@ function Pos() {
   const onErr = (e) => { if (e.auth) setUser(null); say(e.message, true); };
 
   return (
-    <div className={"pos" + (ui.theme === "light" ? " light" : "")}>
+    <div className={"pos th-" + ui.theme + (LIGHT[ui.theme] ? " light" : "")}>
       <Head>
         <title>{MODE === "counter" ? "Ταμείο — Παπαχρήστου" : "POS — Παπαχρήστου"}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
@@ -310,7 +324,9 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                 <div className="pos-chips"><span className="lbl">Μέγεθος</span>
                   {[["s", "Μικρό"], ["m", "Μεσαίο"], ["l", "Μεγάλο"]].map(([k, l]) => <button key={k} className={ui.size === k ? "on" : ""} onClick={() => setUi({ size: k })}>{l}</button>)}</div>
                 <div className="pos-chips"><span className="lbl">Θέμα</span>
-                  {[["dark", "Σκούρο"], ["light", "Ανοιχτό"]].map(([k, l]) => <button key={k} className={ui.theme === k ? "on" : ""} onClick={() => setUi({ theme: k })}>{l}</button>)}
+                  {THEMES.map(([k, l, bg, ac]) => <button key={k} className={"sw" + (ui.theme === k ? " on" : "")} onClick={() => setUi({ theme: k })}><i style={{ background: bg, borderColor: ac }}><b style={{ background: ac }} /></i>{l}</button>)}</div>
+                <div className="pos-chips"><span className="lbl">Επιλογές</span>
+                  <button className={ui.catColor ? "on" : ""} onClick={() => setUi({ catColor: !ui.catColor })}>Χρώμα ανά κατηγορία</button>
                   <button className={ui.prices ? "on" : ""} onClick={() => setUi({ prices: !ui.prices })}>Τιμές</button></div>
               </div>
             )}
@@ -318,13 +334,13 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               <div className="pos-cats">{catalog.cats.map((c) => <button key={c.id} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{c.name}</button>)}</div>
             )}
           </div>
-          <div className={"pos-items " + (ui.layout === "tiles" ? "tiles" : "list") + " sz-" + ui.size}>
+          <div className={"pos-items " + (ui.layout === "tiles" ? "tiles" : "list") + " sz-" + ui.size + (ui.catColor ? " catc" : "")}>
             {items.map((it) => {
               const inDraft = drafts.filter((l) => l.item_id === it.id).reduce((a, l) => a + l.qty, 0);
               const gs = catalog ? groupsOf(it) : [];
               const isOpen = openX && openX.id === it.id;
               const tile = (
-                <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "")}>
+                <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "")} style={{ "--h": catHue(catalog, it.cat) }}>
                   <button className="tmain" onClick={() => add(it)} disabled={busy}>
                     <span className="in">{it.name}</span>
                     {ui.prices && <span className="ip">{eur(it.price)}</span>}
@@ -546,7 +562,7 @@ function Sheet({ title, children, onClose }) {
 }
 
 const CSS = `
-.pos{--bg:#0f1512;--card:#18211c;--line:#26332b;--txt:#eef3ef;--mute:#9db0a4;--acc:#2f9e5f;--rose:#c0807b;--bad:#e5484d;--warn:#f5a524;
+.pos{--bg:#0f1512;--card:#18211c;--line:#26332b;--txt:#eef3ef;--mute:#9db0a4;--acc:#2f9e5f;--x:#4aa3ff;--sheet:#141c17;--press:#22312a;--rose:#c0807b;--bad:#e5484d;--warn:#f5a524;
   min-height:100dvh;background:var(--bg);color:var(--txt);font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
 .pos *{box-sizing:border-box} .pos button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .pos-center{min-height:100dvh;display:flex;align-items:center;justify-content:center;color:var(--mute)}
@@ -570,8 +586,8 @@ const CSS = `
 .pos-search{padding:4px 14px 0} .pos-cats{display:flex;gap:8px;overflow-x:auto;padding:10px 14px}
 .pos-items{display:flex;flex-direction:column;gap:6px;padding:4px 14px}
 .pos-item{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 14px;min-height:58px}
-.pos-item:active{background:#22312a} .pos-item .in{font-weight:700} .pos-item .ip,.ip{color:var(--mute);font-size:14px;white-space:nowrap}
-.xmark{color:#9fd8ff} .badge{position:absolute;top:-6px;left:-6px;background:var(--acc);color:#fff;border-radius:999px;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900}
+.pos-item:active{background:var(--press)} .pos-item .in{font-weight:700} .pos-item .ip,.ip{color:var(--mute);font-size:14px;white-space:nowrap}
+.xmark{color:var(--x)} .badge{position:absolute;top:-6px;left:-6px;background:var(--acc);color:#fff;border-radius:999px;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900}
 .pos-empty{color:var(--mute);text-align:center;padding:30px}
 .pos-bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
 .pos-bill{padding:6px 14px;display:flex;flex-direction:column;gap:12px}
@@ -582,7 +598,7 @@ const CSS = `
 .lnote{color:#f8d6a0;font-size:13px} .lext{color:#9fd8ff;font-size:13px;font-weight:600} .lpaid{color:#7fd1a1;font-size:12.5px}
 .pos-mini{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#2a1d1d;color:#ffb4b4;font-size:22px;font-weight:900}
 .pos-sheet-back{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}
-.pos-sheet{width:100%;max-height:88dvh;display:flex;flex-direction:column;background:#141c17;border-radius:20px 20px 0 0;border-top:1px solid var(--line)}
+.pos-sheet{width:100%;max-height:88dvh;display:flex;flex-direction:column;background:var(--sheet);border-radius:20px 20px 0 0;border-top:1px solid var(--line)}
 .pos-sheet .sh{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
 .pos-sheet .sb{overflow:auto;padding:12px 16px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 .pos-dline{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)} .pos-dline .dn{flex:1;font-weight:700}
@@ -592,7 +608,7 @@ const CSS = `
 .pos-sum{display:flex;justify-content:space-between;padding:10px 0;font-size:17px}
 .pos-chips{display:flex;flex-wrap:wrap;gap:8px}
 .pos-page.wide .pos-grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
-.pos-map{position:relative;margin:6px 14px 14px;background:#141c17;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.pos-map{position:relative;margin:6px 14px 14px;background:var(--sheet);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .pos-mt{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:10px;border:2px solid #3a4a40;background:var(--card);padding:2px;overflow:hidden}
 .pos-mt.round{border-radius:50%} .pos-mt .tn{font-weight:900;font-size:14px;line-height:1.1} .pos-mt .tt{font-size:11.5px;font-weight:800;color:#fff} .pos-mt .tm{font-size:11px;color:var(--mute)}
 .pos-mt.busy{background:#3a2a1a;border-color:var(--warn)}
@@ -602,7 +618,7 @@ const CSS = `
 .pos-cust{margin:8px 14px 0;padding:10px 12px;border-radius:12px;background:#1c2a3a;border:1px solid #2f5f9e;font-size:14px} .pos-cust a{color:#9fd8ff}
 .pos-split{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:0;flex:1;min-height:0}
 .pos-split .col{position:relative;display:flex;flex-direction:column;min-height:calc(100dvh - 70px);padding-bottom:90px}
-.pos-split .col.bill{border-left:1px solid var(--line);background:#121914}
+.pos-split .col.bill{border-left:1px solid var(--line);background:var(--sheet)}
 .pos-split .pos-bar{position:absolute;left:0;right:0;bottom:0}
 .pos-billh{padding:8px 2px;font-size:15px;color:var(--mute)}
 
@@ -620,12 +636,12 @@ const CSS = `
 .pos-tile .tmain:active{background:rgba(127,127,127,.15)}
 .pos-tile .in{font-weight:800;line-height:1.2;font-size:var(--fs,15px);word-break:break-word} .sz-s .pos-tile{--fs:13.5px} .sz-l .pos-tile{--fs:17px}
 .pos-tile .ip{color:var(--mute);font-size:13.5px;font-weight:700}
-.pos-tile .tplus{flex:none;width:44px;border:0;border-left:1px dashed var(--line);background:rgba(74,163,255,.10);color:#4aa3ff;font-size:24px;font-weight:900;border-radius:0 18px 18px 0}
-.pos-tile.open{border-color:#4aa3ff;box-shadow:0 0 0 2px rgba(74,163,255,.35)}
+.pos-tile .tplus{flex:none;width:44px;border:0;border-left:1px dashed var(--line);background:color-mix(in srgb,var(--x) 12%,transparent);color:var(--x);font-size:24px;font-weight:900;border-radius:0 18px 18px 0}
+.pos-tile.open{border-color:var(--x);box-shadow:0 0 0 2px color-mix(in srgb,var(--x) 35%,transparent)}
 .pos-items.list{display:flex;flex-direction:column;gap:6px;padding:8px 14px}
 .pos-items.list .pos-tile{min-height:0;border-radius:14px} .pos-items.list .pos-tile .tmain{flex-direction:row;align-items:center;padding:14px} .pos-items.list .pos-tile .tplus{border-radius:0 14px 14px 0}
 .pos-items.list.sz-s .pos-tile .tmain{padding:10px 12px} .pos-items.list.sz-l .pos-tile .tmain{padding:18px 14px}
-.pos-xbox{grid-column:1/-1;background:var(--card);border:2px solid #4aa3ff;border-radius:18px;padding:12px 14px;display:grid;gap:10px}
+.pos-xbox{grid-column:1/-1;background:var(--card);border:2px solid var(--x);border-radius:18px;padding:12px 14px;display:grid;gap:10px}
 .pos-xbox .xh{font-size:15px} .pos-xbox .xgn{color:var(--mute);font-size:13px;margin-bottom:6px} .pos-xbox .xa{display:flex;justify-content:flex-end;gap:8px}
 .pos.light{--bg:#f4f6f5;--card:#ffffff;--line:#dfe5e1;--txt:#14201a;--mute:#5d6f65;--acc:#1f8a4c}
 .pos.light .pos-table.busy,.pos.light .pos-mt.busy{background:#fff1dc} .pos.light .pos-table.busy .tt,.pos.light .pos-mt .tt{color:#7a4a10}
@@ -633,7 +649,19 @@ const CSS = `
 .pos.light .pos-mini{background:#fdecec;color:#b42318} .pos.light .pos-toast{background:#14201a}
 .pos.light .pos-counter button,.pos.light .pos-cust{background:#e8f1fd;border-color:#9cc3f5;color:#14201a} .pos.light .pos-counter span{color:#2f5f9e}
 .pos.light .lnote{color:#9a5b00} .pos.light .lext{color:#1e6fd0} .pos.light .lpaid{color:#1f8a4c}
-.pos-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;background:#22312a;border:1px solid var(--acc);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;max-width:92vw;text-align:center}
+.pos-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;background:var(--press);border:1px solid var(--acc);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;max-width:92vw;text-align:center}
+.pos.th-ember{--bg:#141110;--card:#211b18;--line:#352a24;--txt:#f6efe9;--mute:#b5a59a;--acc:#e8692c;--x:#f2b33d;--sheet:#1b1614;--press:#2e2420}
+.pos.th-navy{--bg:#0b111c;--card:#141d2e;--line:#22304a;--txt:#eef3fb;--mute:#97a6bf;--acc:#3b82f6;--x:#2dd4bf;--sheet:#101828;--press:#1b2740}
+.pos.th-wine{--bg:#140c0f;--card:#21151a;--line:#3a222b;--txt:#f8eef1;--mute:#bba1aa;--acc:#c2415d;--x:#e9b44c;--sheet:#1a1014;--press:#2e1c23}
+.pos.th-cream{--bg:#f6f1ea;--card:#fffdf9;--line:#e6dccd;--txt:#2a1f17;--mute:#7a6a5c;--acc:#c2562a;--x:#1f6fb2;--sheet:#fffaf3;--press:#f1e6d6}
+.pos.th-light{--x:#1e6fd0;--sheet:#fbfcfb;--press:#e9efeb}
+.pos.light .pos-toast{color:#fff;background:#2a1f17}
+.pos-items.catc .pos-tile{background:hsl(var(--h) 38% 15%);border-color:hsl(var(--h) 45% 28%)}
+.pos-items.catc .pos-tile .ip{color:hsl(var(--h) 60% 78%)}
+.pos.light .pos-items.catc .pos-tile{background:hsl(var(--h) 75% 95%);border-color:hsl(var(--h) 50% 78%)}
+.pos.light .pos-items.catc .pos-tile .ip{color:hsl(var(--h) 55% 32%)}
+.pos-chips button.sw{display:inline-flex;align-items:center;gap:6px}
+.pos-chips button.sw i{width:18px;height:18px;border-radius:50%;border:2px solid;display:inline-flex;align-items:center;justify-content:center} .pos-chips button.sw i b{width:7px;height:7px;border-radius:50%}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 
