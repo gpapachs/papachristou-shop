@@ -14,6 +14,17 @@ export default function PosSettings() {
   const [edit, setEdit] = useState(null);
   const [notes, setNotes] = useState(null);
   const [xg, setXg] = useState(null); // ομάδα έξτρα υπό επεξεργασία
+  const [pr, setPr] = useState(null); // πρότυπο εκτύπωσης
+  const [prev, setPrev] = useState({ order: null, cancel: null });
+  async function preview(tpl) {
+    const get = async (kind) => {
+      const r = await fetch("/api/admin/pos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "preview", kind, print: tpl }) });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Αποτυχία προεπισκόπησης");
+      return URL.createObjectURL(await r.blob());
+    };
+    try { setPrev({ order: await get("order"), cancel: await get("cancel") }); } catch (e) { toast(e.message, "bad"); }
+  }
+  useEffect(() => { if (d && !pr) { setPr(d.print); preview(d.print); } }, [d]);
   const load = async () => { try { setD(await api()); } catch (e) { toast(e.message, "bad"); } };
   useEffect(() => { load(); }, []);
   if (!d) return <Card title="POS">Φόρτωση…</Card>;
@@ -93,6 +104,52 @@ export default function PosSettings() {
             <button className="adm-btn" onClick={save}>Αποθήκευση</button>
             <button className="adm-btn ghost" onClick={() => setEdit(null)}>Άκυρο</button>
             {edit.id && <button className="adm-btn ghost" style={{ marginLeft: "auto", color: "#b91c1c" }} onClick={async () => { if (!confirm("Διαγραφή εκτυπωτή;")) return; try { await api({ action: "delete_printer", id: edit.id }); setEdit(null); load(); } catch (e) { toast(e.message, "bad"); } }}>Διαγραφή</button>}
+          </div>
+        </Card>
+      )}
+
+      {pr && (
+        <Card title="Τι τυπώνεται στο δελτίο κουζίνας" sub="Όλα παραμετρικά. Πάτα «Προεπισκόπηση» για να δεις το αποτέλεσμα πριν το αποθηκεύσεις.">
+          <div style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "flex-start" }}>
+            <div style={{ flex: "1 1 320px", display: "grid", gap: 10 }}>
+              <label className="adm-lbl">Γραμματοσειρά
+                <select className="adm-in" value={pr.font} onChange={(e) => setPr({ ...pr, font: e.target.value })}>
+                  <option value="roboto">Roboto (εικόνα — καθαρά ελληνικά, μεγέθη ελεύθερα)</option>
+                  <option value="printer">Του εκτυπωτή (πιο γρήγορο, απλό κείμενο)</option>
+                </select>
+              </label>
+              {pr.font === "roboto" && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 8 }}>
+                  {[["table_size", "Τραπέζι"], ["header_size", "Σερβιτόρος/ώρα"], ["item_size", "Είδη"], ["extras_size", "Έξτρα"], ["notes_size", "Σχόλια"], ["item_gap", "Κενό ανάμεσα σε είδη"]].map(([k, l]) => (
+                    <label key={k} className="adm-lbl">{l}<input className="adm-in" type="number" min="0" max="120" value={pr[k]} onChange={(e) => setPr({ ...pr, [k]: e.target.value })} /></label>
+                  ))}
+                  <label className="adm-lbl">Πάχος ειδών
+                    <select className="adm-in" value={pr.item_weight} onChange={(e) => setPr({ ...pr, item_weight: e.target.value })}><option value="Regular">Κανονικά</option><option value="Bold">Έντονα</option><option value="Black">Πολύ έντονα</option></select>
+                  </label>
+                </div>
+              )}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px" }}>
+                {[["uppercase", "Κεφαλαία"], ["show_waiter", "Σερβιτόρος"], ["show_round", "Αριθμός γύρου"], ["show_time", "Ώρα"], ["show_date", "Ημερομηνία"], ["show_prices", "Τιμές"], ["separators", "Διαχωριστικές γραμμές"]].map(([k, l]) => (
+                  <Switch key={k} checked={!!pr[k]} label={l} onChange={(v) => setPr({ ...pr, [k]: v })} />
+                ))}
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 8 }}>
+                <label className="adm-lbl">Κείμενο πάνω<input className="adm-in" value={pr.header_text} onChange={(e) => setPr({ ...pr, header_text: e.target.value })} placeholder="π.χ. ΚΟΥΖΙΝΑ" /></label>
+                <label className="adm-lbl">Κείμενο κάτω<input className="adm-in" value={pr.footer_text} onChange={(e) => setPr({ ...pr, footer_text: e.target.value })} /></label>
+                <label className="adm-lbl">Αντίγραφα<input className="adm-in" type="number" min="1" max="3" value={pr.copies} onChange={(e) => setPr({ ...pr, copies: e.target.value })} /></label>
+                <label className="adm-lbl">Κενές γραμμές πριν την κοπή<input className="adm-in" type="number" min="0" max="10" value={pr.feed} onChange={(e) => setPr({ ...pr, feed: e.target.value })} /></label>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button className="adm-btn ghost" onClick={() => preview(pr)}>Προεπισκόπηση</button>
+                <button className="adm-btn" onClick={async () => { try { const j = await api({ action: "save_print", print: pr }); setPr(j.print); toast("Αποθηκεύτηκε — τα επόμενα δελτία τυπώνονται έτσι"); preview(j.print); } catch (e) { toast(e.message, "bad"); } }}>Αποθήκευση</button>
+              </div>
+            </div>
+            {pr.font === "roboto" && (
+              <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                {prev.order && <img src={prev.order} alt="Προεπισκόπηση δελτίου" style={{ width: 260, border: "1px solid #ddd", boxShadow: "0 2px 10px rgba(0,0,0,.08)", background: "#fff" }} />}
+                {prev.cancel && <img src={prev.cancel} alt="Προεπισκόπηση ακύρωσης" style={{ width: 260, border: "1px solid #ddd", boxShadow: "0 2px 10px rgba(0,0,0,.08)", background: "#fff", alignSelf: "flex-start" }} />}
+              </div>
+            )}
           </div>
         </Card>
       )}

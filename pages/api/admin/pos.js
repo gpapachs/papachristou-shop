@@ -4,6 +4,7 @@ import { getMenu } from "../../../lib/store";
 import { openOrderNotes } from "../../../lib/wrappPos";
 import { wrappIsStaging, wrappConfigured } from "../../../lib/wrapp";
 import { extrasGroups, saveExtrasGroups } from "../../../lib/pos";
+import { ticketPng, PRINT_DEFAULTS } from "../../../lib/ticketRender";
 
 // Back office του POS: εκτυπωτές & δρομολόγηση (ανά κατηγορία ή/και κωδικό είδους), ρυθμίσεις, έλεγχος ανοιχτών δελτίων.
 export default async function handler(req, res) {
@@ -11,6 +12,20 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const s = await db();
   try {
+    // Προεπισκόπηση δελτίου κουζίνας (PNG) με το τρέχον ή το προτεινόμενο πρότυπο
+    if (req.method === "POST" && (req.body || {}).action === "preview") {
+      const tpl = req.body.print || {};
+      const job = { kind: req.body.kind || "order", body: {
+        table: "ΜΕΣΑ 2", waiter: "Γιώργος", round: 2, at: new Date().toISOString(), reason: req.body.kind === "cancel" ? "Λάθος καταχώρηση" : undefined,
+        lines: req.body.kind === "cancel" ? [{ qty: 1, name: "Pepsi 330 ml", price_cents: 250 }] : [
+          { qty: 2, name: "Κοντοσούβλι Χοιρινό μερίδα", extras: ["Τζατζίκι", "Χωρίς κρεμμύδι"], notes: "καλοψημένο", price_cents: 980 },
+          { qty: 4, name: "Pepsi 330 ml", price_cents: 250 },
+          { qty: 1, name: "Πράσινη σαλάτα με σύκο", price_cents: 900 },
+        ] } };
+      const png = await ticketPng(job, tpl);
+      res.setHeader("Content-Type", "image/png");
+      return res.send(Buffer.from(png));
+    }
     if (req.method === "GET") {
       const [pr, menu, cfg, jobs] = await Promise.all([
         s.from("pos_printers").select("*").order("sort").order("id"),
@@ -29,6 +44,7 @@ export default async function handler(req, res) {
         wrapp: { configured: wrappConfigured(), staging: wrappIsStaging() },
         jobs: jobs.data || [],
         extras: await extrasGroups(),
+        print: { ...PRINT_DEFAULTS, ...((cfg.pos || {}).print || {}) },
         agent: { key: (cfg.pos || {}).agent_key || null, seen: ag && ag.data && ag.data.seen },
         notes, notesErr,
       });
@@ -64,6 +80,14 @@ export default async function handler(req, res) {
       if (b.action === "test_print") {
         await s.from("pos_print_jobs").insert({ printer_id: b.id, kind: "test", title: "Δοκιμή εκτυπωτή", body: { lines: [{ name: "Δοκιμαστική εκτύπωση", qty: 1 }], at: new Date().toISOString() } });
         return res.json({ ok: true });
+      }
+      if (b.action === "save_print") {
+        const cfg = await getOrderSettings();
+        const pr = { ...PRINT_DEFAULTS, ...(b.print || {}) };
+        for (const k of ["table_size", "header_size", "item_size", "extras_size", "notes_size", "item_gap", "copies", "feed"]) pr[k] = Math.max(0, Math.min(120, Number(pr[k]) || 0));
+        pr.copies = Math.max(1, Math.min(3, pr.copies));
+        await saveOrderSettings({ ...cfg, pos: { ...(cfg.pos || {}), print: pr } });
+        return res.json({ ok: true, print: pr });
       }
       if (b.action === "save_extras") {
         return res.json({ ok: true, extras: await saveExtrasGroups(b.groups) });

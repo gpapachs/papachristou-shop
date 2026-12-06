@@ -14,6 +14,11 @@ const APP_LINKS = [
 module.exports = {
   // Σύντομοι σύνδεσμοι: psitopoleiopapachristou.gr/kratiseis κ.λπ. → οι εφαρμογές του καταστήματος
   poweredByHeader: false,
+  experimental: {
+    // γραμματοσειρές Roboto για τα δελτία κουζίνας (εικόνα) + native βιβλιοθήκη resvg
+    outputFileTracingIncludes: { "/api/pos-agent": ["./fonts/**"], "/api/admin/pos": ["./fonts/**"] },
+    serverComponentsExternalPackages: ["@resvg/resvg-js"],
+  },
   // Headers ασφαλείας σε όλες τις σελίδες
   async headers() {
     return [{

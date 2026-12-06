@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { db, getOrderSettings } from "../../lib/orders";
 import { renderJob } from "../../lib/escpos";
+import { ticketEscPos } from "../../lib/ticketRender";
 
 // «Πράκτορας εκτυπώσεων»: πρόγραμμα στο μαγαζί που ρωτάει εδώ για νέα δελτία και τα στέλνει στους εκτυπωτές (TCP 9100).
 //  GET  ?key=…            → [{ id, host, port, data (base64 ESC/POS) }]  (τα δεσμεύει ως «printing»)
@@ -36,7 +37,11 @@ export default async function handler(req, res) {
       if (!p || !p.host) { await s.from("pos_print_jobs").update({ status: "error", error: "Ο εκτυπωτής δεν έχει IP (Διαχειριστικό → POS)" }).eq("id", j.id); continue; }
       const { error } = await s.from("pos_print_jobs").update({ status: "printing" }).eq("id", j.id).eq("status", "queued");
       if (error) continue;
-      out.push({ id: j.id, host: p.host, port: p.port || 9100, data: renderJob(j, p).toString("base64") });
+      const tpl = (cfg.pos && cfg.pos.print) || {};
+      let data;
+      try { data = tpl.font === "printer" ? renderJob(j, p) : await ticketEscPos(j, tpl); }
+      catch (e) { console.error("render", e.message); data = renderJob(j, p); } // αν αποτύχει η εικόνα → απλό κείμενο
+      out.push({ id: j.id, host: p.host, port: p.port || 9100, data: data.toString("base64") });
     }
     await s.from("menu").upsert({ id: "pos_agent", data: { seen: new Date().toISOString(), ua: String(req.headers["user-agent"] || "").slice(0, 80) }, updated_at: new Date().toISOString() });
     return res.json(out);

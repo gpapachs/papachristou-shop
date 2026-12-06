@@ -1,6 +1,6 @@
 {
   "name": "papachristou-shop",
-  "version": "1.31.0",
+  "version": "1.32.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -13,6 +13,7 @@
     "react-dom": "18.3.1",
     "@supabase/supabase-js": "^2.45.0",
     "read-excel-file": "^5.8.5",
-    "nodemailer": "^6.9.16"
+    "nodemailer": "^6.9.16",
+    "@resvg/resvg-js": "^2.6.2"
   }
 }
