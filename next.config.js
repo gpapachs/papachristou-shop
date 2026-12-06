@@ -40,6 +40,8 @@ module.exports = {
     const host = [{ type: "host", value: "esoda.psitopoleiopapachristou.gr" }];
     return {
       beforeFiles: [
+        // admin.psitopoleiopapachristou.gr → διαχειριστικό ως ξεχωριστή εφαρμογή (δικό του origin, δεν μπερδεύεται με την εφαρμογή πελατών)
+        { source: "/", has: [{ type: "host", value: "admin.psitopoleiopapachristou.gr" }], destination: "/admin" },
         { source: "/", has: host, destination: "/esoda/index.html" },
         { source: "/:path((?!esoda/|api/).*)", has: host, destination: "/esoda/:path" },
       ],
