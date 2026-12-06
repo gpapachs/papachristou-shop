@@ -18,6 +18,15 @@ async function api(action, body, method) {
   return j;
 }
 
+// Ρυθμίσεις εμφάνισης ανά συσκευή (αποθηκεύονται στη συσκευή)
+const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0 };
+function useUi() {
+  const [ui, setUi] = useState(UI_DEFAULT);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem("pos_ui") || "null"); if (v) setUi({ ...UI_DEFAULT, ...v }); } catch (e) {} }, []);
+  const set = (patch) => setUi((u) => { const n = { ...u, ...patch }; try { localStorage.setItem("pos_ui", JSON.stringify(n)); } catch (e) {} return n; });
+  return [ui, set];
+}
+
 function useWide() {
   const [w, setW] = useState(false);
   useEffect(() => { const f = () => setW(window.innerWidth >= 900); f(); window.addEventListener("resize", f); return () => window.removeEventListener("resize", f); }, []);
@@ -98,6 +107,7 @@ function PhoneForm({ init, onCancel, onOpen, onErr }) {
 }
 
 export default function Pos() {
+  const [ui, setUi] = useUi();
   const [user, setUser] = useState(undefined);
   const [toast, setToast] = useState(null);
   const say = (m, bad) => { setToast({ m, bad }); setTimeout(() => setToast(null), bad ? 4500 : 2200); };
@@ -108,14 +118,14 @@ export default function Pos() {
   const onErr = (e) => { if (e.auth) setUser(null); say(e.message, true); };
 
   return (
-    <div className="pos">
+    <div className={"pos" + (ui.theme === "light" ? " light" : "")}>
       <Head>
         <title>POS — Παπαχρήστου</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
       </Head>
       {user === undefined ? <div className="pos-center">Φόρτωση…</div>
         : !user ? <Login onIn={setUser} />
-        : ticketId ? <Ticket id={ticketId} user={user} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
+        : ticketId ? <Ticket id={ticketId} user={user} ui={ui} setUi={setUi} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
         : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
       {user && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
       {phoneForm && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setTicketId(id); }} onErr={onErr} />}
@@ -222,7 +232,9 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
 }
 
 // ---------------- Λογαριασμός τραπεζιού ----------------
-function Ticket({ id, user, onBack, say, onErr }) {
+function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
+  const [openX, setOpenX] = useState(null); // είδος με ανοιχτά έξτρα: { id, pick }
+  const [showUi, setShowUi] = useState(false);
   const wide = useWide();
   const [v, setV] = useState(null);
   const [cat, setCat] = useState(null);
@@ -259,7 +271,9 @@ function Ticket({ id, user, onBack, say, onErr }) {
   const draftSum = drafts.reduce((a, l) => a + l.qty * l.price_cents, 0);
 
   const addNow = (it, extras) => run(async () => { setV(await api("add", { ticket_id: id, item_id: it.id, extras })); say(`+1 ${it.name}`); });
-  const add = (it) => ((it.extras || []).length ? setSheet({ k: "extras", it, pick: {} }) : addNow(it));
+  const groupsOf = (it) => (it.extras || []).map((gid) => catalog.groups.find((g) => g.id === gid)).filter(Boolean);
+  const add = (it) => (groupsOf(it).some((g) => g.required) ? setOpenX({ id: it.id, pick: {} }) : addNow(it));
+  const toggleX = (it) => setOpenX((o) => (o && o.id === it.id ? null : { id: it.id, pick: {} }));
   const setDraft = (l, qty, notes) => run(async () => setV(await api("draft", { ticket_id: id, line_id: l.id, qty, notes })));
   const send = () => run(async () => { const r = await api("send", { ticket_id: id }); setV(r.view); setSheet(null); say("Στάλθηκε ✓"); });
 
@@ -281,20 +295,74 @@ function Ticket({ id, user, onBack, say, onErr }) {
 
       {(wide || view === "menu") && (
         <>
-          <div className="pos-search"><input placeholder="🔍 Αναζήτηση ή κωδικός…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-          {!q && catalog && (
-            <div className="pos-cats">{catalog.cats.map((c) => <button key={c.id} className={cat === c.id ? "on" : ""} onClick={() => setCat(c.id)}>{c.name}</button>)}</div>
-          )}
-          <div className="pos-items">
+          <div className="pos-menuhead">
+            <div className="pos-search">
+              <input placeholder="🔍 Αναζήτηση ή κωδικός…" value={q} onChange={(e) => setQ(e.target.value)} />
+              <button className="pos-ghost" onClick={() => setShowUi((x) => !x)} title="Εμφάνιση">⚙</button>
+            </div>
+            {showUi && (
+              <div className="pos-ui">
+                <div className="pos-chips"><span className="lbl">Είδη</span>
+                  {[["tiles", "Πλακίδια"], ["list", "Λίστα"]].map(([k, l]) => <button key={k} className={ui.layout === k ? "on" : ""} onClick={() => setUi({ layout: k })}>{l}</button>)}</div>
+                <div className="pos-chips"><span className="lbl">Μέγεθος</span>
+                  {[["s", "Μικρό"], ["m", "Μεσαίο"], ["l", "Μεγάλο"]].map(([k, l]) => <button key={k} className={ui.size === k ? "on" : ""} onClick={() => setUi({ size: k })}>{l}</button>)}</div>
+                <div className="pos-chips"><span className="lbl">Θέμα</span>
+                  {[["dark", "Σκούρο"], ["light", "Ανοιχτό"]].map(([k, l]) => <button key={k} className={ui.theme === k ? "on" : ""} onClick={() => setUi({ theme: k })}>{l}</button>)}
+                  <button className={ui.prices ? "on" : ""} onClick={() => setUi({ prices: !ui.prices })}>Τιμές</button></div>
+              </div>
+            )}
+            {!q && catalog && (
+              <div className="pos-cats">{catalog.cats.map((c) => <button key={c.id} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{c.name}</button>)}</div>
+            )}
+          </div>
+          <div className={"pos-items " + (ui.layout === "tiles" ? "tiles" : "list") + " sz-" + ui.size}>
             {items.map((it) => {
               const inDraft = drafts.filter((l) => l.item_id === it.id).reduce((a, l) => a + l.qty, 0);
-              return (
-                <button key={it.id} className="pos-item" onClick={() => add(it)} disabled={busy}>
-                  <span className="in">{it.name}{(it.extras || []).length > 0 && <span className="xmark"> ＋</span>}</span>
-                  <span className="ip">{eur(it.price)}</span>
-                  {inDraft > 0 && <span className="badge">{inDraft}</span>}
-                </button>
+              const gs = catalog ? groupsOf(it) : [];
+              const isOpen = openX && openX.id === it.id;
+              const tile = (
+                <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "")}>
+                  <button className="tmain" onClick={() => add(it)} disabled={busy}>
+                    <span className="in">{it.name}</span>
+                    {ui.prices && <span className="ip">{eur(it.price)}</span>}
+                    {inDraft > 0 && <span className="badge">{inDraft}</span>}
+                  </button>
+                  {gs.length > 0 && <button className="tplus" onClick={() => toggleX(it)} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
+                </div>
               );
+              if (!isOpen) return tile;
+              const sel = openX.pick;
+              const toggle = (g, o) => {
+                const cur = sel[g.id] || [];
+                const next = cur.includes(o.id) ? cur.filter((x) => x !== o.id) : g.multi ? [...cur, o.id] : [o.id];
+                setOpenX({ ...openX, pick: { ...sel, [g.id]: next } });
+              };
+              const missing = gs.filter((g) => g.required && !(sel[g.id] || []).length);
+              const extra = gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, oid) => b + ((g.options.find((o) => o.id === oid) || {}).price_cents || 0), 0), 0);
+              return [tile, (
+                <div key={it.id + "-x"} className="pos-xbox">
+                  <div className="xh"><b>{it.name}</b> · έξτρα</div>
+                  {gs.map((g) => (
+                    <div key={g.id} className="xg">
+                      <div className="xgn">{g.name}{g.required ? " *" : ""}{g.multi ? "" : " (ένα)"}</div>
+                      <div className="pos-chips">
+                        {g.options.map((o) => (
+                          <button key={o.id} className={(sel[g.id] || []).includes(o.id) ? "on" : ""} onClick={() => toggle(g, o)}>
+                            {o.name}{o.price_cents ? ` +${eur(o.price_cents)}` : ""}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <div className="xa">
+                    <button className="pos-ghost" onClick={() => setOpenX(null)}>Κλείσιμο</button>
+                    <button className="pos-btn" disabled={busy || missing.length > 0} onClick={() => {
+                      const extras = Object.entries(sel).flatMap(([group, ids]) => ids.map((option) => ({ group, option })));
+                      addNow(it, extras); setOpenX({ id: it.id, pick: {} });
+                    }}>{missing.length ? `Διάλεξε: ${missing.map((g) => g.name).join(", ")}` : `Προσθήκη · ${eur(it.price + extra)}`}</button>
+                  </div>
+                </div>
+              )];
             })}
             {!items.length && <div className="pos-empty">Τίποτα εδώ.</div>}
           </div>
@@ -534,10 +602,34 @@ const CSS = `
 .pos-split .col.bill{border-left:1px solid var(--line);background:#121914}
 .pos-split .pos-bar{position:absolute;left:0;right:0;bottom:0}
 .pos-billh{padding:8px 2px;font-size:15px;color:var(--mute)}
-.pos-page.wide .pos-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+
 .pos-call{position:fixed;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:40;width:min(680px,94vw);display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:#12304f;border:2px solid #4aa3ff;box-shadow:0 12px 40px rgba(0,0,0,.5);animation:posring 1s ease-in-out 3}
 .pos-call .ci{font-size:28px} .pos-call .cb{flex:1;min-width:0} .pos-call .cn{font-weight:900;font-size:18px} .pos-call .cs{font-size:13.5px;color:#cfe6ff} .pos-call .co{color:#9fc4ea;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @keyframes posring{0%,100%{transform:translateX(-50%)}25%{transform:translateX(calc(-50% - 6px))}75%{transform:translateX(calc(-50% + 6px))}}
+.pos-menuhead{position:sticky;top:var(--hdr,62px);z-index:4;background:var(--bg);padding-bottom:4px;border-bottom:1px solid var(--line)}
+.pos-search{display:flex;gap:8px;align-items:center} .pos-search input{flex:1}
+.pos-ui{display:grid;gap:8px;padding:10px 14px 0} .pos-ui .lbl{color:var(--mute);font-size:13px;align-self:center;min-width:64px}
+.pos-items.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--tile,150px),1fr));gap:10px;padding:12px 14px}
+.pos-items.tiles.sz-s{--tile:120px} .pos-items.tiles.sz-m{--tile:150px} .pos-items.tiles.sz-l{--tile:190px}
+.pos-tile{position:relative;display:flex;border-radius:18px;background:var(--card);border:1px solid var(--line);overflow:visible;min-height:var(--th,92px)}
+.sz-s .pos-tile{--th:74px} .sz-l .pos-tile{--th:118px}
+.pos-tile .tmain{flex:1;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:6px;text-align:left;background:transparent;border:0;padding:12px;border-radius:18px;min-width:0}
+.pos-tile .tmain:active{background:rgba(127,127,127,.15)}
+.pos-tile .in{font-weight:800;line-height:1.2;font-size:var(--fs,15px);word-break:break-word} .sz-s .pos-tile{--fs:13.5px} .sz-l .pos-tile{--fs:17px}
+.pos-tile .ip{color:var(--mute);font-size:13.5px;font-weight:700}
+.pos-tile .tplus{flex:none;width:44px;border:0;border-left:1px dashed var(--line);background:rgba(74,163,255,.10);color:#4aa3ff;font-size:24px;font-weight:900;border-radius:0 18px 18px 0}
+.pos-tile.open{border-color:#4aa3ff;box-shadow:0 0 0 2px rgba(74,163,255,.35)}
+.pos-items.list{display:flex;flex-direction:column;gap:6px;padding:8px 14px}
+.pos-items.list .pos-tile{min-height:0;border-radius:14px} .pos-items.list .pos-tile .tmain{flex-direction:row;align-items:center;padding:14px} .pos-items.list .pos-tile .tplus{border-radius:0 14px 14px 0}
+.pos-items.list.sz-s .pos-tile .tmain{padding:10px 12px} .pos-items.list.sz-l .pos-tile .tmain{padding:18px 14px}
+.pos-xbox{grid-column:1/-1;background:var(--card);border:2px solid #4aa3ff;border-radius:18px;padding:12px 14px;display:grid;gap:10px}
+.pos-xbox .xh{font-size:15px} .pos-xbox .xgn{color:var(--mute);font-size:13px;margin-bottom:6px} .pos-xbox .xa{display:flex;justify-content:flex-end;gap:8px}
+.pos.light{--bg:#f4f6f5;--card:#ffffff;--line:#dfe5e1;--txt:#14201a;--mute:#5d6f65;--acc:#1f8a4c}
+.pos.light .pos-table.busy,.pos.light .pos-mt.busy{background:#fff1dc} .pos.light .pos-table.busy .tt,.pos.light .pos-mt .tt{color:#7a4a10}
+.pos.light .pos-sheet{background:#fff} .pos.light .pos-split .col.bill{background:#fbfcfb} .pos.light .pos-map{background:#eef2ef}
+.pos.light .pos-mini{background:#fdecec;color:#b42318} .pos.light .pos-toast{background:#14201a}
+.pos.light .pos-counter button,.pos.light .pos-cust{background:#e8f1fd;border-color:#9cc3f5;color:#14201a} .pos.light .pos-counter span{color:#2f5f9e}
+.pos.light .lnote{color:#9a5b00} .pos.light .lext{color:#1e6fd0} .pos.light .lpaid{color:#1f8a4c}
 .pos-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;background:#22312a;border:1px solid var(--acc);color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;max-width:92vw;text-align:center}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
