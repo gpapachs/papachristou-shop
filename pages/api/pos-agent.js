@@ -64,7 +64,7 @@ $Host.UI.RawUI.WindowTitle = "Παπαχρήστου - εκτυπώσεις POS"
 Write-Host "Πράκτορας εκτυπώσεων σε λειτουργία. Μην κλείσεις αυτό το παράθυρο." -ForegroundColor Green
 while ($true) {
   try {
-    $jobs = Invoke-RestMethod -Uri "$Url?key=$Key" -Method Get -TimeoutSec 15
+    $jobs = Invoke-RestMethod -Uri ("{0}?key={1}" -f $Url, $Key) -Method Get -TimeoutSec 15 -UseBasicParsing
     foreach ($j in @($jobs)) {
       if (-not $j.id) { continue }
       $ok = $true; $err = ""
@@ -78,9 +78,9 @@ while ($true) {
         Write-Host ("{0:HH:mm:ss}  τυπώθηκε #{1} -> {2}" -f (Get-Date), $j.id, $j.host)
       } catch { $ok = $false; $err = $_.Exception.Message; Write-Host ("ΣΦΑΛΜΑ #{0}: {1}" -f $j.id, $err) -ForegroundColor Red }
       $body = @{ key = $Key; id = $j.id; ok = $ok; error = $err } | ConvertTo-Json
-      try { Invoke-RestMethod -Uri $Url -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType "application/json; charset=utf-8" -TimeoutSec 15 | Out-Null } catch {}
+      try { Invoke-RestMethod -Uri $Url -UseBasicParsing -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType "application/json; charset=utf-8" -TimeoutSec 15 | Out-Null } catch {}
     }
-  } catch { Write-Host ("{0:HH:mm:ss}  χωρίς σύνδεση, ξαναδοκιμάζω..." -f (Get-Date)) -ForegroundColor Yellow; Start-Sleep -Seconds 3 }
+  } catch { Write-Host ("{0:HH:mm:ss}  χωρίς σύνδεση ({1}) - ξαναδοκιμάζω..." -f (Get-Date), $_.Exception.Message) -ForegroundColor Yellow; Start-Sleep -Seconds 3 }
   Start-Sleep -Milliseconds 1500
 }
 `;
