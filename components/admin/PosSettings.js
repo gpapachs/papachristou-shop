@@ -68,6 +68,8 @@ export default function PosSettings() {
             <label className="adm-lbl">Όνομα<input className="adm-in" style={inp} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} placeholder="π.χ. Ψησταριά" /></label>
             <label className="adm-lbl">IP στο δίκτυο του μαγαζιού<input className="adm-in" style={inp} value={edit.host || ""} onChange={(e) => setEdit({ ...edit, host: e.target.value })} placeholder="192.168.1.50" /></label>
             <label className="adm-lbl">Θύρα<input className="adm-in" style={inp} value={edit.port || 9100} onChange={(e) => setEdit({ ...edit, port: e.target.value })} /></label>
+            <label className="adm-lbl">Ελληνικά (κωδικοσελίδα)<select className="adm-in" style={inp} value={edit.codepage || "cp737"} onChange={(e) => setEdit({ ...edit, codepage: e.target.value })}><option value="cp737">CP737 (συνήθως)</option><option value="iso8859-7">ISO-8859-7</option></select></label>
+            <label className="adm-lbl">Αριθμός σελίδας (αν βγαίνουν «κινέζικα»)<input className="adm-in" style={inp} value={edit.codepage_num || ""} placeholder={edit.codepage === "iso8859-7" ? "15" : "14"} onChange={(e) => setEdit({ ...edit, codepage_num: e.target.value })} /></label>
           </div>
           <div style={{ margin: "12px 0 6px", fontWeight: 700 }}>Κατηγορίες που τυπώνει</div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -101,8 +103,30 @@ export default function PosSettings() {
           : <div style={{ marginTop: 10 }}>{notes.map((n) => <div key={n.id} style={{ color: n.age_h > 12 ? "#b91c1c" : "inherit" }}>ΜΑΡΚ {n.mark} · {n.age_h} ώρες</div>)}</div>)}
       </Card>
 
-      <Card title="Τελευταίες εκτυπώσεις (ουρά)" sub="Τις τυπώνει ο «πράκτορας εκτυπώσεων» στο μαγαζί (επόμενο βήμα).">
-        {d.jobs.length ? d.jobs.map((j) => <div key={j.id} style={{ fontSize: 13 }}>#{j.id} · {j.kind} · {j.title} · <b>{j.status}</b> · {new Date(j.created_at).toLocaleString("el-GR")}</div>) : <div style={{ color: "var(--a-mute)" }}>Καμία.</div>}
+      <Card title="Πράκτορας εκτυπώσεων (υπολογιστής Windows στο μαγαζί)" sub="Παίρνει τα δελτία από το cloud και τα στέλνει στους εκτυπωτές μέσω δικτύου. Δεν χρειάζεται εγκατάσταση.">
+        {!d.agent.key ? (
+          <button className="adm-btn" onClick={async () => { try { await api({ action: "agent_key" }); load(); } catch (e) { toast(e.message, "bad"); } }}>Δημιουργία πράκτορα</button>
+        ) : (
+          <div style={{ display: "grid", gap: 8, fontSize: 14 }}>
+            <div>Κατάσταση: {d.agent.seen && Date.now() - new Date(d.agent.seen).getTime() < 30000
+              ? <b style={{ color: "#15803d" }}>● σε λειτουργία</b>
+              : <b style={{ color: "#b91c1c" }}>● εκτός{d.agent.seen ? " (τελευταία " + new Date(d.agent.seen).toLocaleString("el-GR") + ")" : ""}</b>}</div>
+            <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+              <li>Στον υπολογιστή του μαγαζιού κατέβασε: <a className="adm-btn sm" href={"/api/pos-agent?script=1&key=" + encodeURIComponent(d.agent.key)}>⬇ Πρόγραμμα εκτυπώσεων</a></li>
+              <li>Δεξί κλικ στο αρχείο → <b>«Run with PowerShell»</b>. Μένει ανοιχτό ένα παράθυρο — μην το κλείνεις.</li>
+              <li>Βάλε την <b>IP του εκτυπωτή</b> παραπάνω (Επεξεργασία). Τη βρίσκεις τυπώνοντας «self-test»: κλειστός εκτυπωτής, κράτα πατημένο το FEED και άναψέ τον.</li>
+            </ol>
+            <button className="adm-btn ghost sm" style={{ justifySelf: "start" }} onClick={async () => { if (!confirm("Νέο κλειδί; Το παλιό πρόγραμμα θα σταματήσει να δουλεύει.")) return; await api({ action: "agent_key" }); load(); }}>Νέο κλειδί</button>
+          </div>
+        )}
+      </Card>
+
+      <Card title="Τελευταίες εκτυπώσεις (ουρά)" right={<button className="adm-btn ghost sm" onClick={load}>Ανανέωση</button>}>
+        {d.jobs.length ? d.jobs.map((j) => (
+          <div key={j.id} style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center", padding: "3px 0" }}>
+            <span>#{j.id} · {j.kind} · {j.title} · <b style={{ color: j.status === "done" ? "#15803d" : j.status === "error" ? "#b91c1c" : "inherit" }}>{{ queued: "σε αναμονή", printing: "τυπώνεται", done: "τυπώθηκε", error: "σφάλμα" }[j.status] || j.status}</b>{j.error ? " — " + j.error : ""} · {new Date(j.created_at).toLocaleString("el-GR")}</span>
+            {j.status === "error" && <button className="adm-btn ghost sm" onClick={async () => { await api({ action: "retry_job", id: j.id }); load(); }}>Ξανά</button>}
+          </div>)) : <div style={{ color: "var(--a-mute)" }}>Καμία.</div>}
       </Card>
     </div>
   );
