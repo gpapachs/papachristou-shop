@@ -2,6 +2,7 @@
 import { wrappIsStaging, wrappConfigured } from "../../lib/wrapp";
 import * as P from "../../lib/wrappPos";
 import * as POS from "../../lib/pos";
+import { ticketPng, ticketEscPos } from "../../lib/ticketRender";
 
 async function secretOk(req) {
   const given = String(req.headers["x-lab-secret"] || "");
@@ -29,6 +30,11 @@ export default async function handler(req, res) {
       case "receipt": out = await P.issueTableReceipt(b); break;
       case "open": out = await P.openOrderNotes(); break;
       case "close": out = await P.closeTable(b.tableId); break;
+      case "render": {
+        const job = { kind: "order", body: { table: "ΜΕΣΑ 2", waiter: "Γιώργος", round: 1, lines: [{ qty: 2, name: "Κοντοσούβλι Χοιρινό μερίδα", extras: ["Τζατζίκι"] }] } };
+        const png = await ticketPng(job, {}); const esc = await ticketEscPos(job, {});
+        out = { png: Buffer.from(png).toString("base64"), esc_bytes: esc.length }; break;
+      }
       // δοκιμή της πλήρους λογικής του POS (χρήστης «Claude test»)
       case "pos": {
         const who = { name: "Claude test", role: "admin" };
