@@ -1,6 +1,7 @@
 // Δοκιμαστικό εργαστήριο POS — ΜΟΝΟ στο staging της Wrapp. Προστασία: μυστικό στο menu.id = "pos_lab" (data.secret).
 import { wrappIsStaging, wrappConfigured } from "../../lib/wrapp";
 import * as P from "../../lib/wrappPos";
+import * as POS from "../../lib/pos";
 
 async function secretOk(req) {
   const given = String(req.headers["x-lab-secret"] || "");
@@ -28,6 +29,16 @@ export default async function handler(req, res) {
       case "receipt": out = await P.issueTableReceipt(b); break;
       case "open": out = await P.openOrderNotes(); break;
       case "close": out = await P.closeTable(b.tableId); break;
+      // δοκιμή της πλήρους λογικής του POS (χρήστης «Claude test»)
+      case "pos": {
+        const who = { name: "Claude test", role: "admin" };
+        const fn = { floor: () => POS.floor(), open: () => POS.openTicket(b.table_id, who), view: () => POS.ticketView(b.ticket_id),
+          add: () => POS.addDraft(b.ticket_id, { itemId: b.item_id, qty: b.qty || 1, notes: b.notes }, who), send: () => POS.sendRound(b.ticket_id, who),
+          cancel: () => POS.cancelQty(b.line_id, b.qty, b.reason, who), pay: () => POS.pay(b.ticket_id, { sel: b.sel, all: b.all, payment: b.payment }, who),
+          catalog: () => POS.catalog() }[b.op];
+        if (!fn) throw new Error("op");
+        out = await fn(); break;
+      }
       default: return res.status(400).json({ error: "action" });
     }
     return res.status(200).json({ ok: true, out });
