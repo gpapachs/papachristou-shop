@@ -31,7 +31,7 @@ module.exports = {
       source: "/sw.js",
       headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }],
     }, {
-      source: "/:file(manifest|admin).webmanifest",
+      source: "/:file(manifest|admin|pos).webmanifest",
       headers: [{ key: "Content-Type", value: "application/manifest+json" }, { key: "Cache-Control", value: "public, max-age=3600" }],
     }];
   },
@@ -42,6 +42,8 @@ module.exports = {
       beforeFiles: [
         // admin.psitopoleiopapachristou.gr → διαχειριστικό ως ξεχωριστή εφαρμογή (δικό του origin, δεν μπερδεύεται με την εφαρμογή πελατών)
         { source: "/", has: [{ type: "host", value: "admin.psitopoleiopapachristou.gr" }], destination: "/admin" },
+        // pos.psitopoleiopapachristou.gr → οθόνη σερβιτόρου (ξεχωριστή εφαρμογή)
+        { source: "/", has: [{ type: "host", value: "pos.psitopoleiopapachristou.gr" }], destination: "/pos" },
         { source: "/", has: host, destination: "/esoda/index.html" },
         { source: "/:path((?!esoda/|api/).*)", has: host, destination: "/esoda/:path" },
       ],

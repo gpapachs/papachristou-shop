@@ -1,0 +1,45 @@
+import { staffLogin, setPosCookie, clearPosCookie, posUser } from "../../../lib/posAuth";
+import * as POS from "../../../lib/pos";
+import { allow } from "../../../lib/ratelimit";
+
+// API του POS (σερβιτόροι). Όλες οι κινήσεις περνούν από εδώ με τον χρήστη του cookie pos_auth.
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  const action = req.query.action;
+  try {
+    if (action === "login") {
+      if (req.method !== "POST") return res.status(405).end();
+      if (!allow(req, "pos-login", 10, 15 * 60000)) return res.status(429).json({ error: "Πολλές προσπάθειες. Δοκίμασε σε λίγο." });
+      const u = await staffLogin(req.body && req.body.username, req.body && req.body.password);
+      if (!u) { await new Promise((r) => setTimeout(r, 700)); return res.status(401).json({ error: "Λάθος όνομα χρήστη ή κωδικός." }); }
+      setPosCookie(res, u);
+      return res.status(200).json({ user: u });
+    }
+    if (action === "logout") { clearPosCookie(res); return res.status(200).json({ ok: true }); }
+
+    const who = await posUser(req);
+    if (!who) return res.status(401).json({ error: "Σύνδεση ξανά." });
+    const b = req.body || {};
+    const q = req.query;
+
+    switch (action) {
+      case "me": return res.json({ user: who });
+      case "catalog": return res.json(await POS.catalog());
+      case "floor": return res.json(await POS.floor());
+      case "open": return res.json({ ticket_id: await POS.openTicket(Number(b.table_id), who) });
+      case "ticket": return res.json(await POS.ticketView(Number(q.id || b.id)));
+      case "add": await POS.addDraft(Number(b.ticket_id), { itemId: b.item_id, qty: Number(b.qty) || 1, notes: b.notes }, who); return res.json(await POS.ticketView(Number(b.ticket_id)));
+      case "draft": await POS.updateDraft(Number(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes }); return res.json(await POS.ticketView(Number(b.ticket_id)));
+      case "send": { const r = await POS.sendRound(Number(b.ticket_id), who); return res.json({ ...r, view: await POS.ticketView(Number(b.ticket_id)) }); }
+      case "cancel": await POS.cancelQty(Number(b.line_id), Number(b.qty) || 1, b.reason, who); return res.json(await POS.ticketView(Number(b.ticket_id)));
+      case "pay": { const r = await POS.pay(Number(b.ticket_id), { sel: b.sel, all: !!b.all, payment: b.payment === "card" ? "card" : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(Number(b.ticket_id)) }); }
+      case "void": await POS.voidTicket(Number(b.ticket_id), who); return res.json({ ok: true });
+      case "close": await POS.closeTicket(Number(b.ticket_id), who); return res.json({ ok: true });
+      case "open-notes": if (who.role !== "admin") return res.status(403).json({ error: "Μόνο διαχειριστές." }); return res.json({ notes: await POS.openNotes() });
+      default: return res.status(404).json({ error: "Άγνωστη ενέργεια." });
+    }
+  } catch (e) {
+    console.error("pos", action, e.message);
+    return res.status(400).json({ error: e.message });
+  }
+}
