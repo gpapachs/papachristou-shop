@@ -13,6 +13,7 @@ export default function PosSettings() {
   const [d, setD] = useState(null);
   const [edit, setEdit] = useState(null);
   const [notes, setNotes] = useState(null);
+  const [xg, setXg] = useState(null); // ομάδα έξτρα υπό επεξεργασία
   const load = async () => { try { setD(await api()); } catch (e) { toast(e.message, "bad"); } };
   useEffect(() => { load(); }, []);
   if (!d) return <Card title="POS">Φόρτωση…</Card>;
@@ -92,6 +93,63 @@ export default function PosSettings() {
             <button className="adm-btn" onClick={save}>Αποθήκευση</button>
             <button className="adm-btn ghost" onClick={() => setEdit(null)}>Άκυρο</button>
             {edit.id && <button className="adm-btn ghost" style={{ marginLeft: "auto", color: "#b91c1c" }} onClick={async () => { if (!confirm("Διαγραφή εκτυπωτή;")) return; try { await api({ action: "delete_printer", id: edit.id }); setEdit(null); load(); } catch (e) { toast(e.message, "bad"); } }}>Διαγραφή</button>}
+          </div>
+        </Card>
+      )}
+
+      <Card title="Έξτρα προϊόντων" sub="Ομάδες επιλογών (π.χ. Ψήσιμο, Σάλτσες +0,50€, Χωρίς…). Ο σερβιτόρος τις διαλέγει όταν προσθέτει το είδος και τυπώνονται στην κουζίνα."
+        right={<button className="adm-btn sm" onClick={() => setXg({ name: "", multi: true, required: false, active: true, options: [{ name: "", price_cents: 0 }], categories: [], items: [] })}>+ Ομάδα έξτρα</button>}>
+        {(d.extras || []).length ? (
+          <div style={{ display: "grid", gap: 8 }}>
+            {d.extras.map((g) => (
+              <div key={g.id} style={{ border: "1px solid var(--a-line, #e5e7eb)", borderRadius: 12, padding: 10, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                <div style={{ flex: 1, minWidth: 220 }}>
+                  <b>{g.name}</b> <span style={{ fontSize: 12, color: "var(--a-mute)" }}>{g.multi ? "πολλαπλή επιλογή" : "μία επιλογή"}{g.required ? " · υποχρεωτικό" : ""}{g.active === false ? " · ανενεργή" : ""}</span>
+                  <div style={{ fontSize: 13, color: "var(--a-mute)" }}>{g.options.map((o) => o.name + (o.price_cents ? ` +${(o.price_cents / 100).toFixed(2).replace(".", ",")}€` : "")).join(" · ")}</div>
+                  <div style={{ fontSize: 12.5, color: "var(--a-mute)" }}>Σε: {[...g.categories.map(catName), ...g.items].join(", ") || "— (δεν έχει αντιστοιχιστεί)"}</div>
+                </div>
+                <button className="adm-btn ghost sm" onClick={() => setXg(JSON.parse(JSON.stringify(g)))}>Επεξεργασία</button>
+              </div>
+            ))}
+          </div>
+        ) : <div style={{ color: "var(--a-mute)", fontSize: 14 }}>Δεν υπάρχουν έξτρα ακόμα.</div>}
+      </Card>
+
+      {xg && (
+        <Card title={xg.id ? "Επεξεργασία έξτρα" : "Νέα ομάδα έξτρα"}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 10 }}>
+            <label className="adm-lbl">Όνομα ομάδας<input className="adm-in" style={inp} value={xg.name} onChange={(e) => setXg({ ...xg, name: e.target.value })} placeholder="π.χ. Σάλτσες" /></label>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 16, margin: "10px 0" }}>
+            <Switch checked={!!xg.multi} label="Πολλαπλή επιλογή" onChange={(v) => setXg({ ...xg, multi: v })} />
+            <Switch checked={!!xg.required} label="Υποχρεωτική επιλογή" onChange={(v) => setXg({ ...xg, required: v })} />
+            <Switch checked={xg.active !== false} label="Ενεργή" onChange={(v) => setXg({ ...xg, active: v })} />
+          </div>
+          <div style={{ fontWeight: 700, margin: "6px 0" }}>Επιλογές</div>
+          <div style={{ display: "grid", gap: 6 }}>
+            {xg.options.map((o, i) => (
+              <div key={i} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input className="adm-in" style={{ flex: 1 }} value={o.name} placeholder="π.χ. Τζατζίκι / Χωρίς κρεμμύδι / Καλοψημένο" onChange={(e) => { const op = [...xg.options]; op[i] = { ...o, name: e.target.value }; setXg({ ...xg, options: op }); }} />
+                <input className="adm-in" style={{ width: 90 }} value={o.price_cents ? (o.price_cents / 100).toString().replace(".", ",") : ""} placeholder="+€ 0" onChange={(e) => { const op = [...xg.options]; op[i] = { ...o, price_cents: Math.round(parseFloat(String(e.target.value).replace(",", ".") || "0") * 100) || 0 }; setXg({ ...xg, options: op }); }} />
+                <button className="adm-btn ghost sm" onClick={() => setXg({ ...xg, options: xg.options.filter((_, j) => j !== i) })}>✕</button>
+              </div>
+            ))}
+            <button className="adm-btn ghost sm" style={{ justifySelf: "start" }} onClick={() => setXg({ ...xg, options: [...xg.options, { name: "", price_cents: 0 }] })}>+ Επιλογή</button>
+          </div>
+          <div style={{ margin: "12px 0 6px", fontWeight: 700 }}>Σε ποιες κατηγορίες</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {d.cats.map((c) => { const on = xg.categories.includes(c.id); return <button key={c.id} type="button" className={"adm-btn sm" + (on ? "" : " ghost")} onClick={() => setXg({ ...xg, categories: on ? xg.categories.filter((x) => x !== c.id) : [...xg.categories, c.id] })}>{on ? "✓ " : ""}{c.name}</button>; })}
+          </div>
+          <label className="adm-lbl" style={{ marginTop: 10 }}>και/ή σε κωδικούς ειδών (με κόμμα)
+            <input className="adm-in" style={inp} value={Array.isArray(xg.items) ? xg.items.join(", ") : xg.items} onChange={(e) => setXg({ ...xg, items: e.target.value })} placeholder="π.χ. f001, f002" />
+          </label>
+          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+            <button className="adm-btn" onClick={async () => {
+              const groups = [...(d.extras || []).filter((g) => g.id !== xg.id), xg];
+              try { await api({ action: "save_extras", groups }); setXg(null); toast("Αποθηκεύτηκε"); load(); } catch (e) { toast(e.message, "bad"); }
+            }}>Αποθήκευση</button>
+            <button className="adm-btn ghost" onClick={() => setXg(null)}>Άκυρο</button>
+            {xg.id && <button className="adm-btn ghost" style={{ marginLeft: "auto", color: "#b91c1c" }} onClick={async () => { if (!confirm("Διαγραφή ομάδας έξτρα;")) return; await api({ action: "save_extras", groups: d.extras.filter((g) => g.id !== xg.id) }); setXg(null); load(); }}>Διαγραφή</button>}
           </div>
         </Card>
       )}

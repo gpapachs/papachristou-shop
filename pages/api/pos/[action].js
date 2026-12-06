@@ -28,7 +28,7 @@ export default async function handler(req, res) {
       case "floor": return res.json(await POS.floor());
       case "open": return res.json({ ticket_id: await POS.openTicket(Number(b.table_id), who) });
       case "ticket": return res.json(await POS.ticketView(Number(q.id || b.id)));
-      case "add": await POS.addDraft(Number(b.ticket_id), { itemId: b.item_id, qty: Number(b.qty) || 1, notes: b.notes }, who); return res.json(await POS.ticketView(Number(b.ticket_id)));
+      case "add": await POS.addDraft(Number(b.ticket_id), { itemId: b.item_id, qty: Number(b.qty) || 1, notes: b.notes, extras: b.extras }, who); return res.json(await POS.ticketView(Number(b.ticket_id)));
       case "draft": await POS.updateDraft(Number(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes }); return res.json(await POS.ticketView(Number(b.ticket_id)));
       case "send": { const r = await POS.sendRound(Number(b.ticket_id), who); return res.json({ ...r, view: await POS.ticketView(Number(b.ticket_id)) }); }
       case "cancel": await POS.cancelQty(Number(b.line_id), Number(b.qty) || 1, b.reason, who); return res.json(await POS.ticketView(Number(b.ticket_id)));

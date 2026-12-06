@@ -3,6 +3,7 @@ import { db, getOrderSettings, saveOrderSettings } from "../../../lib/orders";
 import { getMenu } from "../../../lib/store";
 import { openOrderNotes } from "../../../lib/wrappPos";
 import { wrappIsStaging, wrappConfigured } from "../../../lib/wrapp";
+import { extrasGroups, saveExtrasGroups } from "../../../lib/pos";
 
 // Back office του POS: εκτυπωτές & δρομολόγηση (ανά κατηγορία ή/και κωδικό είδους), ρυθμίσεις, έλεγχος ανοιχτών δελτίων.
 export default async function handler(req, res) {
@@ -27,6 +28,7 @@ export default async function handler(req, res) {
         pos: cfg.pos || {},
         wrapp: { configured: wrappConfigured(), staging: wrappIsStaging() },
         jobs: jobs.data || [],
+        extras: await extrasGroups(),
         agent: { key: (cfg.pos || {}).agent_key || null, seen: ag && ag.data && ag.data.seen },
         notes, notesErr,
       });
@@ -62,6 +64,9 @@ export default async function handler(req, res) {
       if (b.action === "test_print") {
         await s.from("pos_print_jobs").insert({ printer_id: b.id, kind: "test", title: "Δοκιμή εκτυπωτή", body: { lines: [{ name: "Δοκιμαστική εκτύπωση", qty: 1 }], at: new Date().toISOString() } });
         return res.json({ ok: true });
+      }
+      if (b.action === "save_extras") {
+        return res.json({ ok: true, extras: await saveExtrasGroups(b.groups) });
       }
       if (b.action === "agent_key") {
         const crypto = await import("crypto");

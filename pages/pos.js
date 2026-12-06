@@ -137,7 +137,8 @@ function Ticket({ id, user, onBack, say, onErr }) {
   const draftQty = drafts.reduce((a, l) => a + l.qty, 0);
   const draftSum = drafts.reduce((a, l) => a + l.qty * l.price_cents, 0);
 
-  const add = (it) => run(async () => { setV(await api("add", { ticket_id: id, item_id: it.id })); say(`+1 ${it.name}`); });
+  const addNow = (it, extras) => run(async () => { setV(await api("add", { ticket_id: id, item_id: it.id, extras })); say(`+1 ${it.name}`); });
+  const add = (it) => ((it.extras || []).length ? setSheet({ k: "extras", it, pick: {} }) : addNow(it));
   const setDraft = (l, qty, notes) => run(async () => setV(await api("draft", { ticket_id: id, line_id: l.id, qty, notes })));
   const send = () => run(async () => { const r = await api("send", { ticket_id: id }); setV(r.view); setSheet(null); say("Στάλθηκε ✓"); });
 
@@ -163,7 +164,7 @@ function Ticket({ id, user, onBack, say, onErr }) {
               const inDraft = drafts.filter((l) => l.item_id === it.id).reduce((a, l) => a + l.qty, 0);
               return (
                 <button key={it.id} className="pos-item" onClick={() => add(it)} disabled={busy}>
-                  <span className="in">{it.name}</span>
+                  <span className="in">{it.name}{(it.extras || []).length > 0 && <span className="xmark"> ＋</span>}</span>
                   <span className="ip">{eur(it.price)}</span>
                   {inDraft > 0 && <span className="badge">{inDraft}</span>}
                 </button>
@@ -192,7 +193,7 @@ function Ticket({ id, user, onBack, say, onErr }) {
                     const left = l.qty - l.paid_qty - l.comp_qty;
                     return (
                       <div key={l.id} className={"pos-line" + (left === 0 ? " paid" : "")}>
-                        <div className="ln"><b>{l.qty}×</b> {l.name}{l.notes && <div className="lnote">📝 {l.notes}</div>}{l.paid_qty > 0 && <div className="lpaid">πληρωμένα {l.paid_qty}</div>}</div>
+                        <div className="ln"><b>{l.qty}×</b> {l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}{l.notes && <div className="lnote">📝 {l.notes}</div>}{l.paid_qty > 0 && <div className="lpaid">πληρωμένα {l.paid_qty}</div>}</div>
                         <div className="lp">{eur(l.qty * l.price_cents)}</div>
                         {left > 0 && <button className="pos-mini" onClick={() => setSheet({ k: "cancel", line: l, qty: 1, reason: "" })}>−</button>}
                       </div>
@@ -225,7 +226,7 @@ function Ticket({ id, user, onBack, say, onErr }) {
         <Sheet title={`Νέος γύρος · ${v.ticket.table_name}`} onClose={() => setSheet(null)}>
           {drafts.map((l) => (
             <div key={l.id} className="pos-dline">
-              <div className="dn">{l.name}<div className="ip">{eur(l.price_cents)}</div>
+              <div className="dn">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="ip">{eur(l.price_cents)}</div>
                 <input className="dnote" placeholder="σχόλιο (π.χ. χωρίς κρεμμύδι)" defaultValue={l.notes || ""} onBlur={(e) => { if ((e.target.value || "") !== (l.notes || "")) setDraft(l, undefined, e.target.value); }} />
               </div>
               <div className="pos-step">
@@ -256,6 +257,39 @@ function Ticket({ id, user, onBack, say, onErr }) {
         );
       })()}
 
+      {sheet && sheet.k === "extras" && (() => {
+        const it = sheet.it;
+        const gs = (it.extras || []).map((gid) => catalog.groups.find((g) => g.id === gid)).filter(Boolean);
+        const sel = sheet.pick;
+        const toggle = (g, o) => {
+          const cur = sel[g.id] || [];
+          const next = cur.includes(o.id) ? cur.filter((x) => x !== o.id) : g.multi ? [...cur, o.id] : [o.id];
+          setSheet({ ...sheet, pick: { ...sel, [g.id]: next } });
+        };
+        const missing = gs.filter((g) => g.required && !(sel[g.id] || []).length);
+        const extra = gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, oid) => b + ((g.options.find((o) => o.id === oid) || {}).price_cents || 0), 0), 0);
+        return (
+          <Sheet title={it.name} onClose={() => setSheet(null)}>
+            {gs.map((g) => (
+              <div key={g.id} style={{ marginBottom: 6 }}>
+                <div className="pos-sub" style={{ margin: "4px 0 6px" }}>{g.name}{g.required ? " · υποχρεωτικό" : ""}{g.multi ? " · πολλές επιλογές" : ""}</div>
+                <div className="pos-chips">
+                  {g.options.map((o) => (
+                    <button key={o.id} className={(sel[g.id] || []).includes(o.id) ? "on" : ""} onClick={() => toggle(g, o)}>
+                      {o.name}{o.price_cents ? ` +${eur(o.price_cents)}` : ""}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <button className="pos-btn big" disabled={busy || missing.length > 0} onClick={() => {
+              const extras = Object.entries(sel).flatMap(([group, ids]) => ids.map((option) => ({ group, option })));
+              setSheet(null); addNow(it, extras);
+            }}>{missing.length ? `Διάλεξε: ${missing.map((g) => g.name).join(", ")}` : `Προσθήκη · ${eur(it.price + extra)}`}</button>
+          </Sheet>
+        );
+      })()}
+
       {sheet && sheet.k === "pay" && (() => {
         const open = sent.filter((l) => l.qty - l.paid_qty - l.comp_qty > 0);
         const partial = Object.values(sheet.sel).some((x) => x > 0);
@@ -278,7 +312,7 @@ function Ticket({ id, user, onBack, say, onErr }) {
               const left = l.qty - l.paid_qty - l.comp_qty;
               return (
                 <div key={l.id} className="pos-dline">
-                  <div className="dn">{l.name}<div className="ip">{eur(l.price_cents)} · απομένουν {left}</div></div>
+                  <div className="dn">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="ip">{eur(l.price_cents)} · απομένουν {left}</div></div>
                   <div className="pos-step"><button onClick={() => setSel(l, (sheet.sel[l.id] || 0) - 1)}>−</button><b>{sheet.sel[l.id] || 0}</b><button onClick={() => setSel(l, (sheet.sel[l.id] || 0) + 1)}>+</button></div>
                 </div>
               );
@@ -334,7 +368,7 @@ const CSS = `
 .pos-items{display:flex;flex-direction:column;gap:6px;padding:4px 14px}
 .pos-item{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 14px;min-height:58px}
 .pos-item:active{background:#22312a} .pos-item .in{font-weight:700} .pos-item .ip,.ip{color:var(--mute);font-size:14px;white-space:nowrap}
-.badge{position:absolute;top:-6px;left:-6px;background:var(--acc);color:#fff;border-radius:999px;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900}
+.xmark{color:#9fd8ff} .badge{position:absolute;top:-6px;left:-6px;background:var(--acc);color:#fff;border-radius:999px;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900}
 .pos-empty{color:var(--mute);text-align:center;padding:30px}
 .pos-bar{position:fixed;left:0;right:0;bottom:0;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
 .pos-bill{padding:6px 14px;display:flex;flex-direction:column;gap:12px}
@@ -342,7 +376,7 @@ const CSS = `
 .pos-round .rh{color:var(--mute);font-size:12.5px;padding:4px 0 6px;border-bottom:1px solid var(--line)}
 .pos-line{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)} .pos-line:last-child{border-bottom:0}
 .pos-line .ln{flex:1} .pos-line .lp{white-space:nowrap;font-weight:700} .pos-line.paid{opacity:.5}
-.lnote{color:#f8d6a0;font-size:13px} .lpaid{color:#7fd1a1;font-size:12.5px}
+.lnote{color:#f8d6a0;font-size:13px} .lext{color:#9fd8ff;font-size:13px;font-weight:600} .lpaid{color:#7fd1a1;font-size:12.5px}
 .pos-mini{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#2a1d1d;color:#ffb4b4;font-size:22px;font-weight:900}
 .pos-sheet-back{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}
 .pos-sheet{width:100%;max-height:88dvh;display:flex;flex-direction:column;background:#141c17;border-radius:20px 20px 0 0;border-top:1px solid var(--line)}
