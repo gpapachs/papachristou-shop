@@ -33,8 +33,8 @@ const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
 function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
-  const key = MODE === "counter" ? "pos_ui_c2" : "pos_ui_m2";
-  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "light" } : { ...UI_DEFAULT, theme: "ember", catColor: true };
+  const key = MODE === "counter" ? "pos_ui_c2" : "pos_ui_m3";
+  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "light" } : { ...UI_DEFAULT, theme: "light", catColor: true };
   const [ui, setUi] = useState(def);
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); if (v) setUi({ ...def, ...v }); } catch (e) {} }, []);
   const set = (patch) => setUi((u) => { const n = { ...u, ...patch }; try { localStorage.setItem(key, JSON.stringify(n)); } catch (e) {} return n; });
@@ -223,7 +223,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
           {tables.map((t) => {
             const o = openBy.get(t.id);
             return (
-              <button key={t.id} className={"pos-mt" + (o ? " busy" : "") + (t.shape === "round" ? " round" : "")} onClick={() => open(t)}
+              <button key={t.id} className={"pos-mt" + (o ? " busy st-" + (o.drafts ? "draft" : o.due > 0 ? "busy" : "paid") : "") + (t.shape === "round" ? " round" : "")} onClick={() => open(t)}
                 style={{ left: t.x * scale, top: t.y * scale, width: (t.w || 70) * scale, height: (t.h || 70) * scale, transform: t.rot ? `rotate(${t.rot}deg)` : undefined }}>
                 <span className="tn">{t.name}</span>
                 {o ? <span className="tt">{eur(o.due)} · {mins(o.opened_at)}′</span> : <span className="tm">{t.seats}</span>}
@@ -236,7 +236,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
           {tables.map((t) => {
             const o = openBy.get(t.id);
             return (
-              <button key={t.id} className={"pos-table" + (o ? " busy" : "")} onClick={() => open(t)}>
+              <button key={t.id} className={"pos-table" + (o ? " busy st-" + (o.drafts ? "draft" : o.due > 0 ? "busy" : "paid") : "")} onClick={() => open(t)}>
                 <span className="tn">{t.name}</span>
                 {o ? <><span className="tt">{eur(o.due)}</span><span className="tm">{mins(o.opened_at)}′{o.drafts ? ` · ${o.drafts} πρόχ.` : ""}</span></>
                    : <span className="tm">{t.seats} θέσεις</span>}
@@ -805,7 +805,7 @@ const CSS = `
 .pos.light .pos-toast{color:#fff;background:#2a1f17}
 .pos-items.catc .pos-tile{background:hsl(var(--h) 38% 15%);border-color:hsl(var(--h) 45% 28%)}
 .pos-items.catc .pos-tile .ip{color:hsl(var(--h) 60% 78%)}
-.pos.light .pos-items.catc .pos-tile{background:hsl(var(--h) 75% 95%);border-color:hsl(var(--h) 50% 78%)}
+.pos.light .pos-items.catc .pos-tile{background:hsl(var(--h) 70% 93%);border-color:hsl(var(--h) 55% 80%)} .pos.light .pos-items.catc .pos-tile .in{color:hsl(var(--h) 45% 22%)}
 .pos.light .pos-items.catc .pos-tile .ip{color:hsl(var(--h) 55% 32%)}
 .pos-chips button.sw{display:inline-flex;align-items:center;gap:6px}
 .pos-chips button.sw i{width:18px;height:18px;border-radius:50%;border:2px solid;display:inline-flex;align-items:center;justify-content:center} .pos-chips button.sw i b{width:7px;height:7px;border-radius:50%}
@@ -831,6 +831,10 @@ const CSS = `
 .pos-kp .kh{font-weight:800;color:var(--mute)} .pos-kp .kv{font-size:40px;font-weight:900;text-align:center;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--card)} .pos-kp .kv span{opacity:.35}
 .pos-kp .kg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .pos-kp .kg button{height:60px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:24px;font-weight:800} .pos-kp .kg button:active{background:var(--press);transform:scale(.96)}
 .pos-kp .ka{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+.pos.light .pos-table.st-busy,.pos.light .pos-mt.st-busy{background:#E1F5EE;border:2px solid #5DCAA5} .pos.light .st-busy .tn,.pos.light .st-busy .tt,.pos.light .st-busy .tm{color:#085041}
+.pos.light .pos-table.st-draft,.pos.light .pos-mt.st-draft{background:#FAEEDA;border:2px solid #EF9F27} .pos.light .st-draft .tn,.pos.light .st-draft .tt,.pos.light .st-draft .tm{color:#633806}
+.pos.light .pos-table.st-paid,.pos.light .pos-mt.st-paid{background:#E6F1FB;border:2px solid #85B7EB} .pos.light .st-paid .tn,.pos.light .st-paid .tt,.pos.light .st-paid .tm{color:#0C447C}
+.pos.light .pos-cats button.on,.pos.light .pos-tabs button.on{background:#2C2C2A;border-color:#2C2C2A;color:#fff}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 
