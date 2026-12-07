@@ -52,6 +52,18 @@ export default function PosSettings() {
         </div>
       </Card>
 
+      <Card title="Απόδειξη πελάτη (εκτύπωση από το ταμείο)" sub="Τυπώνεται στον προεπιλεγμένο εκτυπωτή μετά την πληρωμή, αν το ζητήσεις. Έχει ΜΑΡΚ και QR του myDATA.">
+        <div style={{ display: "grid", gap: 8 }}>
+          <label style={{ fontSize: 13 }}>Κεφαλίδα (μία γραμμή ανά στοιχείο — π.χ. επωνυμία, διεύθυνση, ΑΦΜ / ΔΟΥ, τηλέφωνο)</label>
+          <textarea className="adm-in" rows={4} defaultValue={d.pos.receipt_header || "ΨΗΤΟΠΩΛΕΙΟ ΠΑΠΑΧΡΗΣΤΟΥ\nΧατζηπέτρου & 25ης Μαρτίου, Τρίκαλα\nΤηλ. 2431 600753"} id="rcpt-h" />
+          <label style={{ fontSize: 13 }}>Υποσέλιδο</label>
+          <input className="adm-in" defaultValue={d.pos.receipt_footer || "Ευχαριστούμε!"} id="rcpt-f" />
+          <div><button className="adm-btn sm" onClick={async () => {
+            try { await api({ action: "save_pos", pos: { receipt_header: document.getElementById("rcpt-h").value, receipt_footer: document.getElementById("rcpt-f").value } }); toast("Αποθηκεύτηκε"); load(); } catch (e) { toast(e.message, "bad"); }
+          }}>Αποθήκευση</button></div>
+        </div>
+      </Card>
+
       <Card title="Εκτυπωτές & δρομολόγηση" sub="Κάθε είδος πάει στον εκτυπωτή που έχει τον κωδικό του· αλλιώς σε αυτόν που έχει την κατηγορία του· αλλιώς στον προεπιλεγμένο."
         right={<button className="adm-btn sm" onClick={() => setEdit({ name: "", host: "", port: 9100, categories: [], items: [], is_default: false, active: true })}>+ Εκτυπωτής</button>}>
         <div style={{ display: "grid", gap: 10 }}>
