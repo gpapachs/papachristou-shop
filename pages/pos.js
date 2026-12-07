@@ -1151,10 +1151,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
             <div className="mh">{payConf.t.table_name}{payConf.t.note ? " · " + payConf.t.note : ""} · {({ cash: "💶 Μετρητά", card: "💳 Κάρτα", iris: "📲 IRIS" })[payConf.payment]}</div>
             <div className="mt">{eur(payConf.t.total + (payConf.t.dsum || 0))}</div>
-            <div className="mt" style={{ fontSize: 26 }}>Εκτύπωση απόδειξης;</div>
+            <div className="mt" style={{ fontSize: 24 }}>Η απόδειξη εκδίδεται στο myDATA — να τυπωθεί και χαρτί;</div>
             <div className="rg-acts">
-              <button className="pos-btn big p-no" disabled={busy} onClick={() => payParked(payConf.t, payConf.payment, null, false)}>{busy ? "…" : "✕ Όχι"}</button>
-              <button className="pos-btn big p-yes" disabled={busy} onClick={() => payParked(payConf.t, payConf.payment, null, true)}>{busy ? "…" : "🧾 Ναι"}</button>
+              <button className="pos-btn big p-no" disabled={busy} onClick={() => payParked(payConf.t, payConf.payment, null, false)}>{busy ? "…" : "Έκδοση χωρίς χαρτί"}</button>
+              <button className="pos-btn big p-yes" disabled={busy} onClick={() => payParked(payConf.t, payConf.payment, null, true)}>{busy ? "…" : "🧾 Έκδοση + εκτύπωση"}</button>
             </div>
             <button className="pos-btn x-cancel" disabled={busy} onClick={() => setPayConf(null)}>Άκυρο</button>
           </div>
@@ -1260,10 +1260,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="pos-kpw">
           <div className="rg-modal">
             <div className="mh">Εξοφλήθηκε ✓ · {eur(askPrint.total)} · η απόδειξη εκδόθηκε στο myDATA</div>
-            <div className="mt" style={{ fontSize: 26 }}>Εκτύπωση απόδειξης;</div>
+            <div className="mt" style={{ fontSize: 24 }}>Η απόδειξη εκδίδεται στο myDATA — να τυπωθεί και χαρτί;</div>
             <div className="rg-acts">
-              <button className="pos-btn big p-no" onClick={() => printIt(false)}>✕ Όχι</button>
-              <button className="pos-btn big p-yes" onClick={() => printIt(true)}>🧾 Ναι</button>
+              <button className="pos-btn big p-no" onClick={() => printIt(false)}>Χωρίς χαρτί</button>
+              <button className="pos-btn big p-yes" onClick={() => printIt(true)}>🧾 Τύπωσε χαρτί</button>
             </div>
           </div>
         </div>
