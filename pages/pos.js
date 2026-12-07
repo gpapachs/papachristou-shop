@@ -729,6 +729,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [hist, setHist] = useState(null);   // παραγγελίες πακέτου ημέρας
   const [cx, setCx] = useState(null);
   const [payConf, setPayConf] = useState(null);
+  const [pane, setPane] = useState("menu"); // κινητό/tablet όρθιο: menu | order
   // καρτέλες εργασίας take away (ανοιχτές παραγγελίες σε αυτό το ταμείο) — όχι «σε αναμονή»
   const [wtabs, setWtabsS] = useState([]);
   const wtRef = useRef([]);
@@ -840,7 +841,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       const id = curRef.current;
       if (!id) throw new Error("Δεν υπάρχουν είδη.");
       const r = await api("checkout", { ticket_id: id, service, payment });
-      setPayFor(null);
+      setPayFor(null); setPane("menu");
       if (kind === "deliv") { if (!r.nothing) setAskPrint({ ticket_id: id, total: r.total, payment }); setCurId(null); loadFloor(); setBusy(false); return; }
       if (!r.nothing) setAskPrint({ ticket_id: id, total: r.total, payment });
       if (r.closed) { dropTab(id); setCurId(null); if (tab === "tables") setTab("tables"); } else if (r.view) setV(r.view);
@@ -850,7 +851,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   }
   async function register() { // διανομή: καταχώρηση χωρίς απόδειξη → στην κουζίνα και στην οθόνη διανομών
     setBusy(true);
-    try { await flush(); if (v.lines.some((l) => l.status === "draft")) await api("send", { ticket_id: curRef.current }); say("Καταχωρήθηκε ✓"); setCurId(null); loadFloor(); }
+    try { await flush(); if (v.lines.some((l) => l.status === "draft")) await api("send", { ticket_id: curRef.current }); say("Καταχωρήθηκε ✓"); setCurId(null); setPane("menu"); loadFloor(); }
     catch (e) { onErr(e); }
     setBusy(false);
   }
@@ -875,7 +876,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       await flush();
       const id = curRef.current;
       if (id && (note || (tk && tk.note))) await api("note", { ticket_id: id, note });
-      setHold(null);
+      setHold(null); setPane("menu");
       if (id) dropTab(id);
       pick(null);
       say("Σε αναμονή ⏸" + (note ? " · " + note : ""));
@@ -928,7 +929,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const st = (o) => (!o ? "free" : o.drafts ? "draft" : o.due > 0 ? "busy" : "paid");
 
   return (
-    <div className="rg">
+    <div className={"rg pane-" + pane}>
       <div className="rg-left">
         <div className="rg-modes">
           {[["deliv", "🛵 DELIVERY"], ["take", "🛍 TAKE AWAY"], ["tables", "🍽 ΤΡΑΠΕΖΙΑ"]].map(([k, l]) => (
@@ -1069,7 +1070,14 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         )}
       </div>
 
+      {!(showTables || (tab === "deliv" && !cur)) && (
+        <button className="rg-mbar" onClick={() => setPane("order")}>
+          <span>🧾 Παραγγελία{tk ? " · " + tk.table_name : ""}</span>
+          <b>{drafts.reduce((a, l) => a + l.qty, 0) + sent.reduce((a, l) => a + l.qty - l.paid_qty - l.comp_qty, 0)} τμχ · {eur(total)} ›</b>
+        </button>
+      )}
       <div className="rg-right">
+        <button className="rg-back" onClick={() => setPane("menu")}>‹ Κατάλογος</button>
         <div className="rg-oh">
           <b>{tk ? tk.table_name : tab === "deliv" ? "Διάλεξε παραγγελία" : tab === "tables" ? "Διάλεξε τραπέζι" : "Νέα παραγγελία"}</b>
           {tk && !tk.table_id && <button className="rg-edit" onClick={() => onPhone({ ...(tk.customer || {}), type: (tk.customer && tk.customer.type) || "delivery", ticket_id: tk.id })}>✎ {tk.customer ? "Στοιχεία πελάτη" : "Προσθήκη πελάτη"}</button>}
@@ -1569,7 +1577,31 @@ const CSS = `
 .rg-paygrid button{border:0;border-radius:18px;padding:28px 8px;font-size:20px;font-weight:900;color:#fff} .rg-paygrid button:active{transform:scale(.96)}
 .pay-cash{background:#1D9E75} .pay-card{background:#185FA5} .pay-iris{background:#534AB7}
 .pos-kpw:has(.rg-modal){align-items:center}
-@media (max-width:820px){.rg{grid-template-columns:1fr;height:auto;overflow:visible}.rg-right{position:sticky;bottom:0;max-height:55dvh}}
+.rg-mbar,.rg-back{display:none}
+@media (max-width:900px){
+ .rg{grid-template-columns:1fr;height:100dvh}
+ .rg-left{border-right:0;padding-bottom:76px}
+ .rg.pane-order .rg-left{display:none} .rg.pane-menu .rg-right{display:none}
+ .rg-right{height:100dvh}
+ .rg-mbar{display:flex;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;justify-content:space-between;align-items:center;gap:10px;border:0;border-radius:16px;padding:16px 18px;background:#1D9E75;color:#fff;font-size:16px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+ .rg.pane-order .rg-mbar{display:none}
+ .rg-back{display:block;margin:calc(8px + env(safe-area-inset-top)) 12px 0;align-self:flex-start;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:12px;padding:10px 14px;font-weight:800}
+ .rg-oh{padding-top:10px}
+ .rg-modes{gap:6px;padding:calc(6px + env(safe-area-inset-top)) 6px 6px}
+ .rg-modes button{padding:12px 4px;font-size:13px;border-radius:12px} .rg-modes .rg-out{width:40px;font-size:16px}
+ .rg-cats{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;padding:8px} .rg-cats button{min-height:48px;font-size:14px}
+ .pos-items.tiles{--tile:130px;gap:8px;padding:8px}
+ .dv-board{grid-template-columns:1fr;padding:8px}
+ .rg-l{grid-template-columns:minmax(0,1fr) auto 64px 32px;gap:6px} .rg-l .pos-step button{width:36px;height:36px}
+ .rg-total b{font-size:28px}
+ .rg-acts .pos-btn.big{padding:16px 6px;font-size:16px}
+ .rg-paygrid{grid-template-columns:1fr} .rg-paygrid button{padding:18px}
+ .rg-modal .mt{font-size:34px}
+ .pl-acts{grid-template-columns:1fr 1fr} .pl-acts.two{grid-template-columns:1fr}
+ .pl-row{padding:10px}
+ .cf-grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;padding:8px}
+}
+@media (max-width:420px){.rg-modes button{font-size:12px}.pos-items.tiles{--tile:110px}}
 .cfm-back{position:fixed;inset:0;z-index:70;background:rgba(20,16,30,.45);display:flex;align-items:center;justify-content:center;padding:16px;transition:padding .15s}
 .cfm-back.kb{align-items:flex-start;padding-top:calc(12px + env(safe-area-inset-top))}
 .cfm{width:min(760px,96vw);background:var(--card);color:var(--txt);border-radius:24px;padding:18px 20px;display:grid;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
