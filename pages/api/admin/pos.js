@@ -2,6 +2,7 @@ import { isAuthed } from "../../../lib/auth";
 import { db, getOrderSettings, saveOrderSettings } from "../../../lib/orders";
 import { getMenu } from "../../../lib/store";
 import { openOrderNotes } from "../../../lib/wrappPos";
+import * as W from "../../../lib/wrappPos";
 import { wrappIsStaging, wrappConfigured } from "../../../lib/wrapp";
 import { extrasGroups, saveExtrasGroups } from "../../../lib/pos";
 import { ticketPng, PRINT_DEFAULTS } from "../../../lib/ticketRender";
@@ -104,6 +105,14 @@ export default async function handler(req, res) {
       if (b.action === "retry_job") {
         await s.from("pos_print_jobs").update({ status: "queued", error: null }).eq("id", b.id);
         return res.json({ ok: true });
+      }
+      if (b.action === "pos_devices") {
+        try { return res.json({ devices: await W.posDevices() }); } catch (e) { return res.json({ devices: [], error: e.message }); }
+      }
+      if (b.action === "add_pos_device") {
+        if (!b.terminal_id) return res.status(400).json({ error: "Λείπει το Terminal ID." });
+        const d = await W.createPosDevice({ name: String(b.name || "Viva").slice(0, 60), pos_type: b.pos_type || "viva", terminal_id: String(b.terminal_id).trim(), merchant_id: String(b.merchant_id || "").trim() || undefined });
+        return res.json({ ok: true, device: d });
       }
       if (b.action === "save_pos") {
         const cfg = await getOrderSettings();

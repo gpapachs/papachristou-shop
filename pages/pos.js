@@ -19,6 +19,57 @@ async function api(action, body, method) {
   return j;
 }
 
+// ---------- πληρωμή με κάρτα σε τερματικό (Viva μέσω Wrapp): αναμονή ολοκλήρωσης ----------
+let TERM_SET = null;
+function waitTerminal(cartId, total) {
+  return new Promise((resolve) => (TERM_SET ? TERM_SET({ cartId, total, resolve, t0: Date.now() }) : resolve({ state: "failed" })));
+}
+// κλήση πληρωμής: αν η Wrapp στείλει το ποσό στο τερματικό, περιμένουμε την ολοκλήρωση
+async function payApi(action, body) {
+  const r = await api(action, body);
+  if (!r.pending) return r;
+  const fr = await waitTerminal(body.ticket_id, r.total);
+  if (fr.state === "done") return { ...fr, receipt: true, view: null };
+  throw new Error(fr.state === "aborted" ? "Η πληρωμή με κάρτα ακυρώθηκε — δεν κόπηκε απόδειξη." : "Η πληρωμή με κάρτα δεν ολοκληρώθηκε" + (fr.status ? " (" + fr.status + ")" : "") + ".");
+}
+function TerminalWait() {
+  const [t, setT] = useState(null);
+  const [, tick] = useState(0);
+  const [abortBusy, setAbortBusy] = useState(false);
+  useEffect(() => { TERM_SET = setT; return () => { TERM_SET = null; }; }, []);
+  useEffect(() => {
+    if (!t) return;
+    let alive = true;
+    const finish = (r) => { if (!alive) return; alive = false; setT(null); setAbortBusy(false); t.resolve(r); };
+    const poll = async () => {
+      try {
+        const r = await api("pay-status", { ticket_id: t.cartId });
+        if (r.state === "done" || r.state === "failed") finish(r);
+        else if (r.state === "none") finish({ state: "failed", status: "η αναμονή έκλεισε" });
+      } catch (e) { if (e.gone) finish({ state: "failed" }); }
+    };
+    const iv = setInterval(() => { poll(); tick((x) => x + 1); }, 2000);
+    t.finish = finish;
+    return () => { alive = false; clearInterval(iv); };
+  }, [t]);
+  if (!t) return null;
+  const secs = Math.round((Date.now() - t.t0) / 1000);
+  return (
+    <div className="pos-kpw" style={{ zIndex: 90, alignItems: "center" }}>
+      <div className="rg-modal term">
+        <div className="mh">💳 Πληρωμή με κάρτα</div>
+        <div className="mt">{eur(t.total)}</div>
+        <div className="term-wait"><span className="term-dot" /> Περιμένω τον πελάτη στο τερματικό… {secs}″</div>
+        <button className="pos-btn big x-cancel" disabled={abortBusy} onClick={async () => {
+          setAbortBusy(true);
+          try { const r = await api("pay-abort", { ticket_id: t.cartId }); if (t.finish) t.finish(r.paid ? { ...r, state: "done" } : { state: "aborted" }); }
+          catch (e) { setAbortBusy(false); }
+        }}>{abortBusy ? "Ακύρωση…" : "✕ Ακύρωση πληρωμής"}</button>
+      </div>
+    </div>
+  );
+}
+
 // Ρυθμίσεις εμφάνισης ανά συσκευή (αποθηκεύονται στη συσκευή)
 // Χρωματικά θέματα (κλάση th-<κλειδί> στο .pos)
 const THEMES = [
@@ -152,6 +203,7 @@ function Pos() {
       {user && MODE === "counter" && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
       {phoneForm && MODE === "counter" && <CustomerForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onSaved={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onErr={onErr} />}
       {phoneForm && MODE !== "counter" && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); if (MODE === "counter") setExt({ id, tab: "deliv" }); else setTicketId(id); }} onErr={onErr} />}
+      {user && <TerminalWait />}
       {toast && <div className={"pos-toast" + (toast.bad ? " bad" : "")}>{toast.m}</div>}
       <style jsx global>{CSS}</style>
     </div>
@@ -673,11 +725,11 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
           const body = partial
             ? { ticket_id: id, payment: sheet.payment, sel: open.filter((l) => sheet.sel[l.id] > 0).map((l) => ({ line_id: l.id, qty: sheet.sel[l.id] })) }
             : { ticket_id: id, payment: sheet.payment, all: true };
-          const r = await api("pay", body);
-          if (!r.verified) say("⚠ Η απόδειξη βγήκε αλλά δεν επιβεβαιώθηκε το κλείσιμο δελτίων — ενημέρωσε τον διαχειριστή.", true);
+          const r = await payApi("pay", body);
+          if (r.verified === false) say("⚠ Η απόδειξη βγήκε αλλά δεν επιβεβαιώθηκε το κλείσιμο δελτίων — ενημέρωσε τον διαχειριστή.", true);
           else say(`Απόδειξη ${eur(r.total)} ✓`);
           setSheet(null);
-          if (r.closed) onBack(); else setV(r.view);
+          if (r.closed) onBack(); else if (r.view) setV(r.view); else reload();
         }
         return (
           <Sheet title="Πληρωμή" onClose={() => setSheet(null)}>
@@ -843,11 +895,12 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       await flush();
       const id = curRef.current;
       if (!id) throw new Error("Δεν υπάρχουν είδη.");
-      const r = await api("checkout", { ticket_id: id, service, payment });
-      setPayFor(null); setPane("menu");
+      setPayFor(null);
+      const r = await payApi("checkout", { ticket_id: id, service, payment });
+      setPane("menu");
       if (kind === "deliv") { if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment }); setCurId(null); loadFloor(); setBusy(false); return; }
       if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
-      if (r.closed) { dropTab(id); setCurId(null); if (tab === "tables") setTab("tables"); } else if (r.view) setV(r.view);
+      if (r.closed) { dropTab(id); setCurId(null); if (tab === "tables") setTab("tables"); } else if (r.view) setV(r.view); else reload();
       loadFloor();
     } catch (e) { onErr(e); }
     setBusy(false);
@@ -863,7 +916,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     setBusy(true);
     try {
       if (curRef.current === t.id) await flush();
-      const r = await api("dispatch", { ticket_id: t.id, payment });
+      setDisp(null);
+      const r = await payApi("dispatch", { ticket_id: t.id, payment });
       setDisp(null);
       if (r.receipt) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
       else say(t.customer && t.customer.type === "pickup" ? "Παραδόθηκε ✓" : "Στάλθηκε στον διανομέα 🛵");
@@ -900,7 +954,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   async function payParked(t, payment, service, printYes) {
     setBusy(true);
     try {
-      const r = await api("checkout", { ticket_id: t.id, service, payment });
+      setPayConf(null);
+      const r = await payApi("checkout", { ticket_id: t.id, service, payment });
       setPayConf(null); setPendList(false); dropTab(t.id);
       if (!r.nothing && printYes) { await api("print-receipt", { ticket_id: r.ticket_no }); say("Πληρώθηκε ✓ · τυπώνεται η απόδειξη 🧾"); }
       else if (!r.nothing) say("Πληρώθηκε ✓ " + eur(r.total));
@@ -1690,6 +1745,8 @@ const CSS = `
 .rg-strip button.wtab.on{background:#E1F5EE;border:2px solid #5DCAA5;border-bottom:4px solid #1D9E75;color:#085041}
 .x-cancel{background:#F7C1C1 !important;color:#791F1F !important;border:0 !important;font-weight:800}
 .p-yes{background:#1D9E75 !important;color:#fff !important;font-size:20px !important} .p-no{background:#E24B4A !important;color:#fff !important;font-size:20px !important}
+.rg-modal.term{text-align:center} .term-wait{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;color:var(--mute)}
+.term-dot{width:14px;height:14px;border-radius:50%;background:#378ADD;animation:termp 1s ease-in-out infinite} @keyframes termp{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 
 .rg-themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}

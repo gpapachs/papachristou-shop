@@ -52,6 +52,8 @@ export default async function handler(req, res) {
       case "history": return res.json({ list: await POS.counterHistory() });
       case "cancel-order": return res.json(await POS.cancelCounterOrder(Number(b.ticket_id), b.reason, who));
       case "reopen": return res.json(await POS.reopenCounter(Number(b.ticket_id), who));
+      case "pay-status": { const r = await POS.payStatus(CID(b.ticket_id), who); return res.json(r); }
+      case "pay-abort": { const r = await POS.payAbort(CID(b.ticket_id), who); return res.json(r); }
       case "print-receipt": return res.json(await POS.printReceipt(Number(b.ticket_id), who));
       case "void": await POS.voidTicket(CID(b.ticket_id), who); return res.json({ ok: true });
       case "close": await POS.closeTicket(CID(b.ticket_id), who); return res.json({ ok: true });

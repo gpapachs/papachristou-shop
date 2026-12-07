@@ -52,6 +52,8 @@ export default function PosSettings() {
         </div>
       </Card>
 
+      <TerminalsCard d={d} load={load} toast={toast} />
+
       <Card title="Απόδειξη πελάτη (εκτύπωση από το ταμείο)" sub="Τυπώνεται στον προεπιλεγμένο εκτυπωτή μετά την πληρωμή, αν το ζητήσεις. Έχει ΜΑΡΚ και QR του myDATA.">
         <div style={{ display: "grid", gap: 8 }}>
           <label style={{ fontSize: 13 }}>Κεφαλίδα (μία γραμμή ανά στοιχείο — π.χ. επωνυμία, διεύθυνση, ΑΦΜ / ΔΟΥ, τηλέφωνο)</label>
@@ -274,5 +276,50 @@ export default function PosSettings() {
           </div>)) : <div style={{ color: "var(--a-mute)" }}>Καμία.</div>}
       </Card>
     </div>
+  );
+}
+
+
+// Τερματικά καρτών (Viva κ.ά.) συνδεδεμένα μέσω Wrapp: η πληρωμή με κάρτα στέλνει το ποσό στο τερματικό
+function TerminalsCard({ d, load, toast }) {
+  const [devs, setDevs] = useState(null);
+  const [err, setErr] = useState("");
+  const [f, setF] = useState({ name: "Viva ταμείο", terminal_id: "", merchant_id: "" });
+  const [busy, setBusy] = useState(false);
+  async function fetchDevs() { setErr(""); try { const j = await api({ action: "pos_devices" }); setDevs(j.devices || []); if (j.error) setErr(j.error); } catch (e) { setErr(e.message); } }
+  useEffect(() => { fetchDevs(); }, []);
+  const cur = d.pos.card_device || "";
+  return (
+    <Card title="Τερματικά καρτών (Viva μέσω Wrapp)" sub="Με «Κάρτα» στο ταμείο/κινητό το ποσό πάει αυτόματα στο τερματικό· η απόδειξη ολοκληρώνεται μόλις πληρωθεί.">
+      <div style={{ display: "grid", gap: 10, fontSize: 14 }}>
+        {err && <div style={{ color: "#b91c1c" }}>Wrapp: {err}</div>}
+        {devs === null ? <div>Φόρτωση…</div> : !devs.length ? <div style={{ opacity: .75 }}>Δεν υπάρχει δηλωμένο τερματικό στη Wrapp.</div> : (
+          <div style={{ display: "grid", gap: 6 }}>
+            {devs.map((x) => (
+              <label key={x.id} style={{ display: "flex", gap: 8, alignItems: "center", border: "1px solid var(--a-line, #e5e7eb)", borderRadius: 10, padding: 8 }}>
+                <input type="radio" name="carddev" checked={cur === x.id} onChange={async () => { try { await api({ action: "save_pos", pos: { card_device: x.id } }); toast("Προεπιλεγμένο τερματικό: " + x.name); load(); } catch (e) { toast(e.message, "bad"); } }} />
+                <span><b>{x.name}</b> · Terminal {x.terminal_id}{x.merchant_id ? " · Merchant " + x.merchant_id : ""}{x.pos_type ? " · " + x.pos_type : ""}</span>
+              </label>
+            ))}
+            <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
+              <input type="radio" name="carddev" checked={!cur} onChange={async () => { await api({ action: "save_pos", pos: { card_device: null } }); load(); }} /> Χωρίς τερματικό (η κάρτα καταγράφεται χωρίς σύνδεση)
+            </label>
+          </div>
+        )}
+        <details>
+          <summary style={{ cursor: "pointer" }}>+ Δήλωση τερματικού Viva στη Wrapp</summary>
+          <div style={{ display: "grid", gap: 8, marginTop: 8, maxWidth: 420 }}>
+            <input className="adm-in" placeholder="Όνομα (π.χ. Viva ταμείο)" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+            <input className="adm-in" placeholder="Terminal ID (από την εφαρμογή/λογαριασμό Viva)" value={f.terminal_id} onChange={(e) => setF({ ...f, terminal_id: e.target.value })} />
+            <input className="adm-in" placeholder="Merchant ID (Viva)" value={f.merchant_id} onChange={(e) => setF({ ...f, merchant_id: e.target.value })} />
+            <button className="adm-btn sm" style={{ justifySelf: "start" }} disabled={busy || !f.terminal_id || !f.merchant_id} onClick={async () => {
+              setBusy(true);
+              try { await api({ action: "add_pos_device", ...f, pos_type: "viva" }); toast("Δηλώθηκε στη Wrapp"); await fetchDevs(); } catch (e) { toast(e.message, "bad"); }
+              setBusy(false);
+            }}>Δήλωση</button>
+          </div>
+        </details>
+      </div>
+    </Card>
   );
 }
