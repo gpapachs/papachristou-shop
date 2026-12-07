@@ -306,6 +306,10 @@ function TerminalsCard({ d, load, toast }) {
             </label>
           </div>
         )}
+        {cur && <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
+          <input type="checkbox" checked={!!d.pos.iris_terminal} onChange={async (e) => { try { await api({ action: "save_pos", pos: { iris_terminal: e.target.checked } }); load(); } catch (er) { toast(er.message, "bad"); } }} />
+          <span>Και το <b>IRIS</b> μέσω τερματικού (ο πελάτης σκανάρει QR στο τερματικό Viva) <span style={{ opacity: .65 }}>— δοκιμαστικό</span></span>
+        </label>}
         <details>
           <summary style={{ cursor: "pointer" }}>+ Δήλωση τερματικού Viva στη Wrapp</summary>
           <div style={{ display: "grid", gap: 8, marginTop: 8, maxWidth: 420 }}>

@@ -21,16 +21,17 @@ async function api(action, body, method) {
 
 // ---------- πληρωμή με κάρτα σε τερματικό (Viva μέσω Wrapp): αναμονή ολοκλήρωσης ----------
 let TERM_SET = null;
-function waitTerminal(cartId, total) {
-  return new Promise((resolve) => (TERM_SET ? TERM_SET({ cartId, total, resolve, t0: Date.now() }) : resolve({ state: "failed" })));
+function waitTerminal(cartId, total, payment) {
+  return new Promise((resolve) => (TERM_SET ? TERM_SET({ cartId, total, payment, resolve, t0: Date.now() }) : resolve({ state: "failed" })));
 }
 // κλήση πληρωμής: αν η Wrapp στείλει το ποσό στο τερματικό, περιμένουμε την ολοκλήρωση
 async function payApi(action, body) {
   const r = await api(action, body);
   if (!r.pending) return r;
-  const fr = await waitTerminal(body.ticket_id, r.total);
+  const fr = await waitTerminal(body.ticket_id, r.total, body.payment);
   if (fr.state === "done") return { ...fr, receipt: true, view: null };
-  throw Object.assign(new Error(fr.state === "aborted" ? "Η πληρωμή με κάρτα ακυρώθηκε — δεν κόπηκε απόδειξη." : "Η πληρωμή με κάρτα δεν ολοκληρώθηκε" + (fr.status ? " (" + fr.status + ")" : "") + " — δεν κόπηκε απόδειξη."), { cardFail: true });
+  const how = body.payment === "iris" ? "IRIS" : "κάρτα";
+  throw Object.assign(new Error(fr.state === "aborted" ? `Η πληρωμή με ${how} ακυρώθηκε — δεν κόπηκε απόδειξη.` : `Η πληρωμή με ${how} δεν ολοκληρώθηκε` + (fr.status ? " (" + fr.status + ")" : "") + " — δεν κόπηκε απόδειξη."), { cardFail: true });
 }
 function TerminalWait() {
   const [t, setT] = useState(null);
@@ -57,9 +58,9 @@ function TerminalWait() {
   return (
     <div className="pos-kpw" style={{ zIndex: 90, alignItems: "center" }}>
       <div className="rg-modal term">
-        <div className="mh">💳 Πληρωμή με κάρτα</div>
+        <div className="mh">{t.payment === "iris" ? "📲 Πληρωμή IRIS" : "💳 Πληρωμή με κάρτα"}</div>
         <div className="mt">{eur(t.total)}</div>
-        <div className="term-wait"><span className="term-dot" /> Περιμένω τον πελάτη στο τερματικό… {secs}″</div>
+        <div className="term-wait"><span className="term-dot" /> {t.payment === "iris" ? "Ο πελάτης σκανάρει το QR στο τερματικό…" : "Περιμένω τον πελάτη στο τερματικό…"} {secs}″</div>
         <button className="pos-btn big x-cancel" disabled={abortBusy} onClick={async () => {
           setAbortBusy(true);
           try { const r = await api("pay-abort", { ticket_id: t.cartId }); if (t.finish) t.finish(r.paid ? { ...r, state: "done" } : { state: "aborted" }); }
@@ -1298,10 +1299,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       {cardFail && (
         <div className="pos-kpw" style={{ zIndex: 80, alignItems: "center" }}>
           <div className="rg-modal">
-            <div className="mh">💳 {cardFail.msg}</div>
+            <div className="mh">⚠ {cardFail.msg}</div>
             <div className="mt" style={{ fontSize: 22 }}>Τι θέλεις να κάνεις;</div>
             <div className="rg-paygrid">
-              {PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => { const f = cardFail; setCardFail(null); f.retry(k); }}>{k === "card" ? "🔁 Ξανά κάρτα" : l}</button>)}
+              {PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => { const f = cardFail; setCardFail(null); f.retry(k); }}>{l}</button>)}
             </div>
             {!v.lines.some((l) => l.status === "sent") && cardFail.cartId === curRef.current && (
               <button className="pos-btn big x-cancel" disabled={busy} onClick={async () => {
