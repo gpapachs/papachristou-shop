@@ -878,7 +878,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     setBusy(true);
     try {
       if (act === "reopen") { await api("reopen", { ticket_id: t.id }); setHist(null); await pick(t.id, "take"); }
-      else if (act === "cancel") { await api("cancel-order", { ticket_id: t.id, reason: "Ακύρωση παραγγελίας" }); setCx(null); say("Ακυρώθηκε"); await openHist(); }
+      else if (act === "cancel") { const r = await api("cancel-order", { ticket_id: t.id, reason: "Ακύρωση παραγγελίας" }); setCx(null); say(r.credits && r.credits.length ? "Ακυρώθηκε με πιστωτικό ✓" : "Ακυρώθηκε"); await openHist(); }
       else if (act === "print") { await api("print-receipt", { ticket_id: t.id }); say("Τυπώνεται η απόδειξη 🧾"); }
       loadFloor();
     } catch (e) { onErr(e); }
@@ -1148,7 +1148,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                       <div><b>{t.table_name}</b>{t.note ? <b className="pl-note"> · {t.note}</b> : null} <span className="pos-sub">· {new Date(t.opened_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })} · {t.waiter}</span></div>
                       <div className="pl-items">{t.items.map((x) => `${x.qty}× ${x.name}${x.extras.length ? " (" + x.extras.join(", ") + ")" : ""}`).join(" · ") || "—"}</div>
                       <div className="pl-st">
-                        {voided ? <span className="b-due">ΑΚΥΡΩΘΗΚΕ</span>
+                        {voided ? <><span className="b-due">ΑΚΥΡΩΘΗΚΕ</span>{(t.credits || []).map((c, i) => <span key={i} className="b-out">ΠΙΣΤΩΤΙΚΟ · {eur(c.total)}{c.mark ? " · ΜΑΡΚ " + c.mark : ""}</span>)}</>
                           : rc ? t.receipts.map((r, i) => <span key={i} className="b-paid">🧾 ΑΠΟΔΕΙΞΗ · {({ cash: "Μετρητά", card: "Κάρτα", iris: "IRIS" })[r.payment] || r.payment} · {eur(r.total)}{r.mark ? " · ΜΑΡΚ " + r.mark : ""}</span>)
                           : <span className="b-new">ΧΩΡΙΣ ΑΠΟΔΕΙΞΗ{t.status === "open" ? " · ανοιχτή" : ""}</span>}
                       </div>
@@ -1158,7 +1158,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                       <div className="pl-acts two">
                         {rc ? <>
                           <button className="pos-btn ghost" disabled={busy} onClick={() => histAct(t, "print")}>🧾 Επανεκτύπωση</button>
-                          <span className="pos-sub" style={{ alignSelf: "center" }}>Ακύρωση με κομμένη απόδειξη: χρειάζεται πιστωτικό (11.4)</span>
+                          <button className={"pos-btn " + (cx === t.id ? "danger" : "ghost")} disabled={busy} onClick={() => (cx === t.id ? histAct(t, "cancel") : (setCx(t.id), setTimeout(() => setCx(null), 3500)))}>{busy && cx === t.id ? "…" : cx === t.id ? "Πάτα ξανά — έκδοση πιστωτικού" : "✕ Ακύρωση με πιστωτικό"}</button>
                         </> : <>
                           <button className="pos-btn ghost" disabled={busy} onClick={() => histAct(t, "reopen")}>↩ Επαναφορά / τροποποίηση</button>
                           <button className={"pos-btn " + (cx === t.id ? "danger" : "ghost")} disabled={busy} onClick={() => (cx === t.id ? histAct(t, "cancel") : (setCx(t.id), setTimeout(() => setCx(null), 3500)))}>{cx === t.id ? "Πάτα ξανά για ακύρωση" : "✕ Ακύρωση"}</button>
