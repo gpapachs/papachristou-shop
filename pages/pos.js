@@ -724,6 +724,7 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
   const [disp, setDisp] = useState(null);         // διανομή: { t } → παράθυρο «κοπή απόδειξης;»
   const [openCards, setOpenCards] = useState({});
   const [pendList, setPendList] = useState(false); // λίστα παραγγελιών σε αναμονή
+  const [hold, setHold] = useState(null);          // παράθυρο «σε αναμονή» με σχόλιο: { note }
   const [busy, setBusy] = useState(false);
   const pend = useRef(new Map()), pq = useRef(new Map()), flushT = useRef(null), flushing = useRef(null), creating = useRef(null);
   const [, tick] = useState(0);
@@ -856,6 +857,19 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
     } catch (e) { onErr(e); }
     setBusy(false);
   }
+  async function doHold() {
+    const note = (hold && hold.note) || "";
+    setBusy(true);
+    try {
+      await flush();
+      const id = curRef.current;
+      if (id && (note || (tk && tk.note))) await api("note", { ticket_id: id, note });
+      setHold(null);
+      pick(null);
+      say("Σε αναμονή ⏸" + (note ? " · " + note : ""));
+    } catch (e) { onErr(e); }
+    setBusy(false);
+  }
   async function payParked(t, payment) {
     setBusy(true);
     try {
@@ -906,7 +920,7 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
           </>}
           {tab === "take" && <>
             <button className={"add" + (!cur ? " on" : "")} onClick={() => pick(null)}>＋ Νέα παραγγελία</button>
-            <button className="hold" disabled={!v.lines.length} onClick={() => { pick(null); say("Σε αναμονή ⏸"); }}>⏸ Σε αναμονή</button>
+            <button className="hold" disabled={!v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ Σε αναμονή</button>
             <button className={"pend" + (parked.length ? " has" : "")} onClick={() => setPendList(true)}>📋 Εκκρεμότητες{parked.length ? <i>{parked.length}</i> : null}</button>
             {cur && tk && <span className="rg-curlbl">Τρέχουσα: <b>{tk.table_name}</b></span>}
           </>}
@@ -1067,9 +1081,10 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
               </div>
             </>
           ) : (
-            <div className="rg-acts">
-              <button className="pos-btn big rg-pack" disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ" })}>🛍 ΠΑΚΕΤΟ</button>
-              <button className="pos-btn big rg-hand" disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ" })}>🤲 ΣΤΟ ΧΕΡΙ</button>
+            <div className="rg-acts three">
+              <button className="pos-btn big rg-hold" disabled={busy || !v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ ΑΝΑΜΟΝΗ</button>
+              <button className="pos-btn big rg-pack" disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ · τυπώνεται παραγγελία" })}>🛍 ΠΑΚΕΤΟ</button>
+              <button className="pos-btn big rg-hand" disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ · χωρίς χαρτί" })}>🤲 ΣΤΟ ΧΕΡΙ</button>
             </div>
           )}
         </div>
@@ -1087,6 +1102,22 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
           </div>
         </div>
       )}
+      {hold && (
+        <div className="pos-kpw" onClick={() => !busy && setHold(null)}>
+          <div className="rg-modal hold-m" onClick={(e) => e.stopPropagation()}>
+            <div className="mh">⏸ Σε αναμονή · {tk ? tk.table_name : "νέα παραγγελία"}</div>
+            <label className="cfm-f on"><span>📝 Σχόλιο (π.χ. όνομα πελάτη) — τυπώνεται στο χαρτί της παραγγελίας</span>
+              <input autoFocus inputMode="none" value={hold.note} onChange={(e) => setHold({ note: e.target.value })} onKeyDown={(e) => e.key === "Enter" && doHold()} placeholder="προαιρετικό" /></label>
+            <div className="rg-acts">
+              <button className="pos-btn big ghost" disabled={busy} onClick={() => setHold(null)}>Άκυρο</button>
+              <button className="pos-btn big rg-hold" disabled={busy} onClick={doHold}>{busy ? "…" : "⏸ Σε αναμονή"}</button>
+            </div>
+          </div>
+          <div onClick={(e) => e.stopPropagation()} className="osk-wrap">
+            <Osk startUpper value={hold.note} onChange={(val) => setHold({ note: val })} onOk={doHold} onClose={() => {}} />
+          </div>
+        </div>
+      )}
       {pendList && (
         <div className="pos-kpw" onClick={() => !busy && setPendList(false)}>
           <div className="rg-modal pl" onClick={(e) => e.stopPropagation()}>
@@ -1096,7 +1127,7 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
               {parked.slice().sort((a, b) => new Date(a.opened_at) - new Date(b.opened_at)).map((t) => (
                 <div key={t.id} className="pl-row">
                   <div className="pl-info">
-                    <div><b>{t.table_name}</b> <span className="pos-sub">· {mins(t.opened_at)}′ · {t.waiter}</span></div>
+                    <div><b>{t.table_name}</b>{t.note ? <b className="pl-note"> · {t.note}</b> : null} <span className="pos-sub">· {mins(t.opened_at)}′ · {t.waiter}</span></div>
                     <div className="pl-items">{(t.items || []).map((x) => `${x.qty}× ${x.name}${x.extras && x.extras.length ? " (" + x.extras.join(", ") + ")" : ""}`).join(" · ") || "χωρίς είδη"}</div>
                   </div>
                   <b className="pl-tot">{eur(t.total + (t.dsum || 0))}</b>
@@ -1499,6 +1530,8 @@ const CSS = `
 .pl-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;border:2px solid var(--line);border-radius:16px;padding:12px 14px;background:var(--card)}
 .pl-items{font-size:14px;color:var(--mute);margin-top:2px} .pl-tot{font-size:22px;font-weight:900}
 .pl-acts{grid-column:1/-1;display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:8px} .pl-acts .pos-btn{padding:14px 6px;font-weight:900;color:#fff} .pl-acts .pos-btn.ghost{color:var(--txt)}
+.rg-acts.three{grid-template-columns:.8fr 1fr 1fr} .rg-hold{background:#EF9F27 !important;color:#412402 !important}
+.rg-modal.hold-m{align-self:flex-start;margin-top:calc(40px + env(safe-area-inset-top))} .pl-note{color:#854F0B}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 

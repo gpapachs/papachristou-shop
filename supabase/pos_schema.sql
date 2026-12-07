@@ -112,3 +112,4 @@ where not exists (select 1 from public.pos_printers);
 -- Διανομές: στάδιο παραγγελίας (new = στην κουζίνα, out = στον διανομέα / παραδόθηκε)
 alter table public.pos_tickets add column if not exists stage text not null default 'new';
 alter table public.pos_tickets add column if not exists dispatched_at timestamptz;
+alter table public.pos_tickets add column if not exists note text; -- σχόλιο αναμονής (π.χ. όνομα πελάτη) — τυπώνεται στο δελτίο
