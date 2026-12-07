@@ -4,6 +4,7 @@ import { allow } from "../../../lib/ratelimit";
 
 // API του POS (σερβιτόροι). Όλες οι κινήσεις περνούν από εδώ με τον χρήστη του cookie pos_auth.
 const PAYS = ["cash", "card", "iris"];
+const CID = (x) => { const v = String(x || ""); if (!/^[0-9a-f-]{36}$/i.test(v)) throw Object.assign(new Error("Η παραγγελία δεν είναι πια ανοιχτή."), { gone: true }); return v; };
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -34,31 +35,31 @@ export default async function handler(req, res) {
         if (b.call_id) await POS.markCall(Number(b.call_id), id);
         return res.json({ ticket_id: id });
       }
-      case "customer": { await POS.updateCustomer(Number(b.ticket_id), b.customer, who); return res.json(await POS.ticketView(Number(b.ticket_id))); }
+      case "customer": { await POS.updateCustomer(CID(b.ticket_id), b.customer, who); return res.json(await POS.ticketView(CID(b.ticket_id))); }
       case "calls": return res.json({ calls: await POS.recentCalls() });
       case "caller": return res.json(await POS.lookupCaller(String(q.number || b.number || "")));
       case "call-done": await POS.markCall(Number(b.id)); return res.json({ ok: true });
-      case "ticket": return res.json(await POS.ticketView(Number(q.id || b.id)));
-      case "add": await POS.addDraft(Number(b.ticket_id), { itemId: b.item_id, qty: Number(b.qty) || 1, notes: b.notes, extras: b.extras }, who); return res.json(await POS.ticketView(Number(b.ticket_id)));
-      case "clear": await POS.clearDrafts(Number(b.ticket_id)); return res.json(await POS.ticketView(Number(b.ticket_id)));
-      case "draft": await POS.updateDraft(Number(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes }); return res.json(await POS.ticketView(Number(b.ticket_id)));
-      case "send": { const r = await POS.sendRound(Number(b.ticket_id), who); return res.json({ ...r, view: await POS.ticketView(Number(b.ticket_id)) }); }
-      case "cancel": await POS.cancelQty(Number(b.line_id), Number(b.qty) || 1, b.reason, who); return res.json(await POS.ticketView(Number(b.ticket_id)));
-      case "pay": { const r = await POS.pay(Number(b.ticket_id), { sel: b.sel, all: !!b.all, payment: PAYS.includes(b.payment) ? b.payment : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(Number(b.ticket_id)) }); }
-      case "checkout": { const r = await POS.checkout(Number(b.ticket_id), { service: b.service === "hand" ? "ΣΤΟ ΧΕΡΙ" : b.service === "pack" ? "ΠΑΚΕΤΟ" : null, payment: PAYS.includes(b.payment) ? b.payment : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(Number(b.ticket_id)) }); }
-      case "dispatch": { const r = await POS.dispatch(Number(b.ticket_id), { payment: PAYS.includes(b.payment) ? b.payment : null }, who); return res.json(r); }
-      case "note": { await POS.setNote(Number(b.ticket_id), b.note, who); return res.json(await POS.ticketView(Number(b.ticket_id))); }
+      case "ticket": return res.json(await POS.ticketView(CID(q.id || b.id)));
+      case "add": await POS.addDraft(CID(b.ticket_id), { itemId: b.item_id, qty: Number(b.qty) || 1, notes: b.notes, extras: b.extras }, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
+      case "clear": await POS.clearDrafts(CID(b.ticket_id)); return res.json(await POS.ticketView(CID(b.ticket_id)));
+      case "draft": await POS.updateDraft(CID(b.ticket_id), String(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes }); return res.json(await POS.ticketView(CID(b.ticket_id)));
+      case "send": { const r = await POS.sendRound(CID(b.ticket_id), who); return res.json({ ...r, view: await POS.ticketView(CID(b.ticket_id)) }); }
+      case "cancel": await POS.cancelQty(CID(b.ticket_id), String(b.line_id), Number(b.qty) || 1, b.reason, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
+      case "pay": { const r = await POS.pay(CID(b.ticket_id), { sel: b.sel, all: !!b.all, payment: PAYS.includes(b.payment) ? b.payment : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(CID(b.ticket_id)) }); }
+      case "checkout": { const r = await POS.checkout(CID(b.ticket_id), { service: b.service === "hand" ? "ΣΤΟ ΧΕΡΙ" : b.service === "pack" ? "ΠΑΚΕΤΟ" : null, payment: PAYS.includes(b.payment) ? b.payment : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(CID(b.ticket_id)) }); }
+      case "dispatch": { const r = await POS.dispatch(CID(b.ticket_id), { payment: PAYS.includes(b.payment) ? b.payment : null }, who); return res.json(r); }
+      case "note": { await POS.setNote(CID(b.ticket_id), b.note, who); return res.json(await POS.ticketView(CID(b.ticket_id))); }
       case "history": return res.json({ list: await POS.counterHistory() });
       case "cancel-order": return res.json(await POS.cancelCounterOrder(Number(b.ticket_id), b.reason, who));
       case "reopen": return res.json(await POS.reopenCounter(Number(b.ticket_id), who));
       case "print-receipt": return res.json(await POS.printReceipt(Number(b.ticket_id), who));
-      case "void": await POS.voidTicket(Number(b.ticket_id), who); return res.json({ ok: true });
-      case "close": await POS.closeTicket(Number(b.ticket_id), who); return res.json({ ok: true });
+      case "void": await POS.voidTicket(CID(b.ticket_id), who); return res.json({ ok: true });
+      case "close": await POS.closeTicket(CID(b.ticket_id), who); return res.json({ ok: true });
       case "open-notes": if (who.role !== "admin") return res.status(403).json({ error: "Μόνο διαχειριστές." }); return res.json({ notes: await POS.openNotes() });
       default: return res.status(404).json({ error: "Άγνωστη ενέργεια." });
     }
   } catch (e) {
     console.error("pos", action, e.message);
-    return res.status(400).json({ error: e.message });
+    return res.status(e.gone ? 410 : 400).json({ error: e.message, gone: !!e.gone });
   }
 }

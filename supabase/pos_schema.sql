@@ -113,3 +113,23 @@ where not exists (select 1 from public.pos_printers);
 alter table public.pos_tickets add column if not exists stage text not null default 'new';
 alter table public.pos_tickets add column if not exists dispatched_at timestamptz;
 alter table public.pos_tickets add column if not exists note text; -- σχόλιο αναμονής (π.χ. όνομα πελάτη) — τυπώνεται στο δελτίο
+
+-- ============ Ανοιχτές παραγγελίες = καλάθια (uuid, χωρίς αρίθμηση) ============
+-- Ό,τι δεν έχει πληρωθεί ζει εδώ. pos_tickets γράφεται μόνο όταν κάτι πάει στην κουζίνα ή πληρώνεται,
+-- pos_lines μόνο στην πληρωμή. Το καλάθι σβήνεται όταν κλείσει η παραγγελία.
+create table if not exists public.pos_carts (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null default 'table' check (kind in ('table','counter','phone')),
+  table_id bigint references public.res_tables(id),
+  label text, note text, customer jsonb,
+  stage text not null default 'new', dispatched_at timestamptz,
+  waiter text, opened_at timestamptz not null default now(),
+  items jsonb not null default '[]'::jsonb,   -- [{k,item_id,category_id,name,qty,price_cents,vat,notes,extras,status:draft|sent,round_id,paid_qty,comp_qty,by,at}]
+  ver integer not null default 0,
+  ticket_id bigint references public.pos_tickets(id),
+  wrapp_table_id text,
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists pos_carts_table_uq on public.pos_carts(table_id) where table_id is not null;
+create unique index if not exists pos_carts_ticket_uq on public.pos_carts(ticket_id) where ticket_id is not null;
+alter table public.pos_carts enable row level security;

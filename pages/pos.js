@@ -14,6 +14,7 @@ async function api(action, body, method) {
   });
   const j = await r.json().catch(() => ({}));
   if (r.status === 401 && action !== "login") throw Object.assign(new Error(j.error || "Σύνδεση ξανά."), { auth: true });
+  if (r.status === 410) throw Object.assign(new Error(j.error || "Η παραγγελία έκλεισε."), { gone: true });
   if (!r.ok) throw new Error(j.error || "Σφάλμα");
   return j;
 }
@@ -364,7 +365,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
     await flushing.current; flushing.current = null;
   }
   useEffect(() => () => { if (pend.current.size) flush(); }, []);
-  async function reload() { if (pend.current.size || pq.current.size || flushing.current) return; try { setV(await api("ticket", { id }, "GET")); } catch (e) { onErr(e); } }
+  async function reload() { if (pend.current.size || pq.current.size || flushing.current) return; try { setV(await api("ticket", { id }, "GET")); } catch (e) { if (e.gone) onBack(); else onErr(e); } }
   useEffect(() => {
     reload();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
@@ -754,7 +755,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   async function reload() {
     const id = curRef.current;
     if (!id || pend.current.size || pq.current.size || flushing.current) return;
-    try { const nv = await api("ticket", { id }, "GET"); if (curRef.current === id) { if (nv.ticket.status !== "open") { setCurId(null); } else setV(nv); } } catch (e) { onErr(e); }
+    try { const nv = await api("ticket", { id }, "GET"); if (curRef.current === id) { if (nv.ticket.status !== "open") { setCurId(null); } else setV(nv); } } catch (e) { if (e.gone) { dropTab(id); if (curRef.current === id) setCurId(null); } else onErr(e); }
   }
   function setCurId(id) { curRef.current = id; setCur(id); if (!id) setV(EMPTY_V); }
   async function pick(id, t) {
@@ -764,7 +765,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     if (t) setTab(t);
     setOpenX(null); setQ("");
     setCurId(id);
-    if (id) { try { const nv = await api("ticket", { id }, "GET"); setV(nv); if (nv.ticket && nv.ticket.kind === "counter") addTab(id); } catch (e) { onErr(e); } }
+    if (id) { try { const nv = await api("ticket", { id }, "GET"); setV(nv); if (nv.ticket && nv.ticket.kind === "counter") addTab(id); } catch (e) { if (e.gone) { dropTab(id); setCurId(null); } onErr(e); } }
     loadFloor();
   }
   async function ensureId() {
@@ -842,8 +843,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       if (!id) throw new Error("Δεν υπάρχουν είδη.");
       const r = await api("checkout", { ticket_id: id, service, payment });
       setPayFor(null); setPane("menu");
-      if (kind === "deliv") { if (!r.nothing) setAskPrint({ ticket_id: id, total: r.total, payment }); setCurId(null); loadFloor(); setBusy(false); return; }
-      if (!r.nothing) setAskPrint({ ticket_id: id, total: r.total, payment });
+      if (kind === "deliv") { if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment }); setCurId(null); loadFloor(); setBusy(false); return; }
+      if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
       if (r.closed) { dropTab(id); setCurId(null); if (tab === "tables") setTab("tables"); } else if (r.view) setV(r.view);
       loadFloor();
     } catch (e) { onErr(e); }
@@ -862,7 +863,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       if (curRef.current === t.id) await flush();
       const r = await api("dispatch", { ticket_id: t.id, payment });
       setDisp(null);
-      if (r.receipt) setAskPrint({ ticket_id: t.id, total: r.total, payment });
+      if (r.receipt) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
       else say(t.customer && t.customer.type === "pickup" ? "Παραδόθηκε ✓" : "Στάλθηκε στον διανομέα 🛵");
       if (curRef.current === t.id) setCurId(null);
       loadFloor();
@@ -887,7 +888,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   async function histAct(t, act) {
     setBusy(true);
     try {
-      if (act === "reopen") { await api("reopen", { ticket_id: t.id }); setHist(null); await pick(t.id, "take"); }
+      if (act === "reopen") { const rr = await api("reopen", { ticket_id: t.id }); setHist(null); await pick(rr.cart_id, "take"); }
       else if (act === "cancel") { const r = await api("cancel-order", { ticket_id: t.id, reason: "Ακύρωση παραγγελίας" }); setCx(null); say(r.credits && r.credits.length ? "Ακυρώθηκε με πιστωτικό ✓" : "Ακυρώθηκε"); await openHist(); }
       else if (act === "print") { await api("print-receipt", { ticket_id: t.id }); say("Τυπώνεται η απόδειξη 🧾"); }
       loadFloor();
@@ -899,7 +900,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     try {
       const r = await api("checkout", { ticket_id: t.id, service, payment });
       setPayConf(null); setPendList(false); dropTab(t.id);
-      if (!r.nothing && printYes) { await api("print-receipt", { ticket_id: t.id }); say("Πληρώθηκε ✓ · τυπώνεται η απόδειξη 🧾"); }
+      if (!r.nothing && printYes) { await api("print-receipt", { ticket_id: r.ticket_no }); say("Πληρώθηκε ✓ · τυπώνεται η απόδειξη 🧾"); }
       else if (!r.nothing) say("Πληρώθηκε ✓ " + eur(r.total));
       loadFloor();
     } catch (e) { onErr(e); }
