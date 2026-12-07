@@ -34,6 +34,7 @@ export default async function handler(req, res) {
         if (b.call_id) await POS.markCall(Number(b.call_id), id);
         return res.json({ ticket_id: id });
       }
+      case "customer": { await POS.updateCustomer(Number(b.ticket_id), b.customer, who); return res.json(await POS.ticketView(Number(b.ticket_id))); }
       case "calls": return res.json({ calls: await POS.recentCalls() });
       case "caller": return res.json(await POS.lookupCaller(String(q.number || b.number || "")));
       case "call-done": await POS.markCall(Number(b.id)); return res.json({ ok: true });

@@ -143,11 +143,12 @@ function Pos() {
       </Head>
       {user === undefined ? <div className="pos-center">Φόρτωση…</div>
         : !user ? <Login onIn={setUser} />
-        : MODE === "counter" ? <Register user={user} ext={ext} setExt={setExt} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />
+        : MODE === "counter" ? <Register user={user} ext={ext} setExt={setExt} onPhone={(init) => setPhoneForm(init || {})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />
         : ticketId ? <Ticket id={ticketId} user={user} ui={ui} setUi={setUi} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
         : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
       {user && MODE === "counter" && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
-      {phoneForm && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); if (MODE === "counter") setExt({ id, tab: "deliv" }); else setTicketId(id); }} onErr={onErr} />}
+      {phoneForm && MODE === "counter" && <CustomerForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onSaved={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onErr={onErr} />}
+      {phoneForm && MODE !== "counter" && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); if (MODE === "counter") setExt({ id, tab: "deliv" }); else setTicketId(id); }} onErr={onErr} />}
       {toast && <div className={"pos-toast" + (toast.bad ? " bad" : "")}>{toast.m}</div>}
       <style jsx global>{CSS}</style>
     </div>
@@ -866,7 +867,7 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
 
         <div className="rg-strip">
           {tab === "deliv" && <>
-            <button className="add" onClick={onPhone}>＋ Νέα τηλεφωνική / διανομή</button>
+            <button className="add" onClick={() => onPhone()}>＋ Νέα τηλεφωνική / διανομή</button>
             {opens.deliv.map((t) => <button key={t.id} className={cur === t.id ? "on" : ""} onClick={() => pick(t.id)}>{t.customer.type === "delivery" ? "🛵" : "🛍"} {t.customer.name || t.customer.phone || t.table_name} · {eur(t.due)}</button>)}
           </>}
           {tab === "take" && <>
@@ -950,7 +951,8 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
       <div className="rg-right">
         <div className="rg-oh">
           <b>{tk ? tk.table_name : tab === "deliv" ? "Διάλεξε παραγγελία" : tab === "tables" ? "Διάλεξε τραπέζι" : "Νέα παραγγελία"}</b>
-          {tk && tk.customer && <div className="pos-sub">{tk.customer.phone ? <a href={"tel:" + tk.customer.phone}>{tk.customer.phone}</a> : null}{tk.customer.address ? " · " + tk.customer.address : ""}{tk.customer.notes ? " · " + tk.customer.notes : ""}</div>}
+          {tk && !tk.table_id && <button className="rg-edit" onClick={() => onPhone({ ...(tk.customer || {}), type: (tk.customer && tk.customer.type) || "delivery", ticket_id: tk.id })}>✎ {tk.customer ? "Στοιχεία πελάτη" : "Προσθήκη πελάτη"}</button>}
+          {tk && tk.customer && <div className="pos-sub">{tk.customer.phone ? <a href={"tel:" + tk.customer.phone}>{tk.customer.phone}</a> : null}{tk.customer.address ? " · " + tk.customer.address : ""}{tk.customer.floor ? " · " + tk.customer.floor : ""}{tk.customer.notes ? " · " + tk.customer.notes : ""}</div>}
         </div>
         <div className="rg-lines">
           {sent.map((l) => (
@@ -1033,6 +1035,123 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
               <button className="pos-btn" onClick={() => { const n = kp.val === "" ? kp.line.qty : Number(kp.val); setQty(kp.line, n); setKp(null); }}>OK{kp.val === "0" ? " (αφαίρεση)" : ""}</button>
             </div>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ================= Φόρμα πελάτη (ταμείο): παράθυρο στο κέντρο + πληκτρολόγιο οθόνης =================
+const TONOS = { α: "ά", ε: "έ", η: "ή", ι: "ί", ο: "ό", υ: "ύ", ω: "ώ", Α: "Ά", Ε: "Έ", Η: "Ή", Ι: "Ί", Ο: "Ό", Υ: "Ύ", Ω: "Ώ" };
+const KB = {
+  el: [["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"], ["ς", "ε", "ρ", "τ", "υ", "θ", "ι", "ο", "π", "΄"], ["α", "σ", "δ", "φ", "γ", "η", "ξ", "κ", "λ"], ["⇧", "ζ", "χ", "ψ", "ω", "β", "ν", "μ", "⌫"]],
+  en: [["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"], ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"], ["a", "s", "d", "f", "g", "h", "j", "k", "l"], ["⇧", "z", "x", "c", "v", "b", "n", "m", "⌫"]],
+  sym: [["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"], ["-", "/", ":", ";", "(", ")", "€", "&", "@", "\""], [".", ",", "?", "!", "'", "#", "+", "*", "="], ["⇧", "_", "%", "<", ">", "[", "]", "|", "⌫"]],
+  num: [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], ["+", "0", "⌫"]],
+};
+const ROW_HUE = [262, 18, 160, 205];
+
+function Osk({ numeric, value, onChange, onOk, onClose, startUpper }) {
+  const [lang, setLang] = useState("el");
+  const [shift, setShift] = useState(!!startUpper);
+  const [acc, setAcc] = useState(false);
+  useEffect(() => { setShift(!!startUpper && !value); }, [startUpper]);
+  const layout = numeric ? KB.num : KB[lang];
+  const press = (k) => {
+    try { navigator.vibrate && navigator.vibrate(6); } catch (e) {}
+    if (k === "⌫") return onChange(value.slice(0, -1));
+    if (k === "⇧") return setShift((x) => !x);
+    if (k === "΄") return setAcc((x) => !x);
+    let ch = shift ? k.toLocaleUpperCase("el-GR") : k;
+    if (k === "ς" && shift) ch = "Σ";
+    if (acc && TONOS[ch]) ch = TONOS[ch];
+    setAcc(false);
+    if (shift) setShift(false);
+    onChange(value + ch);
+  };
+  return (
+    <div className={"osk" + (numeric ? " num" : "")} onMouseDown={(e) => e.preventDefault()}>
+      {layout.map((row, ri) => (
+        <div key={ri} className="osk-row" style={{ "--h": ROW_HUE[ri % 4] }}>
+          {row.map((k) => (
+            <button key={k} className={"osk-k" + (k === "⇧" ? " sh" + (shift ? " on" : "") : "") + (k === "⌫" ? " bs" : "") + (k === "΄" ? " ac" + (acc ? " on" : "") : "")} onClick={() => press(k)}>
+              {shift && k.length === 1 && k !== "΄" ? (k === "ς" ? "Σ" : k.toLocaleUpperCase("el-GR")) : k}
+            </button>
+          ))}
+        </div>
+      ))}
+      <div className="osk-row last">
+        {!numeric && <button className="osk-k fn" onClick={() => setLang((l) => (l === "sym" ? "el" : "sym"))}>{lang === "sym" ? "ΑΒΓ" : "#+="}</button>}
+        {!numeric && <button className="osk-k fn lang" onClick={() => setLang((l) => (l === "el" ? "en" : "el"))}>{lang === "en" ? "🇬🇷 ΕΛ" : "🇬🇧 EN"}</button>}
+        {!numeric && <button className="osk-k space" onClick={() => press(" ")}>κενό</button>}
+        <button className="osk-k fn" onClick={onClose}>⌄</button>
+        <button className="osk-k ok" onClick={onOk}>Επόμενο ➜</button>
+      </div>
+    </div>
+  );
+}
+
+function CustomerForm({ init, onCancel, onOpen, onSaved, onErr }) {
+  const edit = !!(init && init.ticket_id);
+  const [f, setF] = useState({ phone: "", name: "", address: "", floor: "", notes: "", type: "delivery", ...(init || {}) });
+  const [fld, setFld] = useState(null);
+  const [hist, setHist] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const refs = useRef({});
+  const FIELDS = [["phone", "📞 Τηλέφωνο", true], ["name", "🙂 Όνομα"], ["address", "📍 Διεύθυνση"], ["floor", "🏢 Όροφος / κουδούνι"], ["notes", "📝 Σημειώσεις"]];
+  useEffect(() => {
+    const d = String(f.phone || "").replace(/\D/g, "");
+    if (d.length < 10) { setHist(null); return; }
+    const t = setTimeout(async () => {
+      try {
+        const i = await api("caller", { number: d }, "GET");
+        setHist(i);
+        if (i.customer) setF((x) => ({ ...x, name: x.name || i.customer.name || "", address: x.address || i.customer.address || "" }));
+      } catch (e) {}
+    }, 350);
+    return () => clearTimeout(t);
+  }, [f.phone]);
+  const next = () => {
+    const i = FIELDS.findIndex(([k]) => k === fld);
+    const n = FIELDS[i + 1];
+    if (n) { setFld(n[0]); try { refs.current[n[0]].focus(); } catch (e) {} } else setFld(null);
+  };
+  async function save(empty) {
+    setBusy(true);
+    try {
+      const c = empty ? { type: f.type } : f;
+      if (edit) { await api("customer", { ticket_id: init.ticket_id, customer: c }); onSaved(init.ticket_id); }
+      else { const j = await api("counter", { kind: "phone", customer: c, call_id: f.call_id }); onOpen(j.ticket_id); }
+    } catch (e) { onErr(e); }
+    setBusy(false);
+  }
+  const cur = FIELDS.find(([k]) => k === fld);
+  return (
+    <div className={"cfm-back" + (fld ? " kb" : "")} onClick={onCancel}>
+      <div className="cfm" onClick={(e) => e.stopPropagation()}>
+        <div className="cfm-h"><b>{edit ? "Στοιχεία πελάτη" : "Νέα τηλεφωνική παραγγελία"}</b><button className="pos-ghost" onClick={onCancel}>✕</button></div>
+        <div className="cfm-type">
+          <button className={f.type === "delivery" ? "on" : ""} onClick={() => setF({ ...f, type: "delivery" })}>🛵 Διανομή</button>
+          <button className={f.type === "pickup" ? "on" : ""} onClick={() => setF({ ...f, type: "pickup" })}>🛍 Παραλαβή</button>
+        </div>
+        <div className="cfm-grid">
+          {FIELDS.map(([k, l, num]) => (
+            <label key={k} className={"cfm-f" + (fld === k ? " on" : "") + (k === "notes" || k === "address" ? " wide" : "")}>
+              <span>{l}</span>
+              <input ref={(el) => (refs.current[k] = el)} inputMode="none" autoComplete="off" value={f[k] || ""} placeholder={num ? "69…" : ""}
+                onFocus={() => setFld(k)} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+        {hist && hist.orders && hist.orders.length > 0 && <div className="cfm-hist">Προηγούμενες: {hist.orders.map((o) => o.items).join(" | ")}</div>}
+        <div className="cfm-acts">
+          {!edit && <button className="pos-btn big ghost" disabled={busy} onClick={() => save(true)}>Χωρίς στοιχεία (προσωρινός)</button>}
+          <button className="pos-btn big" disabled={busy} onClick={() => save(false)}>{busy ? "…" : edit ? "💾 Αποθήκευση" : "✓ Άνοιγμα παραγγελίας"}</button>
+        </div>
+      </div>
+      {cur && (
+        <div onClick={(e) => e.stopPropagation()} className="osk-wrap">
+          <Osk key={fld} numeric={!!cur[2]} startUpper={fld === "name" || fld === "address"} value={f[fld] || ""} onChange={(val) => setF((x) => ({ ...x, [fld]: val }))} onOk={next} onClose={() => setFld(null)} />
         </div>
       )}
     </div>
@@ -1212,6 +1331,34 @@ const CSS = `
 .pay-cash{background:#1D9E75} .pay-card{background:#185FA5} .pay-iris{background:#534AB7}
 .pos-kpw:has(.rg-modal){align-items:center}
 @media (max-width:820px){.rg{grid-template-columns:1fr;height:auto;overflow:visible}.rg-right{position:sticky;bottom:0;max-height:55dvh}}
+.cfm-back{position:fixed;inset:0;z-index:70;background:rgba(20,16,30,.45);display:flex;align-items:center;justify-content:center;padding:16px;transition:padding .15s}
+.cfm-back.kb{align-items:flex-start;padding-top:calc(12px + env(safe-area-inset-top))}
+.cfm{width:min(760px,96vw);background:var(--card);color:var(--txt);border-radius:24px;padding:18px 20px;display:grid;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.cfm-h{display:flex;justify-content:space-between;align-items:center;font-size:20px}
+.cfm-type{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cfm-type button{border:2px solid var(--line);background:var(--bg);border-radius:14px;padding:14px;font-weight:900;font-size:17px}
+.cfm-type button.on{background:#FAECE7;border-color:#F0997B;color:#712B13}
+.cfm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cfm-f{display:grid;gap:4px} .cfm-f.wide{grid-column:1/-1} .cfm-f span{font-size:13px;font-weight:800;color:var(--mute)}
+.cfm-f input{width:100%;border:2px solid var(--line);background:var(--bg);color:var(--txt);border-radius:14px;padding:14px;font-size:18px;font-weight:700;caret-color:#D85A30}
+.cfm-f.on input{border-color:#7F77DD;box-shadow:0 0 0 4px #EEEDFE;background:#fff}
+.cfm-hist{font-size:13px;color:var(--mute);background:var(--bg);border-radius:12px;padding:8px 10px}
+.cfm-acts{display:grid;grid-template-columns:1fr 1.4fr;gap:10px} .cfm-acts .pos-btn.big{padding:16px 8px}
+.osk-wrap{position:fixed;left:0;right:0;bottom:0;z-index:71;display:flex;justify-content:center;padding:0 8px calc(8px + env(safe-area-inset-bottom))}
+.osk{width:min(980px,100%);background:#FBF7F2;border-radius:24px 24px 18px 18px;padding:12px;display:grid;gap:8px;box-shadow:0 -10px 40px rgba(0,0,0,.18);user-select:none;-webkit-user-select:none}
+.osk.num{width:min(380px,100%)}
+.osk-row{display:flex;gap:7px;justify-content:center}
+.osk-k{flex:1;max-width:84px;height:58px;border:0;border-radius:14px;background:hsl(var(--h,40) 80% 94%);color:hsl(var(--h,40) 45% 25%);font-size:22px;font-weight:800;box-shadow:0 3px 0 hsl(var(--h,40) 45% 78%);transition:transform 50ms}
+.osk.num .osk-k{max-width:none;height:64px;font-size:26px}
+.osk-k:active{transform:translateY(3px);box-shadow:none}
+.osk-k.sh,.osk-k.ac{background:#FAEEDA;color:#633806;box-shadow:0 3px 0 #EF9F27} .osk-k.sh.on,.osk-k.ac.on{background:#EF9F27;color:#fff}
+.osk-k.bs{background:#FAECE7;color:#993C1D;box-shadow:0 3px 0 #F0997B;max-width:110px}
+.osk-row.last .osk-k{max-width:none;font-size:16px}
+.osk-k.fn{flex:0 0 84px;background:#EEEDFE;color:#3C3489;box-shadow:0 3px 0 #AFA9EC} .osk-k.lang{flex:0 0 96px}
+.osk-k.space{flex:4;background:#fff;color:#888;box-shadow:0 3px 0 #D3D1C7}
+.osk-k.ok{flex:0 0 150px;background:#1D9E75;color:#fff;box-shadow:0 3px 0 #0F6E56;font-size:17px}
+.rg-edit{margin-left:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700}
+@media (max-width:600px){.cfm-grid{grid-template-columns:1fr}.osk-k{height:48px;font-size:18px}.osk-k.ok{flex:0 0 110px}}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 
