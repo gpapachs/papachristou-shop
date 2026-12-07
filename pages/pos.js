@@ -936,7 +936,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           {tab === "take" && <>
             <button className={"add" + (!cur ? " on" : "")} onClick={() => pick(null)}>＋ Νέα παραγγελία</button>
             <button className={"pend hold" + (parked.length ? " has" : "")} onClick={() => setPendList(true)}>⏸ Σε αναμονή{parked.length ? <i>{parked.length}</i> : null}</button>
-            <button className="pend" onClick={openHist}>📋 Εκκρεμότητες</button>
+            <button className="pend" onClick={openHist}>✅ Ολοκληρωμένες</button>
             {cur && tk && <span className="rg-curlbl">Τρέχουσα: <b>{tk.table_name}</b></span>}
           </>}
           {tab === "tables" && (showTables
@@ -1136,7 +1136,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       {hist && (
         <div className="pos-kpw" onClick={() => !busy && setHist(null)}>
           <div className="rg-modal pl" onClick={(e) => e.stopPropagation()}>
-            <div className="mh">📋 Εκκρεμότητες · παραγγελίες πακέτου σήμερα</div>
+            <div className="mh">✅ Ολοκληρωμένες · παραγγελίες πακέτου σήμερα</div>
             <div className="pl-list">
               {hist.loading && <div className="pos-empty" style={{ padding: 30 }}>Φόρτωση…</div>}
               {!hist.loading && !hist.list.length && <div className="pos-empty" style={{ padding: 30 }}>Καμία παραγγελία πακέτου σήμερα.</div>}
