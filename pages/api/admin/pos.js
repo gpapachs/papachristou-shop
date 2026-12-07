@@ -4,7 +4,7 @@ import { getMenu } from "../../../lib/store";
 import { openOrderNotes } from "../../../lib/wrappPos";
 import * as W from "../../../lib/wrappPos";
 import { wrappIsStaging, wrappConfigured } from "../../../lib/wrapp";
-import { extrasGroups, saveExtrasGroups, issuerOf, vatSummary, PROVIDER_DEFAULT } from "../../../lib/pos";
+import { extrasGroups, saveExtrasGroups, issuerOf, vatSummary, PROVIDER_DEFAULT, providerOf } from "../../../lib/pos";
 import { ticketPng, PRINT_DEFAULTS } from "../../../lib/ticketRender";
 
 // Back office του POS: εκτυπωτές & δρομολόγηση (ανά κατηγορία ή/και κωδικό είδους), ρυθμίσεις, έλεγχος ανοιχτών δελτίων.
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
       ];
       const total = lines.reduce((a, l) => a + l.qty * l.price_cents, 0);
       return { kind, body: {
-        test: true, issuer: issuerOf(pos, cfg), provider: { ...PROVIDER_DEFAULT, ...(pos.provider || {}) },
+        test: true, issuer: issuerOf(pos, cfg), provider: providerOf(pos),
         table: "Μ2", waiter: "Γιώργος", at: new Date().toISOString(), lines, vat: vatSummary(lines), total_cents: kind === "depa" ? undefined : total,
         payment: "card", card: "****1234", series: kind === "depa" ? "ΔΠΕ-ΔΟΚ" : "ΑΛΠ-ΔΟΚ", num: 1,
         mark: "400001234567890", uid: "A1B2C3D4E5F60718293A4B5C6D7E8F9012345678", auth: "9F8E7D6C5B4A39281706F5E4D3C2B1A0",
@@ -70,7 +70,7 @@ export default async function handler(req, res) {
       let notes = null, notesErr = null;
       if (req.query.notes === "1") { try { notes = await openOrderNotes(); } catch (e) { notesErr = e.message; } }
       return res.json({
-        issuer: issuerOf((cfg && cfg.pos) || {}, cfg || {}), provider: { ...PROVIDER_DEFAULT, ...(((cfg && cfg.pos) || {}).provider || {}) },
+        issuer: issuerOf((cfg && cfg.pos) || {}, cfg || {}), provider: providerOf((cfg && cfg.pos) || {}),
         printers: pr.data || [],
         cats: (menu.categories || []).map((c) => ({ id: c.id, name: c.name })),
         items: (menu.products || []).map((p) => ({ id: p.id, name: p.name, cat: p.categoryId })),
