@@ -51,7 +51,7 @@ create index if not exists pos_lines_ticket_idx on public.pos_lines (ticket_id);
 create table if not exists public.pos_receipts (
   id bigint generated always as identity primary key,
   ticket_id bigint not null references public.pos_tickets(id) on delete cascade,
-  payment text not null check (payment in ('cash','card')),
+  payment text not null check (payment in ('cash','card','iris')),
   total_cents integer not null,
   marks text[] not null,             -- ΜΑΡΚ δελτίων που συσχετίστηκαν (δικό μας αρχείο — η Wrapp δεν τα επιστρέφει)
   lines jsonb not null,              -- [{line_id, qty, comp_qty, name, price_cents, vat}]

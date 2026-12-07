@@ -31,6 +31,7 @@ export default async function handler(req, res) {
       case "open": out = await P.openOrderNotes(); break;
       case "close": out = await P.closeTable(b.tableId); break;
       case "render": {
+        if (b.job) { const png = await ticketPng(b.job, {}); out = { png: Buffer.from(png).toString("base64"), esc_bytes: (await ticketEscPos(b.job, {})).length }; break; }
         const job = { kind: "order", body: { table: "ΜΕΣΑ 2", waiter: "Γιώργος", round: 1, lines: [{ qty: 2, name: "Κοντοσούβλι Χοιρινό μερίδα", extras: ["Τζατζίκι"] }] } };
         const png = await ticketPng(job, {}); const esc = await ticketEscPos(job, {});
         out = { png: Buffer.from(png).toString("base64"), esc_bytes: esc.length }; break;
@@ -41,7 +42,8 @@ export default async function handler(req, res) {
         const fn = { floor: () => POS.floor(), open: () => POS.openTicket(b.table_id, who), view: () => POS.ticketView(b.ticket_id),
           add: () => POS.addDraft(b.ticket_id, { itemId: b.item_id, qty: b.qty || 1, notes: b.notes, extras: b.extras }, who), send: () => POS.sendRound(b.ticket_id, who),
           cancel: () => POS.cancelQty(b.line_id, b.qty, b.reason, who), pay: () => POS.pay(b.ticket_id, { sel: b.sel, all: b.all, payment: b.payment }, who),
-          catalog: () => POS.catalog(), counter: () => POS.openCounter(b.kind, b.customer, who), caller: () => POS.lookupCaller(b.number), calls: () => POS.recentCalls() }[b.op];
+          catalog: () => POS.catalog(), counter: () => POS.openCounter(b.kind, b.customer, who), caller: () => POS.lookupCaller(b.number), calls: () => POS.recentCalls(),
+          checkout: () => POS.checkout(b.ticket_id, { service: b.service, payment: b.payment }, who), print_receipt: () => POS.printReceipt(b.ticket_id, who), jobs: async () => (await (await import("../../lib/orders")).db()).from("pos_print_jobs").select("*").order("id", { ascending: false }).limit(b.limit || 3) }[b.op];
         if (!fn) throw new Error("op");
         out = await fn(); break;
       }

@@ -3,6 +3,8 @@ import * as POS from "../../../lib/pos";
 import { allow } from "../../../lib/ratelimit";
 
 // API του POS (σερβιτόροι). Όλες οι κινήσεις περνούν από εδώ με τον χρήστη του cookie pos_auth.
+const PAYS = ["cash", "card", "iris"];
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const action = req.query.action;
@@ -41,7 +43,9 @@ export default async function handler(req, res) {
       case "draft": await POS.updateDraft(Number(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes }); return res.json(await POS.ticketView(Number(b.ticket_id)));
       case "send": { const r = await POS.sendRound(Number(b.ticket_id), who); return res.json({ ...r, view: await POS.ticketView(Number(b.ticket_id)) }); }
       case "cancel": await POS.cancelQty(Number(b.line_id), Number(b.qty) || 1, b.reason, who); return res.json(await POS.ticketView(Number(b.ticket_id)));
-      case "pay": { const r = await POS.pay(Number(b.ticket_id), { sel: b.sel, all: !!b.all, payment: b.payment === "card" ? "card" : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(Number(b.ticket_id)) }); }
+      case "pay": { const r = await POS.pay(Number(b.ticket_id), { sel: b.sel, all: !!b.all, payment: PAYS.includes(b.payment) ? b.payment : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(Number(b.ticket_id)) }); }
+      case "checkout": { const r = await POS.checkout(Number(b.ticket_id), { service: b.service === "hand" ? "ΣΤΟ ΧΕΡΙ" : b.service === "pack" ? "ΠΑΚΕΤΟ" : null, payment: PAYS.includes(b.payment) ? b.payment : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(Number(b.ticket_id)) }); }
+      case "print-receipt": return res.json(await POS.printReceipt(Number(b.ticket_id), who));
       case "void": await POS.voidTicket(Number(b.ticket_id), who); return res.json({ ok: true });
       case "close": await POS.closeTicket(Number(b.ticket_id), who); return res.json({ ok: true });
       case "open-notes": if (who.role !== "admin") return res.status(403).json({ error: "Μόνο διαχειριστές." }); return res.json({ notes: await POS.openNotes() });
