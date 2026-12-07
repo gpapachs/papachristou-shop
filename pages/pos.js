@@ -604,7 +604,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               ))}
             </div>
             <div className="ka">
-              <button className="pos-btn ghost" onClick={() => setKp(null)}>Άκυρο</button>
+              <button className="pos-btn x-cancel" onClick={() => setKp(null)}>Άκυρο</button>
               <button className="pos-btn" onClick={() => { const n = kp.val === "" ? kp.line.qty : Number(kp.val); const cur = drafts.find((x) => x.item_id === kp.line.item_id && x.id === kp.line.id) || kp.line; setQty(cur, n); setKp(null); }}>OK{kp.val === "0" ? " (αφαίρεση)" : ""}</button>
             </div>
           </div>
@@ -894,12 +894,13 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     } catch (e) { onErr(e); }
     setBusy(false);
   }
-  async function payParked(t, payment, service) {
+  async function payParked(t, payment, service, printYes) {
     setBusy(true);
     try {
       const r = await api("checkout", { ticket_id: t.id, service, payment });
       setPayConf(null); setPendList(false); dropTab(t.id);
-      if (!r.nothing) setAskPrint({ ticket_id: t.id, total: r.total, payment });
+      if (!r.nothing && printYes) { await api("print-receipt", { ticket_id: t.id }); say("Πληρώθηκε ✓ · τυπώνεται η απόδειξη 🧾"); }
+      else if (!r.nothing) say("Πληρώθηκε ✓ " + eur(r.total));
       loadFloor();
     } catch (e) { onErr(e); }
     setBusy(false);
@@ -1141,7 +1142,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             <div className="rg-paygrid">
               {PAY_OPTS.filter(([k]) => !payFor.only || payFor.only.includes(k)).map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => checkout(k)}>{busy ? "…" : l}</button>)}
             </div>
-            <button className="pos-btn ghost" disabled={busy} onClick={() => setPayFor(null)}>Άκυρο</button>
+            <button className="pos-btn x-cancel" disabled={busy} onClick={() => setPayFor(null)}>Άκυρο</button>
           </div>
         </div>
       )}
@@ -1150,12 +1151,12 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
             <div className="mh">{payConf.t.table_name}{payConf.t.note ? " · " + payConf.t.note : ""} · {({ cash: "💶 Μετρητά", card: "💳 Κάρτα", iris: "📲 IRIS" })[payConf.payment]}</div>
             <div className="mt">{eur(payConf.t.total + (payConf.t.dsum || 0))}</div>
-            <div className="pos-sub" style={{ textAlign: "center" }}>Με την επιβεβαίωση εκδίδεται απόδειξη.</div>
+            <div className="mt" style={{ fontSize: 26 }}>Εκτύπωση απόδειξης;</div>
             <div className="rg-acts">
-              <button className="pos-btn big rg-pack" disabled={busy} onClick={() => payParked(payConf.t, payConf.payment, "pack")}>{busy ? "…" : "🛍 ΠΑΚΕΤΟ"}</button>
-              <button className="pos-btn big rg-hand" disabled={busy} onClick={() => payParked(payConf.t, payConf.payment, "hand")}>{busy ? "…" : "🤲 ΣΤΟ ΧΕΡΙ"}</button>
+              <button className="pos-btn big p-no" disabled={busy} onClick={() => payParked(payConf.t, payConf.payment, null, false)}>{busy ? "…" : "✕ Όχι"}</button>
+              <button className="pos-btn big p-yes" disabled={busy} onClick={() => payParked(payConf.t, payConf.payment, null, true)}>{busy ? "…" : "🧾 Ναι"}</button>
             </div>
-            <button className="pos-btn ghost" disabled={busy} onClick={() => setPayConf(null)}>Άκυρο</button>
+            <button className="pos-btn x-cancel" disabled={busy} onClick={() => setPayConf(null)}>Άκυρο</button>
           </div>
         </div>
       )}
@@ -1166,7 +1167,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             <label className="cfm-f on"><span>📝 Σχόλιο (π.χ. όνομα πελάτη) — τυπώνεται στο χαρτί της παραγγελίας</span>
               <input autoFocus inputMode="none" value={hold.note} onChange={(e) => setHold({ note: e.target.value })} onKeyDown={(e) => e.key === "Enter" && doHold()} placeholder="προαιρετικό" /></label>
             <div className="rg-acts">
-              <button className="pos-btn big ghost" disabled={busy} onClick={() => setHold(null)}>Άκυρο</button>
+              <button className="pos-btn big x-cancel" disabled={busy} onClick={() => setHold(null)}>Άκυρο</button>
               <button className="pos-btn big rg-hold" disabled={busy} onClick={doHold}>{busy ? "…" : "⏸ Σε αναμονή"}</button>
             </div>
           </div>
@@ -1200,10 +1201,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                       <div className="pl-acts two">
                         {rc ? <>
                           <button className="pos-btn ghost" disabled={busy} onClick={() => histAct(t, "print")}>🧾 Επανεκτύπωση</button>
-                          <button className={"pos-btn " + (cx === t.id ? "danger" : "ghost")} disabled={busy} onClick={() => (cx === t.id ? histAct(t, "cancel") : (setCx(t.id), setTimeout(() => setCx(null), 3500)))}>{busy && cx === t.id ? "…" : cx === t.id ? "Πάτα ξανά — έκδοση πιστωτικού" : "✕ Ακύρωση με πιστωτικό"}</button>
+                          <button className={"pos-btn " + (cx === t.id ? "danger" : "x-cancel")} disabled={busy} onClick={() => (cx === t.id ? histAct(t, "cancel") : (setCx(t.id), setTimeout(() => setCx(null), 3500)))}>{busy && cx === t.id ? "…" : cx === t.id ? "Πάτα ξανά — έκδοση πιστωτικού" : "✕ Ακύρωση με πιστωτικό"}</button>
                         </> : <>
                           <button className="pos-btn ghost" disabled={busy} onClick={() => histAct(t, "reopen")}>↩ Επαναφορά / τροποποίηση</button>
-                          <button className={"pos-btn " + (cx === t.id ? "danger" : "ghost")} disabled={busy} onClick={() => (cx === t.id ? histAct(t, "cancel") : (setCx(t.id), setTimeout(() => setCx(null), 3500)))}>{cx === t.id ? "Πάτα ξανά για ακύρωση" : "✕ Ακύρωση"}</button>
+                          <button className={"pos-btn " + (cx === t.id ? "danger" : "x-cancel")} disabled={busy} onClick={() => (cx === t.id ? histAct(t, "cancel") : (setCx(t.id), setTimeout(() => setCx(null), 3500)))}>{cx === t.id ? "Πάτα ξανά για ακύρωση" : "✕ Ακύρωση"}</button>
                         </>}
                       </div>
                     )}
@@ -1251,7 +1252,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               <div className="mt" style={{ fontSize: 24 }}>Έχει πληρωθεί ✓</div>
               <button className="pos-btn big" disabled={busy} onClick={() => doDispatch(null)}>{disp.t.customer && disp.t.customer.type === "pickup" ? "🛍 Παραδόθηκε" : "🛵 Στάλθηκε"}</button>
             </>}
-            <button className="pos-btn ghost" disabled={busy} onClick={() => setDisp(null)}>Άκυρο</button>
+            <button className="pos-btn x-cancel" disabled={busy} onClick={() => setDisp(null)}>Άκυρο</button>
           </div>
         </div>
       )}
@@ -1259,10 +1260,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="pos-kpw">
           <div className="rg-modal">
             <div className="mh">Εξοφλήθηκε ✓ · {eur(askPrint.total)} · η απόδειξη εκδόθηκε στο myDATA</div>
-            <div className="mt" style={{ fontSize: 22 }}>Να τυπωθεί χαρτί για τον πελάτη;</div>
+            <div className="mt" style={{ fontSize: 26 }}>Εκτύπωση απόδειξης;</div>
             <div className="rg-acts">
-              <button className="pos-btn big ghost" onClick={() => printIt(false)}>Όχι, χωρίς χαρτί</button>
-              <button className="pos-btn big" onClick={() => printIt(true)}>🧾 Ναι, τύπωσε</button>
+              <button className="pos-btn big p-no" onClick={() => printIt(false)}>✕ Όχι</button>
+              <button className="pos-btn big p-yes" onClick={() => printIt(true)}>🧾 Ναι</button>
             </div>
           </div>
         </div>
@@ -1278,7 +1279,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               ))}
             </div>
             <div className="ka">
-              <button className="pos-btn ghost" onClick={() => setKp(null)}>Άκυρο</button>
+              <button className="pos-btn x-cancel" onClick={() => setKp(null)}>Άκυρο</button>
               <button className="pos-btn" onClick={() => { const n = kp.val === "" ? kp.line.qty : Number(kp.val); setQty(kp.line, n); setKp(null); }}>OK{kp.val === "0" ? " (αφαίρεση)" : ""}</button>
             </div>
           </div>
@@ -1669,6 +1670,8 @@ const CSS = `
 .x-close.sq{width:44px;height:44px;border-radius:12px;font-size:20px;display:inline-flex;align-items:center;justify-content:center}
 .rg-strip button.wtab{border-radius:12px 12px 4px 4px;border-bottom:3px solid var(--line);font-weight:800}
 .rg-strip button.wtab.on{background:#E1F5EE;border:2px solid #5DCAA5;border-bottom:4px solid #1D9E75;color:#085041}
+.x-cancel{background:#F7C1C1 !important;color:#791F1F !important;border:0 !important;font-weight:800}
+.p-yes{background:#1D9E75 !important;color:#fff !important;font-size:20px !important} .p-no{background:#E24B4A !important;color:#fff !important;font-size:20px !important}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 
