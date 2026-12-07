@@ -1,6 +1,6 @@
 // Service worker: η εφαρμογή ανοίγει και χωρίς ίντερνετ με την τελευταία έκδοση που φορτώθηκε.
 // Μόνο τα αρχεία της ίδιας της εφαρμογής· τα δεδομένα (Supabase) δεν αποθηκεύονται ποτέ.
-const CACHE = 'app-v1';
+const CACHE = 'app-v2';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
