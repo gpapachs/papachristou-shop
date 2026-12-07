@@ -106,6 +106,10 @@ export default async function handler(req, res) {
         await s.from("pos_print_jobs").update({ status: "queued", error: null }).eq("id", b.id);
         return res.json({ ok: true });
       }
+      if (b.action === "wrapp_invoice") { // διάγνωση: ακατέργαστη απάντηση Wrapp για ένα παραστατικό
+        const { wrappCall } = await import("../../../lib/wrapp");
+        try { return res.json({ raw: await wrappCall(`/invoices/${encodeURIComponent(String(b.id))}`) }); } catch (e) { return res.json({ error: e.message }); }
+      }
       if (b.action === "pos_devices") {
         try { return res.json({ devices: await W.posDevices() }); } catch (e) { return res.json({ devices: [], error: e.message }); }
       }
