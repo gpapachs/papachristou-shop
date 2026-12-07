@@ -723,6 +723,7 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
   const [askPrint, setAskPrint] = useState(null); // { ticket_id, total, payment }
   const [disp, setDisp] = useState(null);         // διανομή: { t } → παράθυρο «κοπή απόδειξης;»
   const [openCards, setOpenCards] = useState({});
+  const [pendList, setPendList] = useState(false); // λίστα παραγγελιών σε αναμονή
   const [busy, setBusy] = useState(false);
   const pend = useRef(new Map()), pq = useRef(new Map()), flushT = useRef(null), flushing = useRef(null), creating = useRef(null);
   const [, tick] = useState(0);
@@ -855,6 +856,15 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
     } catch (e) { onErr(e); }
     setBusy(false);
   }
+  async function payParked(t, payment) {
+    setBusy(true);
+    try {
+      const r = await api("checkout", { ticket_id: t.id, service: "pack", payment });
+      if (!r.nothing) setAskPrint({ ticket_id: t.id, total: r.total, payment });
+      loadFloor();
+    } catch (e) { onErr(e); }
+    setBusy(false);
+  }
   async function printIt(yes) {
     const a = askPrint; setAskPrint(null);
     if (yes && a) { try { await api("print-receipt", { ticket_id: a.ticket_id }); say("Τυπώνεται η απόδειξη 🧾"); } catch (e) { onErr(e); } }
@@ -864,6 +874,7 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
   const isDeliv = (t) => !t.table_id && t.customer;
   const opens = { deliv: f.open.filter(isDeliv), take: f.open.filter((t) => !t.table_id && !t.customer), tables: f.open.filter((t) => t.table_id) };
   const tk = v.ticket;
+  const parked = opens.take.filter((t) => t.id !== cur && (t.items || []).length);
   const kind = tk ? (tk.table_id ? "tables" : tk.customer ? "deliv" : "take") : "take";
   const drafts = v.lines.filter((l) => l.status === "draft");
   const sent = v.lines.filter((l) => l.status === "sent" && l.qty - l.paid_qty - l.comp_qty > 0);
@@ -895,7 +906,9 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
           </>}
           {tab === "take" && <>
             <button className={"add" + (!cur ? " on" : "")} onClick={() => pick(null)}>＋ Νέα παραγγελία</button>
-            {opens.take.map((t) => <button key={t.id} className={cur === t.id ? "on" : ""} onClick={() => pick(t.id)}>{t.table_name} · {eur(t.due)}{t.drafts ? ` · ${t.drafts} νέα` : ""}</button>)}
+            <button className="hold" disabled={!v.lines.length} onClick={() => { pick(null); say("Σε αναμονή ⏸"); }}>⏸ Σε αναμονή</button>
+            <button className={"pend" + (parked.length ? " has" : "")} onClick={() => setPendList(true)}>📋 Εκκρεμότητες{parked.length ? <i>{parked.length}</i> : null}</button>
+            {cur && tk && <span className="rg-curlbl">Τρέχουσα: <b>{tk.table_name}</b></span>}
           </>}
           {tab === "tables" && (showTables
             ? f.areas.map((a) => <button key={a.id} className={ar && ar.id === a.id ? "on" : ""} onClick={() => setArea(a.id)}>{a.name}</button>)
@@ -1071,6 +1084,30 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
               {PAY_OPTS.filter(([k]) => !payFor.only || payFor.only.includes(k)).map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => checkout(k)}>{busy ? "…" : l}</button>)}
             </div>
             <button className="pos-btn ghost" disabled={busy} onClick={() => setPayFor(null)}>Άκυρο</button>
+          </div>
+        </div>
+      )}
+      {pendList && (
+        <div className="pos-kpw" onClick={() => !busy && setPendList(false)}>
+          <div className="rg-modal pl" onClick={(e) => e.stopPropagation()}>
+            <div className="mh">📋 Παραγγελίες σε αναμονή ({parked.length})</div>
+            <div className="pl-list">
+              {!parked.length && <div className="pos-empty" style={{ padding: 30 }}>Δεν υπάρχουν εκκρεμότητες.</div>}
+              {parked.slice().sort((a, b) => new Date(a.opened_at) - new Date(b.opened_at)).map((t) => (
+                <div key={t.id} className="pl-row">
+                  <div className="pl-info">
+                    <div><b>{t.table_name}</b> <span className="pos-sub">· {mins(t.opened_at)}′ · {t.waiter}</span></div>
+                    <div className="pl-items">{(t.items || []).map((x) => `${x.qty}× ${x.name}${x.extras && x.extras.length ? " (" + x.extras.join(", ") + ")" : ""}`).join(" · ") || "χωρίς είδη"}</div>
+                  </div>
+                  <b className="pl-tot">{eur(t.total + (t.dsum || 0))}</b>
+                  <div className="pl-acts">
+                    <button className="pos-btn ghost" disabled={busy} onClick={() => { setPendList(false); pick(t.id, "take"); }}>↩ Επαναφορά</button>
+                    {PAY_OPTS.map(([k, l]) => <button key={k} className={"pos-btn pay-" + k} disabled={busy || !(t.items || []).length} onClick={() => payParked(t, k)}>{l}</button>)}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button className="pos-btn ghost" disabled={busy} onClick={() => setPendList(false)}>Κλείσιμο</button>
           </div>
         </div>
       )}
@@ -1453,6 +1490,15 @@ const CSS = `
 .dv-more{border:0;background:var(--bg);border-radius:10px;padding:6px;font-weight:800;color:var(--mute)}
 .dv-foot{display:flex;align-items:center;gap:8px;margin-top:auto} .dv-tot{font-size:22px;font-weight:900;margin-right:auto}
 .dv-go{background:#D85A30} .rg-reg{width:100%;background:#1D9E75;padding:20px 8px !important;font-size:19px !important;font-weight:900}
+.rg-strip button.hold{background:#FAEEDA;border-color:#EF9F27;color:#633806} .rg-strip button.hold:disabled{opacity:.4}
+.rg-strip button.pend{display:flex;align-items:center;gap:8px} .rg-strip button.pend.has{background:#EEEDFE;border-color:#AFA9EC;color:#3C3489}
+.rg-strip button.pend i{font-style:normal;font-size:12px;background:#534AB7;color:#fff;border-radius:999px;padding:1px 8px}
+.rg-curlbl{margin-left:auto;font-size:14px;color:var(--mute);white-space:nowrap}
+.rg-modal.pl{width:min(900px,96vw);max-height:90dvh;grid-template-rows:auto 1fr auto}
+.pl-list{overflow-y:auto;display:grid;gap:10px;align-content:start}
+.pl-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;border:2px solid var(--line);border-radius:16px;padding:12px 14px;background:var(--card)}
+.pl-items{font-size:14px;color:var(--mute);margin-top:2px} .pl-tot{font-size:22px;font-weight:900}
+.pl-acts{grid-column:1/-1;display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:8px} .pl-acts .pos-btn{padding:14px 6px;font-weight:900;color:#fff} .pl-acts .pos-btn.ghost{color:var(--txt)}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 
