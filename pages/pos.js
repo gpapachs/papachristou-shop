@@ -27,8 +27,9 @@ const THEMES = [
   ["dark", "Πράσινο", "#0f1512", "#2f9e5f"],
   ["cream", "Κρεμ", "#f6f1ea", "#c2562a"],
   ["light", "Λευκό", "#f4f6f5", "#1f8a4c"],
+  ["black", "Μαύρο παστέλ", "#000000", "#F0997B"],
 ];
-const LIGHT = { cream: 1, light: 1 };
+const LIGHT = { cream: 1, light: 1, black: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
 const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
 function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
@@ -143,7 +144,7 @@ function Pos() {
       </Head>
       {user === undefined ? <div className="pos-center">Φόρτωση…</div>
         : !user ? <Login onIn={setUser} />
-        : MODE === "counter" ? <Register user={user} ext={ext} setExt={setExt} onPhone={(init) => setPhoneForm(init || {})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />
+        : MODE === "counter" ? <Register user={user} ui={ui} setUi={setUi} ext={ext} setExt={setExt} onPhone={(init) => setPhoneForm(init || {})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />
         : ticketId ? <Ticket id={ticketId} user={user} ui={ui} setUi={setUi} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
         : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
       {user && MODE === "counter" && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
@@ -706,7 +707,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
 const EMPTY_V = { ticket: null, lines: [], rounds: [], due: 0 };
 const PAY_OPTS = [["cash", "💶 Μετρητά"], ["card", "💳 Κάρτα"], ["iris", "📲 IRIS"]];
 
-function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
+function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) {
   const [tab, setTab] = useState("take"); // deliv | take | tables
   const [cur, setCur] = useState(null);   // ανοιχτός λογαριασμός (null = νέα παραγγελία πάγκου)
   const curRef = useRef(null);
@@ -910,6 +911,7 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
               {l}{opens[k].length ? <i>{opens[k].length}</i> : null}
             </button>
           ))}
+          <button className="rg-out" onClick={() => setUi({ theme: ui.theme === "black" ? "light" : "black" })} title="Θέμα">{ui.theme === "black" ? "☀️" : "🌙"}</button>
           <button className="rg-out" onClick={onOut} title={user.name}>⏻</button>
         </div>
 
@@ -1532,6 +1534,14 @@ const CSS = `
 .pl-acts{grid-column:1/-1;display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:8px} .pl-acts .pos-btn{padding:14px 6px;font-weight:900;color:#fff} .pl-acts .pos-btn.ghost{color:var(--txt)}
 .rg-acts.three{grid-template-columns:.8fr 1fr 1fr} .rg-hold{background:#EF9F27 !important;color:#412402 !important}
 .rg-modal.hold-m{align-self:flex-start;margin-top:calc(40px + env(safe-area-inset-top))} .pl-note{color:#854F0B}
+.pos.th-black{--bg:#000;--card:#141414;--line:#2b2b2b;--txt:#f4f1ec;--mute:#a19d97;--acc:#5DCAA5;--x:#85B7EB;--sheet:#0b0b0b;--press:#242424}
+.pos.th-black .pos-sheet{background:#111} .pos.th-black .pos-split .col.bill{background:#0b0b0b} .pos.th-black .pos-map{background:#0b0b0b}
+.pos.th-black .pos-cats button.on,.pos.th-black .pos-tabs button.on,.pos.th-black .rg-modes button.on,.pos.th-black .cf-tabs button.on{background:#F4F1EC;border-color:#F4F1EC;color:#000}
+.pos.th-black .cfm-f.on input{background:#1c1c1c;box-shadow:0 0 0 4px #3C3489} .pos.th-black .cfm{box-shadow:0 20px 60px rgba(0,0,0,.7)}
+.pos.th-black .pos-toast{background:#1c1c1c;color:#fff} .pos.th-black .lnote{color:#FAC775} .pos.th-black .lext{color:#85B7EB} .pos.th-black .lpaid{color:#5DCAA5}
+.pos.th-black .dv-card.out{background:#0c1a2a} .pos.th-black .dv-note,.pos.th-black .dv-it.draft,.pos.th-black .pl-note{color:#FAC775}
+.pos.th-black .rg-strip button.on{background:#E1F5EE} .pos.th-black .rg-del:active{background:#3a1c1c}
+.pos.th-black .rg-modes button{background:#141414}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 
