@@ -37,14 +37,9 @@ function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) =>
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
   const key = MODE === "counter" ? "pos_ui_c2" : "pos_ui_m3";
-  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "taverna", tv: 1 } : { ...UI_DEFAULT, theme: "light", catColor: true };
+  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "light" } : { ...UI_DEFAULT, theme: "light", catColor: true };
   const [ui, setUi] = useState(def);
-  useEffect(() => { try {
-    let v = JSON.parse(localStorage.getItem(key) || "null");
-    // Ταμείο: μία φορά όλοι στο νέο θέμα «Ψητοπωλείο» — μετά αλλάζει ελεύθερα
-    if (v && MODE === "counter" && !v.tv) { v = { ...v, theme: "taverna", tv: 1 }; localStorage.setItem(key, JSON.stringify(v)); }
-    if (v) setUi({ ...def, ...v });
-  } catch (e) {} }, []);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); if (v) setUi({ ...def, ...v }); } catch (e) {} }, []);
   const set = (patch) => setUi((u) => { const n = { ...u, ...patch }; try { localStorage.setItem(key, JSON.stringify(n)); } catch (e) {} return n; });
   return [ui, set];
 }
@@ -729,6 +724,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [sure, setSure] = useState(false);
   const [payFor, setPayFor] = useState(null);   // { service } → παράθυρο πληρωμής
   const [askPrint, setAskPrint] = useState(null); // { ticket_id, total, payment }
+  const [thm, setThm] = useState(false); // παράθυρο επιλογής θέματος
   const [disp, setDisp] = useState(null);         // διανομή: { t } → παράθυρο «κοπή απόδειξης;»
   const [openCards, setOpenCards] = useState({});
   const [pendList, setPendList] = useState(false); // λίστα παραγγελιών σε αναμονή
@@ -945,7 +941,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               {l}{opens[k].length ? <i>{opens[k].length}</i> : null}
             </button>
           ))}
-          <button className="rg-out" onClick={() => setUi(ui.theme === "black" ? { theme: ui.day || "taverna" } : { theme: "black", day: ui.theme })} title="Θέμα">{ui.theme === "black" ? "☀️" : "🌙"}</button>
+          <button className="rg-out" onClick={() => setThm(true)} title="Θέμα εμφάνισης" aria-label="Θέμα εμφάνισης">🎨</button>
           <button className="rg-out" onClick={onOut} title={user.name}>⏻</button>
         </div>
 
@@ -1141,6 +1137,21 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         </div>
       </div>
 
+      {thm && (
+        <div className="pos-kpw" onClick={() => setThm(false)}>
+          <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="mh">Θέμα εμφάνισης · αυτό το ταμείο</div>
+            <div className="rg-themes">
+              {THEMES.map(([k, l, bg, ac]) => (
+                <button key={k} className={ui.theme === k ? "on" : ""} onClick={() => setUi({ theme: k })}>
+                  <i style={{ background: bg }}><b style={{ background: ac }} /></i>{l}
+                </button>
+              ))}
+            </div>
+            <button className="pos-btn x-cancel" onClick={() => setThm(false)}>Κλείσιμο</button>
+          </div>
+        </div>
+      )}
       {payFor && (
         <div className="pos-kpw" onClick={() => !busy && setPayFor(null)}>
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
@@ -1681,6 +1692,11 @@ const CSS = `
 .p-yes{background:#1D9E75 !important;color:#fff !important;font-size:20px !important} .p-no{background:#E24B4A !important;color:#fff !important;font-size:20px !important}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 
+.rg-themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.rg-themes button{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--txt);font-weight:800;text-align:left}
+.rg-themes button.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
+.rg-themes i{flex:none;width:32px;height:32px;border-radius:10px;border:1px solid rgba(127,127,127,.35);display:flex;align-items:flex-end;justify-content:flex-end;padding:4px}
+.rg-themes i b{width:12px;height:12px;border-radius:50%}
 /* ---- Θέμα «Ψητοπωλείο» (χρώματα λογότυπου, Roboto Slab + Commissioner όπως το site) ---- */
 .pos.th-taverna{--bg:#f6f2ea;--card:#ffffff;--line:#e6ded2;--txt:#2a2626;--mute:#6e6763;--acc:#b5502a;--x:#2d55a8;--sheet:#fffdf9;--press:#f1e8dc;--bad:#a3221a;--warn:#8a5a00;--ink:#2a2626;--slab:var(--nf-slab),'Roboto Slab',Georgia,serif;
   font-family:var(--nf-comm),'Commissioner',system-ui,sans-serif}
