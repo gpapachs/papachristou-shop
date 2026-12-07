@@ -54,7 +54,7 @@ export default async function handler(req, res) {
       case "reopen": return res.json(await POS.reopenCounter(Number(b.ticket_id), who));
       case "pay-status": { const r = await POS.payStatus(CID(b.ticket_id), who); return res.json(r); }
       case "pay-abort": { const r = await POS.payAbort(CID(b.ticket_id), who); return res.json(r); }
-      case "note": return res.json(await POS.issueNotes(CID(b.ticket_id), who));
+      case "issue-note": return res.json(await POS.issueNotes(CID(b.ticket_id), who));
       case "print-depa": { const v = await POS.ticketView(CID(b.ticket_id)); if (!v.ticket.ticket_no) throw new Error("Δεν έχει σταλεί γύρος."); return res.json(await POS.printDepa(v.ticket.ticket_no, b.round_id ? Number(b.round_id) : null, who)); }
       case "print-receipt": return res.json(await POS.printReceipt(Number(b.ticket_id), who));
       case "void": await POS.voidTicket(CID(b.ticket_id), who); return res.json({ ok: true });

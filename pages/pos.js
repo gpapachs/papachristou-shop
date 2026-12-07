@@ -26,7 +26,7 @@ const NOTE_BUSY = {};
 function issueNoteBg(cartId, onErr, tries = 3) {
   if (!cartId || NOTE_BUSY[cartId]) return;
   NOTE_BUSY[cartId] = Date.now();
-  api("note", { ticket_id: cartId })
+  api("issue-note", { ticket_id: cartId })
     .then((r) => { delete NOTE_BUSY[cartId]; if (r && r.busy) setTimeout(() => issueNoteBg(cartId, onErr, tries), 4000); })
     .catch((e) => { delete NOTE_BUSY[cartId]; if (tries > 1) setTimeout(() => issueNoteBg(cartId, onErr, tries - 1), 3000); else if (onErr) onErr(e); });
 }
