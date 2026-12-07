@@ -52,7 +52,7 @@ export default async function handler(req, res) {
       if (error) continue;
       const tpl = (cfg.pos && cfg.pos.print) || {};
       let data;
-      try { data = tpl.font === "printer" && j.kind !== "receipt" ? renderJob(j, p) : await ticketEscPos(j, tpl); }
+      try { data = tpl.font === "printer" && j.kind !== "receipt" && j.kind !== "depa" ? renderJob(j, p) : await ticketEscPos(j, tpl); }
       catch (e) { console.error("render", e.message); data = renderJob(j, p); } // αν αποτύχει η εικόνα → απλό κείμενο
       out.push({ id: j.id, host: p.host, port: p.port || 9100, data: data.toString("base64") });
     }

@@ -54,17 +54,7 @@ export default function PosSettings() {
 
       <TerminalsCard d={d} load={load} toast={toast} />
 
-      <Card title="Απόδειξη πελάτη (εκτύπωση από το ταμείο)" sub="Τυπώνεται στον προεπιλεγμένο εκτυπωτή μετά την πληρωμή, αν το ζητήσεις. Έχει ΜΑΡΚ και QR του myDATA.">
-        <div style={{ display: "grid", gap: 8 }}>
-          <label style={{ fontSize: 13 }}>Κεφαλίδα (μία γραμμή ανά στοιχείο — π.χ. επωνυμία, διεύθυνση, ΑΦΜ / ΔΟΥ, τηλέφωνο)</label>
-          <textarea className="adm-in" rows={4} defaultValue={d.pos.receipt_header || "ΨΗΤΟΠΩΛΕΙΟ ΠΑΠΑΧΡΗΣΤΟΥ\nΧατζηπέτρου & 25ης Μαρτίου, Τρίκαλα\nΤηλ. 2431 600753"} id="rcpt-h" />
-          <label style={{ fontSize: 13 }}>Υποσέλιδο</label>
-          <input className="adm-in" defaultValue={d.pos.receipt_footer || "Ευχαριστούμε!"} id="rcpt-f" />
-          <div><button className="adm-btn sm" onClick={async () => {
-            try { await api({ action: "save_pos", pos: { receipt_header: document.getElementById("rcpt-h").value, receipt_footer: document.getElementById("rcpt-f").value } }); toast("Αποθηκεύτηκε"); load(); } catch (e) { toast(e.message, "bad"); }
-          }}>Αποθήκευση</button></div>
-        </div>
-      </Card>
+      <FiscalCard d={d} load={load} api={api} />
 
       <Card title="Εκτυπωτές & δρομολόγηση" sub="Κάθε είδος πάει στον εκτυπωτή που έχει τον κωδικό του· αλλιώς σε αυτόν που έχει την κατηγορία του· αλλιώς στον προεπιλεγμένο."
         right={<button className="adm-btn sm" onClick={() => setEdit({ name: "", host: "", port: 9100, categories: [], items: [], is_default: false, active: true })}>+ Εκτυπωτής</button>}>
@@ -323,6 +313,61 @@ function TerminalsCard({ d, load, toast }) {
             }}>Δήλωση</button>
           </div>
         </details>
+      </div>
+    </Card>
+  );
+}
+
+// Φορολογικά παραστατικά (απόδειξη 11.1 / ΔΕΠΑ 8.6) κατά Α.1112/2025
+function FiscalCard({ d, load, api }) {
+  const [is, setIs] = useState(d.issuer || {});
+  const [pv, setPv] = useState(d.provider || {});
+  const [footer, setFooter] = useState(d.pos.receipt_footer || "Ευχαριστούμε!");
+  const [auto, setAuto] = useState(!!d.pos.depa_auto);
+  const [img, setImg] = useState({});
+  const show = async () => {
+    const get = async (kind) => { const r = await fetch("/api/admin/pos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "preview", kind }) }); if (!r.ok) throw new Error("Αποτυχία προεπισκόπησης"); return URL.createObjectURL(await r.blob()); };
+    try { setImg({ receipt: await get("receipt"), depa: await get("depa") }); } catch (e) { toast(e.message, "bad"); }
+  };
+  useEffect(() => { show(); }, []);
+  const F = (k, label, o = {}) => (
+    <label style={{ display: "grid", gap: 3, fontSize: 12.5 }}>{label}
+      <input className="adm-in" value={(o.src || is)[k] || ""} placeholder={o.ph || ""} onChange={(e) => (o.set || setIs)({ ...(o.src || is), [k]: e.target.value })} />
+    </label>
+  );
+  const save = async () => {
+    try { await api({ action: "save_pos", pos: { issuer: is, provider: pv, receipt_footer: footer, depa_auto: auto } }); toast("Αποθηκεύτηκε"); await load(); show(); } catch (e) { toast(e.message, "bad"); }
+  };
+  const test = async (kind) => { try { await api({ action: "fiscal_test", kind }); toast("Στάλθηκε δοκιμαστική εκτύπωση"); } catch (e) { toast(e.message, "bad"); } };
+  return (
+    <Card title="Φορολογικά παραστατικά — Απόδειξη & ΔΕΠΑ (ΑΑΔΕ)" sub="Μορφή κατά Α.1112/2025: στοιχεία εκδότη, σειρά/αριθμός, ώρα, ΦΠΑ ανά συντελεστή, ΜΑΡΚ, UID, κωδ. αυθεντικοποίησης, QR και στοιχεία παρόχου. Το ΔΕΠΑ δεν δείχνει σύνολο και έχει την υποχρεωτική φράση.">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
+        {F("title", "Διακριτικός τίτλος")}
+        {F("name", "Επωνυμία")}
+        {F("activity", "Δραστηριότητα")}
+        {F("address", "Διεύθυνση εγκατάστασης")}
+        {F("afm", "ΑΦΜ")}
+        {F("doy", "ΔΟΥ")}
+        {F("phone", "Τηλέφωνο")}
+      </div>
+      <div style={{ fontWeight: 700, fontSize: 13, margin: "12px 0 4px" }}>Πάροχος ηλεκτρονικής έκδοσης</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: 8 }}>
+        {F("name", "Επωνυμία παρόχου", { src: pv, set: setPv })}
+        {F("license", "Αρ. άδειας ΥΠΑΗΕΣ", { src: pv, set: setPv, ph: "ζητήστε τον από τη Wrapp" })}
+        {F("url", "Ιστότοπος παρόχου", { src: pv, set: setPv })}
+        <label style={{ display: "grid", gap: 3, fontSize: 12.5 }}>Υποσέλιδο απόδειξης<input className="adm-in" value={footer} onChange={(e) => setFooter(e.target.value)} /></label>
+      </div>
+      <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginTop: 10 }}>
+        <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Αυτόματη εκτύπωση ΔΕΠΑ για τον πελάτη σε κάθε αποστολή γύρου τραπεζιού
+      </label>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+        <button className="adm-btn sm" onClick={save}>Αποθήκευση</button>
+        <button className="adm-btn sm ghost" onClick={() => test("receipt")}>🖨 Δοκιμή απόδειξης</button>
+        <button className="adm-btn sm ghost" onClick={() => test("depa")}>🖨 Δοκιμή ΔΕΠΑ</button>
+      </div>
+      <div style={{ display: "flex", gap: 14, flexWrap: "wrap", marginTop: 12, alignItems: "flex-start" }}>
+        {img.receipt && <figure style={{ margin: 0 }}><figcaption style={{ fontSize: 12, marginBottom: 4 }}>Απόδειξη 11.1</figcaption><img src={img.receipt} alt="" style={{ width: 300, border: "1px solid rgba(127,127,127,.4)", background: "#fff" }} /></figure>}
+        {img.depa && <figure style={{ margin: 0 }}><figcaption style={{ fontSize: 12, marginBottom: 4 }}>ΔΕΠΑ 8.6</figcaption><img src={img.depa} alt="" style={{ width: 300, border: "1px solid rgba(127,127,127,.4)", background: "#fff" }} /></figure>}
       </div>
     </Card>
   );

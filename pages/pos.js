@@ -590,7 +590,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               if (!ls.length) return null;
               return (
                 <div key={r.id} className="pos-round">
-                  <div className="rh">Γύρος {i + 1} · {new Date(r.sent_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })} · {r.waiter}</div>
+                  <div className="rh" style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ flex: 1 }}>Γύρος {i + 1} · {new Date(r.sent_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })} · {r.waiter}</span>
+                    {v.ticket.kind === "table" && <button className="pos-mini" style={{ width: "auto", padding: "0 10px" }} title="Εκτύπωση ΔΕΠΑ (8.6) για τον πελάτη" onClick={() => run(async () => { await api("print-depa", { ticket_id: id, round_id: r.id }); say("Τυπώνεται το ΔΕΠΑ 🧾"); })}>🧾 ΔΕΠΑ</button>}</div>
                   {ls.map((l) => {
                     const left = l.qty - l.paid_qty - l.comp_qty;
                     return (
