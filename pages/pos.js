@@ -725,7 +725,9 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [disp, setDisp] = useState(null);         // διανομή: { t } → παράθυρο «κοπή απόδειξης;»
   const [openCards, setOpenCards] = useState({});
   const [pendList, setPendList] = useState(false); // λίστα παραγγελιών σε αναμονή
-  const [hold, setHold] = useState(null);          // παράθυρο «σε αναμονή» με σχόλιο: { note }
+  const [hold, setHold] = useState(null);
+  const [hist, setHist] = useState(null);   // παραγγελίες πακέτου ημέρας
+  const [cx, setCx] = useState(null);       // id προς ακύρωση (επιβεβαίωση)          // παράθυρο «σε αναμονή» με σχόλιο: { note }
   const [busy, setBusy] = useState(false);
   const pend = useRef(new Map()), pq = useRef(new Map()), flushT = useRef(null), flushing = useRef(null), creating = useRef(null);
   const [, tick] = useState(0);
@@ -871,6 +873,17 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     } catch (e) { onErr(e); }
     setBusy(false);
   }
+  async function openHist() { setHist({ loading: true, list: [] }); try { const j = await api("history", null, "GET"); setHist({ list: j.list }); } catch (e) { onErr(e); setHist(null); } }
+  async function histAct(t, act) {
+    setBusy(true);
+    try {
+      if (act === "reopen") { await api("reopen", { ticket_id: t.id }); setHist(null); await pick(t.id, "take"); }
+      else if (act === "cancel") { await api("cancel-order", { ticket_id: t.id, reason: "Ακύρωση παραγγελίας" }); setCx(null); say("Ακυρώθηκε"); await openHist(); }
+      else if (act === "print") { await api("print-receipt", { ticket_id: t.id }); say("Τυπώνεται η απόδειξη 🧾"); }
+      loadFloor();
+    } catch (e) { onErr(e); }
+    setBusy(false);
+  }
   async function payParked(t, payment) {
     setBusy(true);
     try {
@@ -922,8 +935,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           </>}
           {tab === "take" && <>
             <button className={"add" + (!cur ? " on" : "")} onClick={() => pick(null)}>＋ Νέα παραγγελία</button>
-            <button className="hold" disabled={!v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ Σε αναμονή</button>
-            <button className={"pend" + (parked.length ? " has" : "")} onClick={() => setPendList(true)}>📋 Εκκρεμότητες{parked.length ? <i>{parked.length}</i> : null}</button>
+            <button className={"pend hold" + (parked.length ? " has" : "")} onClick={() => setPendList(true)}>⏸ Σε αναμονή{parked.length ? <i>{parked.length}</i> : null}</button>
+            <button className="pend" onClick={openHist}>📋 Εκκρεμότητες</button>
             {cur && tk && <span className="rg-curlbl">Τρέχουσα: <b>{tk.table_name}</b></span>}
           </>}
           {tab === "tables" && (showTables
@@ -1120,10 +1133,50 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           </div>
         </div>
       )}
+      {hist && (
+        <div className="pos-kpw" onClick={() => !busy && setHist(null)}>
+          <div className="rg-modal pl" onClick={(e) => e.stopPropagation()}>
+            <div className="mh">📋 Εκκρεμότητες · παραγγελίες πακέτου σήμερα</div>
+            <div className="pl-list">
+              {hist.loading && <div className="pos-empty" style={{ padding: 30 }}>Φόρτωση…</div>}
+              {!hist.loading && !hist.list.length && <div className="pos-empty" style={{ padding: 30 }}>Καμία παραγγελία πακέτου σήμερα.</div>}
+              {hist.list.map((t) => {
+                const rc = t.receipts.length > 0, voided = t.status === "void";
+                return (
+                  <div key={t.id} className={"pl-row" + (voided ? " void" : rc ? " ok" : " warn")}>
+                    <div className="pl-info">
+                      <div><b>{t.table_name}</b>{t.note ? <b className="pl-note"> · {t.note}</b> : null} <span className="pos-sub">· {new Date(t.opened_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })} · {t.waiter}</span></div>
+                      <div className="pl-items">{t.items.map((x) => `${x.qty}× ${x.name}${x.extras.length ? " (" + x.extras.join(", ") + ")" : ""}`).join(" · ") || "—"}</div>
+                      <div className="pl-st">
+                        {voided ? <span className="b-due">ΑΚΥΡΩΘΗΚΕ</span>
+                          : rc ? t.receipts.map((r, i) => <span key={i} className="b-paid">🧾 ΑΠΟΔΕΙΞΗ · {({ cash: "Μετρητά", card: "Κάρτα", iris: "IRIS" })[r.payment] || r.payment} · {eur(r.total)}{r.mark ? " · ΜΑΡΚ " + r.mark : ""}</span>)
+                          : <span className="b-new">ΧΩΡΙΣ ΑΠΟΔΕΙΞΗ{t.status === "open" ? " · ανοιχτή" : ""}</span>}
+                      </div>
+                    </div>
+                    <b className="pl-tot">{eur(t.total)}</b>
+                    {!voided && (
+                      <div className="pl-acts two">
+                        {rc ? <>
+                          <button className="pos-btn ghost" disabled={busy} onClick={() => histAct(t, "print")}>🧾 Επανεκτύπωση</button>
+                          <span className="pos-sub" style={{ alignSelf: "center" }}>Ακύρωση με κομμένη απόδειξη: χρειάζεται πιστωτικό (11.4)</span>
+                        </> : <>
+                          <button className="pos-btn ghost" disabled={busy} onClick={() => histAct(t, "reopen")}>↩ Επαναφορά / τροποποίηση</button>
+                          <button className={"pos-btn " + (cx === t.id ? "danger" : "ghost")} disabled={busy} onClick={() => (cx === t.id ? histAct(t, "cancel") : (setCx(t.id), setTimeout(() => setCx(null), 3500)))}>{cx === t.id ? "Πάτα ξανά για ακύρωση" : "✕ Ακύρωση"}</button>
+                        </>}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <button className="pos-btn ghost" disabled={busy} onClick={() => setHist(null)}>Κλείσιμο</button>
+          </div>
+        </div>
+      )}
       {pendList && (
         <div className="pos-kpw" onClick={() => !busy && setPendList(false)}>
           <div className="rg-modal pl" onClick={(e) => e.stopPropagation()}>
-            <div className="mh">📋 Παραγγελίες σε αναμονή ({parked.length})</div>
+            <div className="mh">⏸ Παραγγελίες σε αναμονή ({parked.length})</div>
             <div className="pl-list">
               {!parked.length && <div className="pos-empty" style={{ padding: 30 }}>Δεν υπάρχουν εκκρεμότητες.</div>}
               {parked.slice().sort((a, b) => new Date(a.opened_at) - new Date(b.opened_at)).map((t) => (
@@ -1542,6 +1595,10 @@ const CSS = `
 .pos.th-black .dv-card.out{background:#0c1a2a} .pos.th-black .dv-note,.pos.th-black .dv-it.draft,.pos.th-black .pl-note{color:#FAC775}
 .pos.th-black .rg-strip button.on{background:#E1F5EE} .pos.th-black .rg-del:active{background:#3a1c1c}
 .pos.th-black .rg-modes button{background:#141414}
+.pl-acts.two{grid-template-columns:1fr 1fr} .pl-acts.two .pos-btn.ghost{color:var(--txt)} .pl-acts .pos-btn.danger{color:#fff}
+.pl-row.ok{border-color:#5DCAA5} .pl-row.warn{border-color:#EF9F27} .pl-row.void{opacity:.55}
+.pl-st{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px} .pl-st span{font-size:12px;font-weight:900;border-radius:999px;padding:3px 9px}
+.rg-strip button.pend.hold{background:#FAEEDA;border-color:#EF9F27;color:#633806}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 
