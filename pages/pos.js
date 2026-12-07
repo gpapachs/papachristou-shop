@@ -82,7 +82,7 @@ function CallBanner({ onOrder, onErr }) {
         </div>
       </div>
       <button className="pos-btn" onClick={() => { seen.current.add(call.id); const cc = call; setCall(null); onOrder({ phone: cc.number, name: (c && c.name) || "", address: (c && c.address) || "", notes: "", call_id: cc.id }); }}>Νέα παραγγελία</button>
-      <button className="pos-ghost" onClick={close}>✕</button>
+      <button className="x-close sq" onClick={close} aria-label="Κλείσιμο">✕</button>
     </div>
   );
 }
@@ -505,7 +505,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                     </div>
                   ))}
                   <div className="xa">
-                    <button className="pos-ghost" onClick={() => setOpenX(null)}>Κλείσιμο</button>
+                    <button className="pos-btn x-close" onClick={() => setOpenX(null)}>✕ Κλείσιμο</button>
                     <button className="pos-btn" disabled={busy || missing.length > 0} onClick={() => {
                       const extras = Object.entries(sel).flatMap(([group, ids]) => ids.map((option) => ({ group, option })));
                       addNow(it, extras); setOpenX({ id: it.id, pick: {} });
@@ -728,7 +728,14 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [hold, setHold] = useState(null);
   const [hist, setHist] = useState(null);   // παραγγελίες πακέτου ημέρας
   const [cx, setCx] = useState(null);
-  const [payConf, setPayConf] = useState(null); // πληρωμή από αναμονή: επιβεβαίωση { t, payment }       // id προς ακύρωση (επιβεβαίωση)          // παράθυρο «σε αναμονή» με σχόλιο: { note }
+  const [payConf, setPayConf] = useState(null);
+  // καρτέλες εργασίας take away (ανοιχτές παραγγελίες σε αυτό το ταμείο) — όχι «σε αναμονή»
+  const [wtabs, setWtabsS] = useState([]);
+  const wtRef = useRef([]);
+  useEffect(() => { try { const a = JSON.parse(localStorage.getItem("pos_wtabs") || "[]"); wtRef.current = a; setWtabsS(a); } catch (e) {} }, []);
+  const setWtabs = (fn) => { const n = typeof fn === "function" ? fn(wtRef.current) : fn; wtRef.current = n; setWtabsS(n); try { localStorage.setItem("pos_wtabs", JSON.stringify(n)); } catch (e) {} };
+  const addTab = (id) => id && setWtabs((a) => (a.includes(id) ? a : [...a, id]));
+  const dropTab = (id) => setWtabs((a) => a.filter((x) => x !== id)); // πληρωμή από αναμονή: επιβεβαίωση { t, payment }       // id προς ακύρωση (επιβεβαίωση)          // παράθυρο «σε αναμονή» με σχόλιο: { note }
   const [busy, setBusy] = useState(false);
   const pend = useRef(new Map()), pq = useRef(new Map()), flushT = useRef(null), flushing = useRef(null), creating = useRef(null);
   const [, tick] = useState(0);
@@ -752,16 +759,16 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   async function pick(id, t) {
     await flush();
     const prev = curRef.current;
-    if (prev && prev !== id && !v.lines.length) api("void", { ticket_id: prev }).catch(() => {});
+    if (prev && prev !== id && !v.lines.length) { api("void", { ticket_id: prev }).catch(() => {}); dropTab(prev); }
     if (t) setTab(t);
     setOpenX(null); setQ("");
     setCurId(id);
-    if (id) { try { setV(await api("ticket", { id }, "GET")); } catch (e) { onErr(e); } }
+    if (id) { try { const nv = await api("ticket", { id }, "GET"); setV(nv); if (nv.ticket && nv.ticket.kind === "counter") addTab(id); } catch (e) { onErr(e); } }
     loadFloor();
   }
   async function ensureId() {
     if (curRef.current) return curRef.current;
-    if (!creating.current) creating.current = api("counter", { kind: "counter" }).then((j) => { curRef.current = j.ticket_id; setCur(j.ticket_id); return j.ticket_id; }).finally(() => { creating.current = null; });
+    if (!creating.current) creating.current = api("counter", { kind: "counter" }).then((j) => { curRef.current = j.ticket_id; setCur(j.ticket_id); addTab(j.ticket_id); return j.ticket_id; }).finally(() => { creating.current = null; });
     return creating.current;
   }
   async function flush() {
@@ -836,7 +843,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       setPayFor(null);
       if (kind === "deliv") { if (!r.nothing) setAskPrint({ ticket_id: id, total: r.total, payment }); setCurId(null); loadFloor(); setBusy(false); return; }
       if (!r.nothing) setAskPrint({ ticket_id: id, total: r.total, payment });
-      if (r.closed) { setCurId(null); if (tab === "tables") setTab("tables"); } else if (r.view) setV(r.view);
+      if (r.closed) { dropTab(id); setCurId(null); if (tab === "tables") setTab("tables"); } else if (r.view) setV(r.view);
       loadFloor();
     } catch (e) { onErr(e); }
     setBusy(false);
@@ -869,6 +876,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       const id = curRef.current;
       if (id && (note || (tk && tk.note))) await api("note", { ticket_id: id, note });
       setHold(null);
+      if (id) dropTab(id);
       pick(null);
       say("Σε αναμονή ⏸" + (note ? " · " + note : ""));
     } catch (e) { onErr(e); }
@@ -889,7 +897,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     setBusy(true);
     try {
       const r = await api("checkout", { ticket_id: t.id, service, payment });
-      setPayConf(null); setPendList(false);
+      setPayConf(null); setPendList(false); dropTab(t.id);
       if (!r.nothing) setAskPrint({ ticket_id: t.id, total: r.total, payment });
       loadFloor();
     } catch (e) { onErr(e); }
@@ -904,7 +912,9 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const isDeliv = (t) => !t.table_id && t.customer;
   const opens = { deliv: f.open.filter(isDeliv), take: f.open.filter((t) => !t.table_id && !t.customer), tables: f.open.filter((t) => t.table_id) };
   const tk = v.ticket;
-  const parked = opens.take.filter((t) => t.id !== cur && (t.items || []).length);
+  const openTake = new Map(opens.take.map((t) => [t.id, t]));
+  const tabsShown = wtabs.filter((id) => openTake.has(id) || id === cur);
+  const parked = opens.take.filter((t) => t.id !== cur && !wtabs.includes(t.id) && (t.items || []).length);
   const kind = tk ? (tk.table_id ? "tables" : tk.customer ? "deliv" : "take") : "take";
   const drafts = v.lines.filter((l) => l.status === "draft");
   const sent = v.lines.filter((l) => l.status === "sent" && l.qty - l.paid_qty - l.comp_qty > 0);
@@ -936,10 +946,16 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             {cur && <button className="on" onClick={() => pick(null)}>‹ Όλα τα delivery ({opens.deliv.length})</button>}
           </>}
           {tab === "take" && <>
-            <button className={"add" + (!cur ? " on" : "")} onClick={() => pick(null)}>＋ Νέα παραγγελία</button>
+            {tabsShown.map((id) => { const t = openTake.get(id); return (
+              <button key={id} className={"wtab" + (cur === id ? " on" : "")} onClick={() => cur !== id && pick(id, "take")}>
+                {(t && t.table_name) || (tk && tk.id === id && tk.table_name) || "#" + id}{t && t.note ? " · " + t.note : ""}{t ? " · " + eur(t.total + (t.dsum || 0)) : ""}
+              </button>
+            ); })}
+            {!cur && <button className="wtab on">Νέα παραγγελία</button>}
+            <button className="add" onClick={() => pick(null)}>＋ Νέα</button>
             <button className={"pend hold" + (parked.length ? " has" : "")} onClick={() => setPendList(true)}>⏸ Σε αναμονή{parked.length ? <i>{parked.length}</i> : null}</button>
             <button className="pend" onClick={openHist}>✅ Ολοκληρωμένες</button>
-            {cur && tk && <span className="rg-curlbl">Τρέχουσα: <b>{tk.table_name}</b></span>}
+
           </>}
           {tab === "tables" && (showTables
             ? f.areas.map((a) => <button key={a.id} className={ar && ar.id === a.id ? "on" : ""} onClick={() => setArea(a.id)}>{a.name}</button>)
@@ -1039,7 +1055,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                       </div>
                     ))}
                     <div className="xa">
-                      <button className="pos-ghost" onClick={() => setOpenX(null)}>Κλείσιμο</button>
+                      <button className="pos-btn x-close" onClick={() => setOpenX(null)}>✕ Κλείσιμο</button>
                       <button className="pos-btn" disabled={missing.length > 0} onClick={() => { const extras = Object.entries(sel).flatMap(([group, ids]) => ids.map((option) => ({ group, option }))); addNow(it, extras); setOpenX(null); }}>
                         {missing.length ? `Διάλεξε: ${missing.map((g) => g.name).join(", ")}` : `Προσθήκη · ${eur(it.price + extra)}`}
                       </button>
@@ -1187,7 +1203,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 );
               })}
             </div>
-            <button className="pos-btn ghost" disabled={busy} onClick={() => setHist(null)}>Κλείσιμο</button>
+            <button className="pos-btn x-close" disabled={busy} onClick={() => setHist(null)}>✕ Κλείσιμο</button>
           </div>
         </div>
       )}
@@ -1211,7 +1227,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 </div>
               ))}
             </div>
-            <button className="pos-btn ghost" disabled={busy} onClick={() => setPendList(false)}>Κλείσιμο</button>
+            <button className="pos-btn x-close" disabled={busy} onClick={() => setPendList(false)}>✕ Κλείσιμο</button>
           </div>
         </div>
       )}
@@ -1352,7 +1368,7 @@ function CustomerForm({ init, onCancel, onOpen, onSaved, onErr }) {
   return (
     <div className={"cfm-back" + (fld ? " kb" : "")} onClick={onCancel}>
       <div className="cfm" onClick={(e) => e.stopPropagation()}>
-        <div className="cfm-h"><b>{edit ? "Στοιχεία πελάτη" : "Νέα τηλεφωνική παραγγελία"}</b><button className="pos-ghost" onClick={onCancel}>✕</button></div>
+        <div className="cfm-h"><b>{edit ? "Στοιχεία πελάτη" : "Νέα τηλεφωνική παραγγελία"}</b><button className="x-close sq" onClick={onCancel} aria-label="Κλείσιμο">✕</button></div>
         <div className="cfm-type">
           <button className={f.type === "delivery" ? "on" : ""} onClick={() => setF({ ...f, type: "delivery" })}>🛵 Διανομή</button>
           <button className={f.type === "pickup" ? "on" : ""} onClick={() => setF({ ...f, type: "pickup" })}>🛍 Παραλαβή</button>
@@ -1385,7 +1401,7 @@ function Sheet({ title, children, onClose }) {
   return (
     <div className="pos-sheet-back" onClick={onClose}>
       <div className="pos-sheet" onClick={(e) => e.stopPropagation()}>
-        <div className="sh"><b>{title}</b><button className="pos-ghost" onClick={onClose}>✕</button></div>
+        <div className="sh"><b>{title}</b><button className="x-close sq" onClick={onClose} aria-label="Κλείσιμο">✕</button></div>
         <div className="sb">{children}</div>
       </div>
     </div>
@@ -1617,6 +1633,10 @@ const CSS = `
 .pl-row.ok{border-color:#5DCAA5} .pl-row.warn{border-color:#EF9F27} .pl-row.void{opacity:.55}
 .pl-st{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px} .pl-st span{font-size:12px;font-weight:900;border-radius:999px;padding:3px 9px}
 .rg-strip button.pend.hold{background:#FAEEDA;border-color:#EF9F27;color:#633806}
+.x-close{background:#E24B4A !important;color:#fff !important;border:0 !important;font-weight:900}
+.x-close.sq{width:44px;height:44px;border-radius:12px;font-size:20px;display:inline-flex;align-items:center;justify-content:center}
+.rg-strip button.wtab{border-radius:12px 12px 4px 4px;border-bottom:3px solid var(--line);font-weight:800}
+.rg-strip button.wtab.on{background:#E1F5EE;border:2px solid #5DCAA5;border-bottom:4px solid #1D9E75;color:#085041}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 
