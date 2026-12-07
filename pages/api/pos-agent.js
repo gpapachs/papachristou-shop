@@ -142,27 +142,52 @@ function Send-Call($num) {
 }
 
 function Open-Modem($name) {
-  $sp = New-Object System.IO.Ports.SerialPort $name, 115200, "None", 8, "One"
-  $sp.NewLine = "\`r"; $sp.ReadTimeout = 1500; $sp.DtrEnable = $true; $sp.RtsEnable = $true
-  $sp.Open(); Start-Sleep -Milliseconds 300; $sp.DiscardInBuffer()
-  $sp.Write("ATZ\`r"); Start-Sleep -Milliseconds 800
-  $resp = $sp.ReadExisting()
-  if ($resp -notmatch "OK") { $sp.Close(); return $null }
-  # ενεργοποίηση αναγνώρισης κλήσης (διαφορετικές εντολές ανά chipset)
-  foreach ($cmd in @("AT+VCID=1", "AT#CID=1", "AT%CCID=1")) { $sp.Write("$cmd\`r"); Start-Sleep -Milliseconds 500; $r = $sp.ReadExisting(); if ($r -match "OK") { Write-Host "Αναγνώριση κλήσης: $cmd OK"; break } }
-  return $sp
+  foreach ($baud in @(115200, 57600, 9600)) {
+    $sp = New-Object System.IO.Ports.SerialPort $name, $baud, "None", 8, "One"
+    $sp.NewLine = "\`r"; $sp.ReadTimeout = 1500; $sp.DtrEnable = $true; $sp.RtsEnable = $true
+    $sp.Open()   # αν η θύρα είναι πιασμένη από άλλο πρόγραμμα, πετάει σφάλμα εδώ
+    Start-Sleep -Milliseconds 300; $sp.DiscardInBuffer()
+    $resp = ""
+    foreach ($c in @("AT", "ATZ")) { $sp.Write("$c\`r"); Start-Sleep -Milliseconds 1200; $resp += $sp.ReadExisting(); if ($resp -match "OK") { break } }
+    if ($resp -match "OK") {
+      foreach ($cmd in @("AT+VCID=1", "AT#CID=1", "AT%CCID=1", "AT+CLIP=1")) { $sp.Write("$cmd\`r"); Start-Sleep -Milliseconds 600; $r = $sp.ReadExisting(); if ($r -match "OK") { Write-Host "Αναγνώριση κλήσης: $cmd OK"; break } }
+      return $sp
+    }
+    $sp.Close()
+  }
+  throw "δεν απαντά σε εντολές AT"
 }
 
+function Show-Modems {
+  try {
+    $m = Get-CimInstance Win32_POTSModem -ErrorAction Stop
+    if ($m) { foreach ($x in $m) { Write-Host ("  Windows βλέπει modem: {0}  ->  {1}  ({2})" -f $x.Name, $x.AttachedTo, $x.Status) -ForegroundColor Cyan } }
+    else { Write-Host "  Τα Windows δεν βλέπουν κανένα modem. Έλεγξε καλώδιο USB/τροφοδοσία και τον driver (Διαχείριση Συσκευών)." -ForegroundColor Yellow }
+  } catch {}
+}
+
+$shown = $false
 while ($true) {
   $sp = $null
-  $ports = if ($Port) { @($Port) } else { [System.IO.Ports.SerialPort]::GetPortNames() }
-  foreach ($p in $ports) { try { $sp = Open-Modem $p; if ($sp) { Write-Host "Modem στη θύρα $p - περιμένω κλήσεις..." -ForegroundColor Green; break } } catch {} }
-  if (-not $sp) { Write-Host "Δεν βρέθηκε modem (θύρες: $($ports -join ', ')). Ξαναδοκιμάζω σε 15''..." -ForegroundColor Yellow; Start-Sleep -Seconds 15; continue }
+  $ports = if ($Port) { @($Port) } else { [System.IO.Ports.SerialPort]::GetPortNames() | Sort-Object -Unique }
+  if (-not $shown) { Show-Modems; $shown = $true }
+  if (-not $ports) { Write-Host "Δεν υπάρχει καμία σειριακή θύρα (COM) στον υπολογιστή." -ForegroundColor Yellow }
+  foreach ($p in $ports) {
+    try { $sp = Open-Modem $p; Write-Host "Modem στη θύρα $p - περιμένω κλήσεις..." -ForegroundColor Green; break }
+    catch {
+      $msg = $_.Exception.Message
+      if ($msg -match "denied|Access|πρόσβαση|in use|χρήση") { Write-Host "  $p : ΠΙΑΣΜΕΝΗ από άλλο πρόγραμμα (π.χ. FastOrder/caller ID). Κλείσε το και περίμενε." -ForegroundColor Red }
+      else { Write-Host "  $p : $msg" -ForegroundColor DarkYellow }
+      $sp = $null
+    }
+  }
+  if (-not $sp) { Write-Host "Δεν βρέθηκε modem. Ξαναδοκιμάζω σε 15''..." -ForegroundColor Yellow; Start-Sleep -Seconds 15; continue }
   try {
     while ($sp.IsOpen) {
       try { $line = $sp.ReadLine().Trim() } catch [System.TimeoutException] { continue }
       if (-not $line) { continue }
       if ($line -match "(NMBR|NUMBER|CALLER NUMBER)\\s*=\\s*(\\S+)") { Send-Call $matches[2] }
+      elseif ($line -match '\\+CLIP:\\s*"([^"]+)"') { Send-Call $matches[1] }
       elseif ($line -match "^(RING)$") { Write-Host ("{0:HH:mm:ss}  RING" -f (Get-Date)) }
     }
   } catch { Write-Host ("Το modem αποσυνδέθηκε: {0}" -f $_.Exception.Message) -ForegroundColor Yellow }
