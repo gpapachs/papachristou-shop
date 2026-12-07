@@ -34,6 +34,7 @@ export default async function handler(req, res) {
         s.from("pos_print_jobs").select("id,printer_id,kind,title,status,error,created_at").order("id", { ascending: false }).limit(15),
       ]);
       const { data: ag } = await s.from("menu").select("data").eq("id", "pos_agent").maybeSingle();
+      const { data: caps } = await s.from("pos_captures").select("id,at,src,listen,label,size,preview,raster,codepage").order("id", { ascending: false }).limit(10);
       let notes = null, notesErr = null;
       if (req.query.notes === "1") { try { notes = await openOrderNotes(); } catch (e) { notesErr = e.message; } }
       return res.json({
@@ -46,6 +47,7 @@ export default async function handler(req, res) {
         extras: await extrasGroups(),
         print: { ...PRINT_DEFAULTS, ...((cfg.pos || {}).print || {}) },
         agent: { key: (cfg.pos || {}).agent_key || null, seen: ag && ag.data && ag.data.seen },
+        captures: caps || [],
         notes, notesErr,
       });
     }

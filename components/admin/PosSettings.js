@@ -248,6 +248,19 @@ export default function PosSettings() {
               <div style={{ color: "var(--a-mute)", margin: "4px 0 8px" }}>Στον υπολογιστή όπου είναι συνδεδεμένο το modem (US Robotics): κατέβασε και τρέξε το πρόγραμμα. Σε κάθε κλήση, στο ταμείο του POS εμφανίζεται ο αριθμός και τα στοιχεία του πελάτη.</div>
               <a className="adm-btn sm" href={"/api/pos-agent?script=cid&key=" + encodeURIComponent(d.agent.key)}>⬇ Πρόγραμμα αναγνώρισης κλήσεων</a>
             </div>
+            <div style={{ borderTop: "1px solid var(--a-line, #e5e7eb)", paddingTop: 10, display: "grid", gap: 6 }}>
+              <b>🖨 Εικονικός εκτυπωτής (δοκιμή efood / box / Wolt)</b>
+              <div style={{ fontSize: 13, opacity: .8 }}>Η συσκευή της πλατφόρμας «τυπώνει» στο PC· το πρόγραμμα περνάει τα δεδομένα αυτούσια στον εκτυπωτή και κρατά αντίγραφο εδώ για να δούμε τη μορφή.</div>
+              <a className="adm-btn sm" style={{ justifySelf: "start" }} href={"/api/pos-agent?script=capture&key=" + encodeURIComponent(d.agent.key)}>⬇ Πρόγραμμα εικονικού εκτυπωτή</a>
+              {(d.captures || []).length > 0 && <div style={{ display: "grid", gap: 8 }}>
+                {d.captures.map((c) => (
+                  <details key={c.id} style={{ border: "1px solid var(--a-line, #e5e7eb)", borderRadius: 10, padding: 8 }}>
+                    <summary style={{ cursor: "pointer", fontSize: 13 }}><b>{c.label || "συσκευή"}</b> · {new Date(c.at).toLocaleString("el-GR")} · από {c.src} · {c.size} bytes · {c.codepage}{c.raster ? " · ⚠ περιέχει εικόνα" : " · κείμενο ✓"}</summary>
+                    <pre style={{ whiteSpace: "pre-wrap", fontSize: 12, margin: "8px 0 0", maxHeight: 360, overflow: "auto", background: "rgba(127,127,127,.08)", padding: 8, borderRadius: 8 }}>{c.preview || "(χωρίς κείμενο — μάλλον εικόνα)"}</pre>
+                  </details>
+                ))}
+              </div>}
+            </div>
             <button className="adm-btn ghost sm" style={{ justifySelf: "start" }} onClick={async () => { if (!confirm("Νέο κλειδί; Τα παλιά προγράμματα θα σταματήσουν να δουλεύουν.")) return; await api({ action: "agent_key" }); load(); }}>Νέο κλειδί</button>
           </div>
         )}

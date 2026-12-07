@@ -2,6 +2,9 @@ import crypto from "crypto";
 import { db, getOrderSettings } from "../../lib/orders";
 import { renderJob } from "../../lib/escpos";
 import { ticketEscPos } from "../../lib/ticketRender";
+import { decodeEscPos } from "../../lib/escposDecode";
+
+export const config = { api: { bodyParser: { sizeLimit: "4mb" } } };
 
 // «Πράκτορας εκτυπώσεων»: πρόγραμμα στο μαγαζί που ρωτάει εδώ για νέα δελτία και τα στέλνει στους εκτυπωτές (TCP 9100).
 //  GET  ?key=…            → [{ id, host, port, data (base64 ESC/POS) }]  (τα δεσμεύει ως «printing»)
@@ -20,6 +23,11 @@ export default async function handler(req, res) {
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="papachristou-callerid.ps1"');
     return res.send("\uFEFF" + cidScript(`https://${req.headers.host}/api/pos-agent`, key).replace(/\n/g, "\r\n"));
+  }
+  if (req.method === "GET" && req.query.script === "capture") {
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="papachristou-capture.ps1"');
+    return res.send("\uFEFF" + captureScript(`https://${req.headers.host}/api/pos-agent`, key).replace(/\n/g, "\r\n"));
   }
   if (req.method === "GET" && req.query.script === "1") {
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
@@ -52,6 +60,18 @@ export default async function handler(req, res) {
     return res.json(out);
   }
 
+  // εικονικός εκτυπωτής: ό,τι τύπωσε μια συσκευή (efood/box/Wolt) → αποθήκευση + ανάγνωση κειμένου
+  if (req.method === "POST" && (req.body || {}).capture !== undefined) {
+    const b = req.body;
+    const buf = Buffer.from(String(b.capture || ""), "base64");
+    if (buf.length < 8) return res.json({ ok: true, ignored: true });
+    const d = decodeEscPos(buf);
+    await s.from("pos_captures").insert({
+      src: String(b.src || "").slice(0, 60), listen: Number(b.listen) || null, target: String(b.target || "").slice(0, 60) || null, label: String(b.label || "").slice(0, 40) || null,
+      size: buf.length, data: buf.toString("base64"), preview: d.text.slice(0, 6000), raster: d.raster, codepage: d.codepage,
+    });
+    return res.json({ ok: true, text: d.text.slice(0, 200), raster: d.raster });
+  }
   if (req.method === "POST" && (req.body || {}).callerid !== undefined) {
     const num = String(req.body.callerid || "").replace(/[^\d+]/g, "").slice(0, 20);
     if (num.length < 3) return res.json({ ok: true, ignored: true });
@@ -148,6 +168,75 @@ while ($true) {
   } catch { Write-Host ("Το modem αποσυνδέθηκε: {0}" -f $_.Exception.Message) -ForegroundColor Yellow }
   try { $sp.Close() } catch {}
   Start-Sleep -Seconds 5
+}
+`;
+}
+
+// Εικονικός εκτυπωτής: ακούει σε μια θύρα του PC, περνάει ΑΥΤΟΥΣΙΑ τα δεδομένα στον πραγματικό εκτυπωτή
+// (και τις απαντήσεις του πίσω), και στέλνει αντίγραφο στο POS για ανάγνωση.
+function captureScript(url, key) {
+  return `# Εικονικός εκτυπωτής (δοκιμή) — Ψητοπωλείο Παπαχρήστου POS
+# Η συσκευή (tablet efood / box / Wolt) τυπώνει στην IP ΑΥΤΟΥ του υπολογιστή, θύρα $Listen.
+# Το πρόγραμμα στέλνει τα ίδια ακριβώς δεδομένα στον πραγματικό εκτυπωτή ($Target) και ένα αντίγραφο στο POS.
+# Ρύθμισε τις 3 γραμμές παρακάτω και τρέξε: δεξί κλικ -> "Run with PowerShell".
+# Αν τα Windows ρωτήσουν για το τείχος προστασίας (Firewall), πάτα "Να επιτρέπεται".
+$Label  = "efood"            # ετικέτα: efood / box / wolt
+$Listen = 9100               # θύρα στην οποία θα «τυπώνει» η συσκευή
+$Target = ""                 # IP του πραγματικού εκτυπωτή (π.χ. 192.168.1.30). Κενό = μόνο καταγραφή, χωρίς χαρτί.
+$TargetPort = 9100
+
+$ErrorActionPreference = "Continue"
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$Url = "${url}"
+$Key = "${key}"
+$Host.UI.RawUI.WindowTitle = "Παπαχρήστου - εικονικός εκτυπωτής ($Label)"
+$dir = Join-Path ([Environment]::GetFolderPath("Desktop")) "pos-captures"
+New-Item -ItemType Directory -Force -Path $dir | Out-Null
+
+function Send-Capture($bytes, $src) {
+  if ($bytes.Length -lt 8) { return }
+  $f = Join-Path $dir ("{0}-{1:yyyyMMdd-HHmmss}.bin" -f $Label, (Get-Date)); [IO.File]::WriteAllBytes($f, $bytes)
+  $body = @{ key = $Key; capture = [Convert]::ToBase64String($bytes); src = $src; listen = $Listen; target = $Target; label = $Label } | ConvertTo-Json
+  try {
+    $r = Invoke-RestMethod -Uri $Url -UseBasicParsing -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType "application/json; charset=utf-8" -TimeoutSec 20
+    Write-Host ("{0:HH:mm:ss}  καταγραφή {1} bytes από {2}{3}" -f (Get-Date), $bytes.Length, $src, $(if ($r.raster) { " (περιέχει ΕΙΚΟΝΑ)" } else { "" })) -ForegroundColor Green
+    if ($r.text) { Write-Host $r.text -ForegroundColor Gray }
+  } catch { Write-Host ("Δεν στάλθηκε στο POS (κρατήθηκε στο {0}): {1}" -f $f, $_.Exception.Message) -ForegroundColor Yellow }
+}
+
+$ips = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike "127.*" -and $_.IPAddress -notlike "169.254.*" }).IPAddress -join ", "
+try { $listener = [System.Net.Sockets.TcpListener]::new([Net.IPAddress]::Any, $Listen); $listener.Start() }
+catch { Write-Host "Η θύρα $Listen είναι πιασμένη. Άλλαξε το \\$Listen (π.χ. 9101) και ξανατρέξε." -ForegroundColor Red; Read-Host "Enter για έξοδο"; exit }
+Write-Host "Εικονικός εκτυπωτής ($Label) σε λειτουργία." -ForegroundColor Green
+Write-Host "Στη συσκευή όρισε εκτυπωτή δικτύου: IP $ips  θύρα $Listen" -ForegroundColor Cyan
+if ($Target) { Write-Host "Τα δεδομένα περνούν και στον εκτυπωτή $Target" } else { Write-Host "ΜΟΝΟ ΚΑΤΑΓΡΑΦΗ - δεν βγαίνει χαρτί (το \\$Target είναι κενό)" -ForegroundColor Yellow }
+
+$buf = New-Object byte[] 65536
+while ($true) {
+  $client = $listener.AcceptTcpClient()
+  $src = $client.Client.RemoteEndPoint.Address.ToString()
+  $cs = $client.GetStream()
+  $p = $null; $ps = $null
+  if ($Target) {
+    try { $p = New-Object System.Net.Sockets.TcpClient; $iar = $p.BeginConnect($Target, $TargetPort, $null, $null); if (-not $iar.AsyncWaitHandle.WaitOne(3000)) { throw "δεν απαντά" }; $p.EndConnect($iar); $ps = $p.GetStream() }
+    catch { Write-Host "Ο εκτυπωτής $Target δεν απαντά - μόνο καταγραφή" -ForegroundColor Yellow; $p = $null; $ps = $null }
+  }
+  $ms = New-Object System.IO.MemoryStream
+  $last = [Diagnostics.Stopwatch]::StartNew()
+  try {
+    while ($true) {
+      $moved = $false
+      if ($cs.DataAvailable) { $n = $cs.Read($buf, 0, $buf.Length); if ($n -le 0) { break }; $ms.Write($buf, 0, $n); if ($ps) { $ps.Write($buf, 0, $n) }; $moved = $true }
+      if ($ps -and $ps.DataAvailable) { $n = $ps.Read($buf, 0, $buf.Length); if ($n -gt 0) { $cs.Write($buf, 0, $n) }; $moved = $true }
+      if ($moved) { $last.Restart(); continue }
+      if ($ms.Length -gt 0 -and $last.ElapsedMilliseconds -gt 2000) { Send-Capture $ms.ToArray() $src; $ms = New-Object System.IO.MemoryStream }
+      if ($client.Client.Poll(0, [Net.Sockets.SelectMode]::SelectRead) -and $client.Client.Available -eq 0) { break }
+      if ($last.ElapsedMilliseconds -gt 600000) { break }
+      Start-Sleep -Milliseconds 10
+    }
+  } catch { Write-Host ("Διακοπή σύνδεσης: {0}" -f $_.Exception.Message) -ForegroundColor Yellow }
+  if ($ms.Length -gt 0) { Send-Capture $ms.ToArray() $src }
+  try { $client.Close() } catch {}; try { if ($p) { $p.Close() } } catch {}
 }
 `;
 }
