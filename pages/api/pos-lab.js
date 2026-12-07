@@ -40,7 +40,7 @@ export default async function handler(req, res) {
       case "pos": {
         const who = { name: "Claude test", role: "admin" };
         const fn = { floor: () => POS.floor(), open: () => POS.openTicket(b.table_id, who), view: () => POS.ticketView(b.ticket_id),
-          add: () => POS.addDraft(b.ticket_id, { itemId: b.item_id, qty: b.qty || 1, notes: b.notes, extras: b.extras }, who), send: () => POS.sendRound(b.ticket_id, who),
+          add: () => POS.addDraft(b.ticket_id, { itemId: b.item_id, qty: b.qty || 1, notes: b.notes, extras: b.extras }, who), send: () => POS.sendRound(b.ticket_id, who), note: () => POS.issueNotes(b.ticket_id, who),
           cancel: () => POS.cancelQty(b.ticket_id, b.line_id, b.qty, b.reason, who), checkout_all: () => POS.checkout(b.ticket_id, { service: b.service, payment: b.payment }, who), void: () => POS.voidTicket(b.ticket_id, who), draft: () => POS.updateDraft(b.ticket_id, b.line_id, { qty: b.qty }), pay: () => POS.pay(b.ticket_id, { sel: b.sel, all: b.all, payment: b.payment }, who),
           catalog: () => POS.catalog(), counter: () => POS.openCounter(b.kind, b.customer, who), caller: () => POS.lookupCaller(b.number), calls: () => POS.recentCalls(),
           checkout: () => POS.checkout(b.ticket_id, { service: b.service, payment: b.payment }, who), print_receipt: () => POS.printReceipt(b.ticket_id, who), jobs: async () => (await (await import("../../lib/orders")).db()).from("pos_print_jobs").select("*").order("id", { ascending: false }).limit(b.limit || 3) }[b.op];

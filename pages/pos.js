@@ -21,6 +21,20 @@ async function api(action, body, method) {
 
 // ---------- πληρωμή με κάρτα σε τερματικό (Viva μέσω Wrapp): αναμονή ολοκλήρωσης ----------
 let TERM_SET = null;
+// Δελτίο 8.6 στο παρασκήνιο: η κουζίνα έχει ήδη τυπώσει, ο σερβιτόρος δεν περιμένει την ΑΑΔΕ
+const NOTE_BUSY = {};
+function issueNoteBg(cartId, onErr, tries = 3) {
+  if (!cartId || NOTE_BUSY[cartId]) return;
+  NOTE_BUSY[cartId] = Date.now();
+  api("note", { ticket_id: cartId })
+    .then((r) => { delete NOTE_BUSY[cartId]; if (r && r.busy) setTimeout(() => issueNoteBg(cartId, onErr, tries), 4000); })
+    .catch((e) => { delete NOTE_BUSY[cartId]; if (tries > 1) setTimeout(() => issueNoteBg(cartId, onErr, tries - 1), 3000); else if (onErr) onErr(e); });
+}
+// δίχτυ ασφαλείας: τραπέζια με είδη χωρίς ΜΑΡΚ για >20'' → ξαναδοκιμή
+function retryNotes(j, onErr) {
+  for (const o of (j && j.open) || []) if (o.nf && (!o.nf_at || Date.now() - new Date(o.nf_at).getTime() > 20000)) issueNoteBg(o.id, onErr, 1);
+}
+
 function waitTerminal(cartId, total, payment) {
   return new Promise((resolve) => (TERM_SET ? TERM_SET({ cartId, total, payment, resolve, t0: Date.now() }) : resolve({ state: "failed" })));
 }
@@ -239,7 +253,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
   const [, tick] = useState(0);
   const boxRef = useRef(null);
   const [boxW, setBoxW] = useState(800);
-  async function load() { try { const j = await api("floor", null, "GET"); setF(j); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
+  async function load() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
   useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 6000); return () => clearInterval(t); }, []);
   useEffect(() => { const m = () => boxRef.current && setBoxW(boxRef.current.clientWidth); m(); window.addEventListener("resize", m); return () => window.removeEventListener("resize", m); }, [f, area, view, wide]);
   if (!f) return <div className="pos-center">Φόρτωση τραπεζιών…</div>;
@@ -312,7 +326,7 @@ function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
   const [f, setF] = useState(null);
   const [tab, setTab] = useState(null); // area id | "pack" | "phone"
   const [, tick] = useState(0);
-  async function load() { try { const j = await api("floor", null, "GET"); setF(j); setTab((a) => a || (j.areas[0] ? j.areas[0].id : "pack")); } catch (e) { onErr(e); } }
+  async function load() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setTab((a) => a || (j.areas[0] ? j.areas[0].id : "pack")); } catch (e) { onErr(e); } }
   useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 5000); return () => clearInterval(t); }, []);
   if (!f) return <div className="pos-center">Φόρτωση…</div>;
   const tableOpen = f.open.filter((t) => t.table_id);
@@ -478,7 +492,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
     setV(await api("clear", { ticket_id: id })); setSheet(null); say("Αφαιρέθηκαν όλα τα πρόχειρα");
   });
   const setDraft = (l, qty, notes) => run(async () => { await flush(); const cur = String(l.id).startsWith("tmp-") ? null : l.id; if (!cur) { await reload(); return; } setV(await api("draft", { ticket_id: id, line_id: cur, qty, notes })); });
-  const send = () => run(async () => { await flush(); const r = await api("send", { ticket_id: id }); setV(r.view); setSheet(null); say("Στάλθηκε ✓"); });
+  const send = () => run(async () => { await flush(); const r = await api("send", { ticket_id: id }); if (r.note_pending) issueNoteBg(id, onErr); setSheet(null); say("Στάλθηκε ✓"); onBack(); });
 
   return (
     <div className="pos-page">
@@ -590,7 +604,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               if (!ls.length) return null;
               return (
                 <div key={r.id} className="pos-round">
-                  <div className="rh" style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ flex: 1 }}>Γύρος {i + 1} · {new Date(r.sent_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })} · {r.waiter}</span>
+                  <div className="rh" style={{ display: "flex", alignItems: "center", gap: 6 }}><span style={{ flex: 1 }}>Γύρος {i + 1} · {new Date(r.sent_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })} · {r.waiter}{ls.some((l) => l.nf) && <b title="Εκδίδεται το δελτίο 8.6" style={{ marginLeft: 6 }}>⏳ 8.6</b>}</span>
                     {v.ticket.kind === "table" && <button className="pos-mini" style={{ width: "auto", padding: "0 10px" }} title="Εκτύπωση ΔΕΠΑ (8.6) για τον πελάτη" onClick={() => run(async () => { await api("print-depa", { ticket_id: id, round_id: r.id }); say("Τυπώνεται το ΔΕΠΑ 🧾"); })}>🧾 ΔΕΠΑ</button>}</div>
                   {ls.map((l) => {
                     const left = l.qty - l.paid_qty - l.comp_qty;
@@ -799,7 +813,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const pend = useRef(new Map()), pq = useRef(new Map()), flushT = useRef(null), flushing = useRef(null), creating = useRef(null);
   const [, tick] = useState(0);
 
-  async function loadFloor() { try { const j = await api("floor", null, "GET"); setF(j); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
+  async function loadFloor() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
   useEffect(() => {
     loadFloor();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
@@ -887,7 +901,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
 
   async function sendOnly() {
     setBusy(true);
-    try { await flush(); const r = await api("send", { ticket_id: curRef.current }); setV(r.view); say("Στάλθηκε στην κουζίνα ✓"); loadFloor(); }
+    try { await flush(); const cid = curRef.current; const r = await api("send", { ticket_id: cid }); if (r.note_pending) issueNoteBg(cid, onErr); say("Στάλθηκε στην κουζίνα ✓"); setCurId(null); setPane("menu"); loadFloor(); }
     catch (e) { onErr(e); }
     setBusy(false);
   }

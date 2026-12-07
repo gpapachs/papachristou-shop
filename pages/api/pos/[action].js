@@ -43,7 +43,7 @@ export default async function handler(req, res) {
       case "add": await POS.addDraft(CID(b.ticket_id), { itemId: b.item_id, qty: Number(b.qty) || 1, notes: b.notes, extras: b.extras }, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "clear": await POS.clearDrafts(CID(b.ticket_id)); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "draft": await POS.updateDraft(CID(b.ticket_id), String(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes }); return res.json(await POS.ticketView(CID(b.ticket_id)));
-      case "send": { const r = await POS.sendRound(CID(b.ticket_id), who); return res.json({ ...r, view: await POS.ticketView(CID(b.ticket_id)) }); }
+      case "send": { const r = await POS.sendRound(CID(b.ticket_id), who); return res.json(b.view ? { ...r, view: await POS.ticketView(CID(b.ticket_id)) } : r); }
       case "cancel": await POS.cancelQty(CID(b.ticket_id), String(b.line_id), Number(b.qty) || 1, b.reason, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "pay": { const r = await POS.pay(CID(b.ticket_id), { sel: b.sel, all: !!b.all, payment: PAYS.includes(b.payment) ? b.payment : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(CID(b.ticket_id)) }); }
       case "checkout": { const r = await POS.checkout(CID(b.ticket_id), { service: b.service === "hand" ? "ΣΤΟ ΧΕΡΙ" : b.service === "pack" ? "ΠΑΚΕΤΟ" : null, payment: PAYS.includes(b.payment) ? b.payment : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(CID(b.ticket_id)) }); }
@@ -54,6 +54,7 @@ export default async function handler(req, res) {
       case "reopen": return res.json(await POS.reopenCounter(Number(b.ticket_id), who));
       case "pay-status": { const r = await POS.payStatus(CID(b.ticket_id), who); return res.json(r); }
       case "pay-abort": { const r = await POS.payAbort(CID(b.ticket_id), who); return res.json(r); }
+      case "note": return res.json(await POS.issueNotes(CID(b.ticket_id), who));
       case "print-depa": { const v = await POS.ticketView(CID(b.ticket_id)); if (!v.ticket.ticket_no) throw new Error("Δεν έχει σταλεί γύρος."); return res.json(await POS.printDepa(v.ticket.ticket_no, b.round_id ? Number(b.round_id) : null, who)); }
       case "print-receipt": return res.json(await POS.printReceipt(Number(b.ticket_id), who));
       case "void": await POS.voidTicket(CID(b.ticket_id), who); return res.json({ ok: true });
