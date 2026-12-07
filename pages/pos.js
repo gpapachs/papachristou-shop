@@ -1216,11 +1216,11 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       {askPrint && (
         <div className="pos-kpw">
           <div className="rg-modal">
-            <div className="mh">Εξοφλήθηκε ✓ · {eur(askPrint.total)}</div>
-            <div className="mt" style={{ fontSize: 22 }}>Εκτύπωση απόδειξης;</div>
+            <div className="mh">Εξοφλήθηκε ✓ · {eur(askPrint.total)} · η απόδειξη εκδόθηκε στο myDATA</div>
+            <div className="mt" style={{ fontSize: 22 }}>Να τυπωθεί χαρτί για τον πελάτη;</div>
             <div className="rg-acts">
-              <button className="pos-btn big ghost" onClick={() => printIt(false)}>Όχι</button>
-              <button className="pos-btn big" onClick={() => printIt(true)}>🧾 Ναι, εκτύπωση</button>
+              <button className="pos-btn big ghost" onClick={() => printIt(false)}>Όχι, χωρίς χαρτί</button>
+              <button className="pos-btn big" onClick={() => printIt(true)}>🧾 Ναι, τύπωσε</button>
             </div>
           </div>
         </div>
