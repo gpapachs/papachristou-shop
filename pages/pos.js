@@ -721,6 +721,8 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
   const [sure, setSure] = useState(false);
   const [payFor, setPayFor] = useState(null);   // { service } → παράθυρο πληρωμής
   const [askPrint, setAskPrint] = useState(null); // { ticket_id, total, payment }
+  const [disp, setDisp] = useState(null);         // διανομή: { t } → παράθυρο «κοπή απόδειξης;»
+  const [openCards, setOpenCards] = useState({});
   const [busy, setBusy] = useState(false);
   const pend = useRef(new Map()), pq = useRef(new Map()), flushT = useRef(null), flushing = useRef(null), creating = useRef(null);
   const [, tick] = useState(0);
@@ -826,8 +828,29 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
       if (!id) throw new Error("Δεν υπάρχουν είδη.");
       const r = await api("checkout", { ticket_id: id, service, payment });
       setPayFor(null);
+      if (kind === "deliv") { if (!r.nothing) setAskPrint({ ticket_id: id, total: r.total, payment }); setCurId(null); loadFloor(); setBusy(false); return; }
       if (!r.nothing) setAskPrint({ ticket_id: id, total: r.total, payment });
       if (r.closed) { setCurId(null); if (tab === "tables") setTab("tables"); } else if (r.view) setV(r.view);
+      loadFloor();
+    } catch (e) { onErr(e); }
+    setBusy(false);
+  }
+  async function register() { // διανομή: καταχώρηση χωρίς απόδειξη → στην κουζίνα και στην οθόνη διανομών
+    setBusy(true);
+    try { await flush(); if (v.lines.some((l) => l.status === "draft")) await api("send", { ticket_id: curRef.current }); say("Καταχωρήθηκε ✓"); setCurId(null); loadFloor(); }
+    catch (e) { onErr(e); }
+    setBusy(false);
+  }
+  async function doDispatch(payment) {
+    const t = disp && disp.t; if (!t) return;
+    setBusy(true);
+    try {
+      if (curRef.current === t.id) await flush();
+      const r = await api("dispatch", { ticket_id: t.id, payment });
+      setDisp(null);
+      if (r.receipt) setAskPrint({ ticket_id: t.id, total: r.total, payment });
+      else say(t.customer && t.customer.type === "pickup" ? "Παραδόθηκε ✓" : "Στάλθηκε στον διανομέα 🛵");
+      if (curRef.current === t.id) setCurId(null);
       loadFloor();
     } catch (e) { onErr(e); }
     setBusy(false);
@@ -868,7 +891,7 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
         <div className="rg-strip">
           {tab === "deliv" && <>
             <button className="add" onClick={() => onPhone()}>＋ Νέα τηλεφωνική / διανομή</button>
-            {opens.deliv.map((t) => <button key={t.id} className={cur === t.id ? "on" : ""} onClick={() => pick(t.id)}>{t.customer.type === "delivery" ? "🛵" : "🛍"} {t.customer.name || t.customer.phone || t.table_name} · {eur(t.due)}</button>)}
+            {cur && <button className="on" onClick={() => pick(null)}>‹ Όλα τα delivery ({opens.deliv.length})</button>}
           </>}
           {tab === "take" && <>
             <button className={"add" + (!cur ? " on" : "")} onClick={() => pick(null)}>＋ Νέα παραγγελία</button>
@@ -893,7 +916,45 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
             })}
           </div>
         ) : tab === "deliv" && !cur ? (
-          <div className="pos-empty" style={{ padding: 40 }}>Διάλεξε ανοιχτή τηλεφωνική πάνω ή πάτα «＋ Νέα τηλεφωνική / διανομή».</div>
+          <div className="dv-board">
+            {!opens.deliv.length && <div className="pos-empty" style={{ padding: 40, gridColumn: "1/-1" }}>Καμία ανοιχτή παραγγελία. Πάτα «＋ Νέα τηλεφωνική / διανομή».</div>}
+            {opens.deliv.slice().sort((a, b) => (a.stage === "out") - (b.stage === "out") || new Date(a.opened_at) - new Date(b.opened_at)).map((t) => {
+              const c = t.customer || {};
+              const pickup = c.type === "pickup";
+              const paid = t.total > 0 && t.due === 0 && !t.dsum && t.paid > 0;
+              const many = (t.items || []).length > 4;
+              const exp = !!openCards[t.id];
+              const age = mins(t.opened_at);
+              return (
+                <div key={t.id} className={"dv-card" + (t.stage === "out" ? " out" : "") + (age >= 30 && t.stage !== "out" ? " late" : "")}>
+                  <div className="dv-top" onClick={() => pick(t.id)}>
+                    <div className="dv-who">{pickup ? "🛍" : "🛵"} <b>{c.name || c.phone || t.table_name}</b></div>
+                    <div className="dv-age">{age}′</div>
+                  </div>
+                  {(c.address || c.floor || (c.name && c.phone)) && <div className="dv-addr">{[c.address, c.floor && "Όρ. " + c.floor].filter(Boolean).join(" · ")}{c.name && c.phone ? <span> · {c.phone}</span> : null}</div>}
+                  {c.notes && <div className="dv-note">» {c.notes}</div>}
+                  <div className="dv-badges">
+                    {t.drafts > 0 && <span className="b-new">ΝΕΑ · {t.drafts} μη σταλμένα</span>}
+                    {t.stage === "out" ? <span className="b-out">{pickup ? "ΠΑΡΑΔΟΘΗΚΕ" : "ΣΤΟΝ ΔΙΑΝΟΜΕΑ"}{t.dispatched_at ? " · " + mins(t.dispatched_at) + "′" : ""}</span> : !t.drafts && <span className="b-kit">ΣΤΗΝ ΚΟΥΖΙΝΑ</span>}
+                    {paid ? <span className="b-paid">ΠΛΗΡΩΜΕΝΗ</span> : <span className="b-due">ΑΠΛΗΡΩΤΗ</span>}
+                  </div>
+                  <div className={"dv-items" + (many && !exp ? " clip" : "")} onClick={() => many && setOpenCards((o) => ({ ...o, [t.id]: !o[t.id] }))}>
+                    {(t.items || []).map((it, i) => (
+                      <div key={i} className={"dv-it" + (it.draft ? " draft" : "")}><b>{it.qty}×</b> {it.name}{it.extras && it.extras.length ? <span className="lext"> + {it.extras.join(", ")}</span> : null}{it.notes ? <span className="lnote"> » {it.notes}</span> : null}</div>
+                    ))}
+                    {!(t.items || []).length && <div className="pos-sub">Χωρίς είδη ακόμα</div>}
+                  </div>
+                  {many && <button className="dv-more" onClick={() => setOpenCards((o) => ({ ...o, [t.id]: !o[t.id] }))}>{exp ? "▲ Σύμπτυξη" : `▼ Όλα τα είδη (${t.items.length})`}</button>}
+                  <div className="dv-foot">
+                    <b className="dv-tot">{eur(t.total + (t.dsum || 0))}</b>
+                    <button className="pos-btn ghost" onClick={() => pick(t.id)}>✎ Άνοιγμα</button>
+                    {t.stage !== "out" ? <button className="pos-btn dv-go" disabled={busy || !(t.items || []).length} onClick={() => setDisp({ t: { ...t, due: t.due + (t.dsum || 0) } })}>{pickup ? "🛍 Παράδοση" : "🛵 Σε διανομέα"}</button>
+                      : t.due > 0 ? <button className="pos-btn pay" disabled={busy} onClick={() => setDisp({ t, settle: true })}>💶 Εξόφληση</button> : null}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         ) : (
           <>
             <div className="rg-cats">
@@ -984,14 +1045,19 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
               <button className="pos-btn big ghost" disabled={busy || !drafts.length} onClick={sendOnly}>ΑΠΟΣΤΟΛΗ</button>
               <button className="pos-btn big pay" disabled={busy || !total} onClick={() => setPayFor({ service: null, label: "Πληρωμή " + (tk ? tk.table_name : "") })}>ΠΛΗΡΩΜΗ</button>
             </div>
-          ) : (
+          ) : kind === "deliv" && cur ? (
             <>
-              <div className="rg-acts">
-                <button className="pos-btn big rg-pack" disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ" })}>🛍 ΠΑΚΕΤΟ</button>
-                <button className="pos-btn big rg-hand" disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ" })}>🤲 ΣΤΟ ΧΕΡΙ</button>
+              <button className="pos-btn big rg-reg" disabled={busy || (!drafts.length && !sent.length)} onClick={register}>✓ ΚΑΤΑΧΩΡΗΣΗ {drafts.length ? "(χωρίς απόδειξη)" : ""}</button>
+              <div className="rg-acts" style={{ marginTop: 8 }}>
+                <button className="pos-btn big pay" disabled={busy || !total} onClick={() => setPayFor({ service: null, label: "Προπληρωμή · " + (tk ? tk.table_name : ""), only: ["card", "iris"] })}>💳 Κάρτα / IRIS τώρα</button>
+                <button className="pos-btn big dv-go" disabled={busy || (!drafts.length && !sent.length)} onClick={() => setDisp({ t: { id: cur, customer: tk && tk.customer, due: total } })}>{tk && tk.customer && tk.customer.type === "pickup" ? "🛍 Παράδοση" : "🛵 Σε διανομέα"}</button>
               </div>
-              {kind === "deliv" && cur && <button className="pos-btn ghost" style={{ marginTop: 8, width: "100%" }} disabled={busy || !drafts.length} onClick={sendOnly}>Μόνο αποστολή στην κουζίνα (πληρωμή αργότερα)</button>}
             </>
+          ) : (
+            <div className="rg-acts">
+              <button className="pos-btn big rg-pack" disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ" })}>🛍 ΠΑΚΕΤΟ</button>
+              <button className="pos-btn big rg-hand" disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ" })}>🤲 ΣΤΟ ΧΕΡΙ</button>
+            </div>
           )}
         </div>
       </div>
@@ -1002,9 +1068,25 @@ function Register({ user, ext, setExt, onPhone, say, onErr, onOut }) {
             <div className="mh">{payFor.label}</div>
             <div className="mt">{eur(total)}</div>
             <div className="rg-paygrid">
-              {PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => checkout(k)}>{busy ? "…" : l}</button>)}
+              {PAY_OPTS.filter(([k]) => !payFor.only || payFor.only.includes(k)).map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => checkout(k)}>{busy ? "…" : l}</button>)}
             </div>
             <button className="pos-btn ghost" disabled={busy} onClick={() => setPayFor(null)}>Άκυρο</button>
+          </div>
+        </div>
+      )}
+      {disp && (
+        <div className="pos-kpw" onClick={() => !busy && setDisp(null)}>
+          <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="mh">{disp.settle ? "Εξόφληση" : disp.t.customer && disp.t.customer.type === "pickup" ? "Παράδοση" : "Αποστολή σε διανομέα"} · {(disp.t.customer && (disp.t.customer.name || disp.t.customer.phone)) || "#" + disp.t.id}</div>
+            {disp.t.due > 0 ? <>
+              <div className="mt" style={{ fontSize: 26 }}>{disp.settle ? "Τρόπος πληρωμής" : "Κοπή απόδειξης τώρα;"} · {eur(disp.t.due)}</div>
+              <div className="rg-paygrid">{PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => doDispatch(k)}>{busy ? "…" : l}</button>)}</div>
+              {!disp.settle && <button className="pos-btn big ghost" disabled={busy} onClick={() => doDispatch(null)}>Όχι τώρα — απόδειξη αργότερα</button>}
+            </> : <>
+              <div className="mt" style={{ fontSize: 24 }}>Έχει πληρωθεί ✓</div>
+              <button className="pos-btn big" disabled={busy} onClick={() => doDispatch(null)}>{disp.t.customer && disp.t.customer.type === "pickup" ? "🛍 Παραδόθηκε" : "🛵 Στάλθηκε"}</button>
+            </>}
+            <button className="pos-btn ghost" disabled={busy} onClick={() => setDisp(null)}>Άκυρο</button>
           </div>
         </div>
       )}
@@ -1119,7 +1201,7 @@ function CustomerForm({ init, onCancel, onOpen, onSaved, onErr }) {
   async function save(empty) {
     setBusy(true);
     try {
-      const c = empty ? { type: f.type } : f;
+      const c = empty ? { type: f.type, phone: f.phone || "" } : f;
       if (edit) { await api("customer", { ticket_id: init.ticket_id, customer: c }); onSaved(init.ticket_id); }
       else { const j = await api("counter", { kind: "phone", customer: c, call_id: f.call_id }); onOpen(j.ticket_id); }
     } catch (e) { onErr(e); }
@@ -1145,7 +1227,7 @@ function CustomerForm({ init, onCancel, onOpen, onSaved, onErr }) {
         </div>
         {hist && hist.orders && hist.orders.length > 0 && <div className="cfm-hist">Προηγούμενες: {hist.orders.map((o) => o.items).join(" | ")}</div>}
         <div className="cfm-acts">
-          {!edit && <button className="pos-btn big ghost" disabled={busy} onClick={() => save(true)}>Χωρίς στοιχεία (προσωρινός)</button>}
+          {!edit && <button className="pos-btn big ghost" disabled={busy} onClick={() => save(true)}>{f.phone ? `Μόνο με τηλέφωνο (${f.phone})` : "Χωρίς στοιχεία (προσωρινός)"}</button>}
           <button className="pos-btn big" disabled={busy} onClick={() => save(false)}>{busy ? "…" : edit ? "💾 Αποθήκευση" : "✓ Άνοιγμα παραγγελίας"}</button>
         </div>
       </div>
@@ -1359,6 +1441,18 @@ const CSS = `
 .osk-k.ok{flex:0 0 150px;background:#1D9E75;color:#fff;box-shadow:0 3px 0 #0F6E56;font-size:17px}
 .rg-edit{margin-left:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:6px 10px;font-size:13px;font-weight:700}
 @media (max-width:600px){.cfm-grid{grid-template-columns:1fr}.osk-k{height:48px;font-size:18px}.osk-k.ok{flex:0 0 110px}}
+.dv-board{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;padding:12px;align-content:start}
+.dv-card{background:var(--card);border:2px solid #FAC775;border-radius:18px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.dv-card.out{border-color:#85B7EB;background:color-mix(in srgb,#E6F1FB 55%,var(--card))} .dv-card.late{border-color:#F09595;box-shadow:0 0 0 3px #FCEBEB}
+.dv-top{display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:18px} .dv-age{font-weight:900;color:var(--mute)}
+.dv-addr{font-weight:700;font-size:15px} .dv-addr span{color:var(--mute);font-weight:600} .dv-note{font-size:13px;color:#854F0B}
+.dv-badges{display:flex;flex-wrap:wrap;gap:6px} .dv-badges span{font-size:11.5px;font-weight:900;border-radius:999px;padding:3px 9px}
+.b-new{background:#FAEEDA;color:#633806} .b-kit{background:#FAECE7;color:#712B13} .b-out{background:#E6F1FB;color:#0C447C} .b-paid{background:#E1F5EE;color:#085041} .b-due{background:#F1EFE8;color:#444441}
+.dv-items{display:grid;gap:3px;font-size:15px;cursor:default} .dv-items.clip{max-height:118px;overflow:hidden;cursor:pointer;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.dv-it.draft{color:#854F0B} .dv-it .lext{font-size:13px}
+.dv-more{border:0;background:var(--bg);border-radius:10px;padding:6px;font-weight:800;color:var(--mute)}
+.dv-foot{display:flex;align-items:center;gap:8px;margin-top:auto} .dv-tot{font-size:22px;font-weight:900;margin-right:auto}
+.dv-go{background:#D85A30} .rg-reg{width:100%;background:#1D9E75;padding:20px 8px !important;font-size:19px !important;font-weight:900}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
 `;
 

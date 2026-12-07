@@ -108,3 +108,7 @@ alter table public.pos_events     enable row level security;
 insert into public.pos_printers (name, is_default, sort)
 select 'Κεντρικός (HPRT TP80C)', true, 1
 where not exists (select 1 from public.pos_printers);
+
+-- Διανομές: στάδιο παραγγελίας (new = στην κουζίνα, out = στον διανομέα / παραδόθηκε)
+alter table public.pos_tickets add column if not exists stage text not null default 'new';
+alter table public.pos_tickets add column if not exists dispatched_at timestamptz;
