@@ -1096,11 +1096,13 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               </div>
             </>
           ) : (
-            <div className="rg-acts three">
-              <button className="pos-btn big rg-hold" disabled={busy || !v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ ΑΝΑΜΟΝΗ</button>
+            <>
+            <button className="pos-btn big rg-hold full" disabled={busy || !v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ ΑΝΑΜΟΝΗ</button>
+            <div className="rg-acts">
               <button className="pos-btn big rg-pack" disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ · τυπώνεται παραγγελία" })}>🛍 ΠΑΚΕΤΟ</button>
               <button className="pos-btn big rg-hand" disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ · χωρίς χαρτί" })}>🤲 ΣΤΟ ΧΕΡΙ</button>
             </div>
+            </>
           )}
         </div>
       </div>
@@ -1187,8 +1189,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                   </div>
                   <b className="pl-tot">{eur(t.total + (t.dsum || 0))}</b>
                   <div className="pl-acts">
-                    <button className="pos-btn ghost" disabled={busy} onClick={() => { setPendList(false); pick(t.id, "take"); }}>↩ Επαναφορά</button>
-                    {PAY_OPTS.map(([k, l]) => <button key={k} className={"pos-btn pay-" + k} disabled={busy || !(t.items || []).length} onClick={() => payParked(t, k)}>{l}</button>)}
+                    <button className="pos-btn big rg-pack" disabled={busy} onClick={() => { setPendList(false); pick(t.id, "take"); }}>↩ Επαναφορά — τροποποίηση / πληρωμή</button>
                   </div>
                 </div>
               ))}
@@ -1528,7 +1529,7 @@ const CSS = `
 .rg-total{display:flex;justify-content:space-between;align-items:baseline;margin:2px 4px 10px} .rg-total span{color:var(--mute);font-weight:700} .rg-total b{font-size:34px;font-weight:900}
 .rg-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .rg-acts .pos-btn.big{padding:20px 8px;font-size:19px;font-weight:900}
-.rg-pack{background:#D85A30 !important} .rg-hand{background:#1D9E75 !important}
+.rg-pack{background:#1D9E75 !important;color:#fff !important} .rg-hand{background:#0F6E56 !important;color:#fff !important}
 .rg-modal{width:min(560px,94vw);margin:auto;background:var(--sheet);border-radius:22px;padding:20px;display:grid;gap:14px;align-self:center}
 .rg-modal .mh{font-weight:900;font-size:18px;color:var(--mute);text-align:center} .rg-modal .mt{font-weight:900;font-size:44px;text-align:center}
 .rg-paygrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
@@ -1584,8 +1585,8 @@ const CSS = `
 .pl-list{overflow-y:auto;display:grid;gap:10px;align-content:start}
 .pl-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center;border:2px solid var(--line);border-radius:16px;padding:12px 14px;background:var(--card)}
 .pl-items{font-size:14px;color:var(--mute);margin-top:2px} .pl-tot{font-size:22px;font-weight:900}
-.pl-acts{grid-column:1/-1;display:grid;grid-template-columns:1.2fr 1fr 1fr 1fr;gap:8px} .pl-acts .pos-btn{padding:14px 6px;font-weight:900;color:#fff} .pl-acts .pos-btn.ghost{color:var(--txt)}
-.rg-acts.three{grid-template-columns:.8fr 1fr 1fr} .rg-hold{background:#EF9F27 !important;color:#412402 !important}
+.pl-acts{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:8px} .pl-acts .pos-btn{padding:14px 6px;font-weight:900;color:#fff} .pl-acts .pos-btn.ghost{color:var(--txt)}
+.rg-hold{background:#E24B4A !important;color:#fff !important} .rg-hold.full{width:100%;margin-bottom:10px;padding:16px 8px !important;font-size:18px !important;font-weight:900}
 .rg-modal.hold-m{align-self:flex-start;margin-top:calc(40px + env(safe-area-inset-top))} .pl-note{color:#854F0B}
 .pos.th-black{--bg:#000;--card:#141414;--line:#2b2b2b;--txt:#f4f1ec;--mute:#a19d97;--acc:#5DCAA5;--x:#85B7EB;--sheet:#0b0b0b;--press:#242424}
 .pos.th-black .pos-sheet{background:#111} .pos.th-black .pos-split .col.bill{background:#0b0b0b} .pos.th-black .pos-map{background:#0b0b0b}
