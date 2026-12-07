@@ -28,17 +28,23 @@ const THEMES = [
   ["dark", "Πράσινο", "#0f1512", "#2f9e5f"],
   ["cream", "Κρεμ", "#f6f1ea", "#c2562a"],
   ["light", "Λευκό", "#f4f6f5", "#1f8a4c"],
+  ["taverna", "Ψητοπωλείο", "#f6f2ea", "#b5502a"],
   ["black", "Μαύρο παστέλ", "#000000", "#F0997B"],
 ];
-const LIGHT = { cream: 1, light: 1, black: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
+const LIGHT = { cream: 1, light: 1, black: 1, taverna: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
 const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
 function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
   const key = MODE === "counter" ? "pos_ui_c2" : "pos_ui_m3";
-  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "light" } : { ...UI_DEFAULT, theme: "light", catColor: true };
+  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "taverna", tv: 1 } : { ...UI_DEFAULT, theme: "light", catColor: true };
   const [ui, setUi] = useState(def);
-  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); if (v) setUi({ ...def, ...v }); } catch (e) {} }, []);
+  useEffect(() => { try {
+    let v = JSON.parse(localStorage.getItem(key) || "null");
+    // Ταμείο: μία φορά όλοι στο νέο θέμα «Ψητοπωλείο» — μετά αλλάζει ελεύθερα
+    if (v && MODE === "counter" && !v.tv) { v = { ...v, theme: "taverna", tv: 1 }; localStorage.setItem(key, JSON.stringify(v)); }
+    if (v) setUi({ ...def, ...v });
+  } catch (e) {} }, []);
   const set = (patch) => setUi((u) => { const n = { ...u, ...patch }; try { localStorage.setItem(key, JSON.stringify(n)); } catch (e) {} return n; });
   return [ui, set];
 }
@@ -939,7 +945,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               {l}{opens[k].length ? <i>{opens[k].length}</i> : null}
             </button>
           ))}
-          <button className="rg-out" onClick={() => setUi({ theme: ui.theme === "black" ? "light" : "black" })} title="Θέμα">{ui.theme === "black" ? "☀️" : "🌙"}</button>
+          <button className="rg-out" onClick={() => setUi(ui.theme === "black" ? { theme: ui.day || "taverna" } : { theme: "black", day: ui.theme })} title="Θέμα">{ui.theme === "black" ? "☀️" : "🌙"}</button>
           <button className="rg-out" onClick={onOut} title={user.name}>⏻</button>
         </div>
 
@@ -1674,6 +1680,44 @@ const CSS = `
 .x-cancel{background:#F7C1C1 !important;color:#791F1F !important;border:0 !important;font-weight:800}
 .p-yes{background:#1D9E75 !important;color:#fff !important;font-size:20px !important} .p-no{background:#E24B4A !important;color:#fff !important;font-size:20px !important}
 .pos-toast.bad{border-color:var(--bad);background:#3a1c1c}
+
+/* ---- Θέμα «Ψητοπωλείο» (χρώματα λογότυπου, Roboto Slab + Commissioner όπως το site) ---- */
+.pos.th-taverna{--bg:#f6f2ea;--card:#ffffff;--line:#e6ded2;--txt:#2a2626;--mute:#6e6763;--acc:#b5502a;--x:#2d55a8;--sheet:#fffdf9;--press:#f1e8dc;--bad:#a3221a;--warn:#8a5a00;--ink:#2a2626;--slab:var(--nf-slab),'Roboto Slab',Georgia,serif;
+  font-family:var(--nf-comm),'Commissioner',system-ui,sans-serif}
+.pos.th-taverna .pos-logo,.pos.th-taverna .rg-oh b,.pos.th-taverna .rg-total b,.pos.th-taverna .cf-t .n,.pos.th-taverna .rg-modal .mt,.pos.th-taverna .dv-tot,.pos.th-taverna .pos-tile .ip,.pos.th-taverna .pos-table .tn,.pos.th-taverna .pos-mt .tn{font-family:var(--slab)}
+.pos.th-taverna .rg-oh b{font-size:24px;font-weight:700} .pos.th-taverna .rg-total b{font-weight:700}
+.pos.th-taverna .rg-modes{background:var(--ink);border-bottom:0}
+.pos.th-taverna .rg-modes button{background:transparent;border:1px solid #4a4443;color:#f6f2ea;border-radius:12px;font-weight:800}
+.pos.th-taverna .rg-modes button.on{background:#f6f2ea;border-color:#f6f2ea;color:var(--ink)} .pos.th-taverna .rg-modes i{background:var(--acc)}
+.pos.th-taverna .rg-strip button{border-radius:10px}
+.pos.th-taverna .rg-strip button.on{background:var(--ink);border:1px solid var(--ink);color:#f6f2ea} .pos.th-taverna .rg-strip button.add{border-color:var(--acc)}
+.pos.th-taverna .rg-cats button{min-height:48px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-weight:700;font-size:15px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:8px}
+.pos.th-taverna .rg-cats button::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:hsl(var(--h) 55% 42%)}
+.pos.th-taverna .rg-cats button.on{background:var(--ink);border-color:var(--ink);color:#f6f2ea;box-shadow:none}
+.pos.th-taverna .pos-cats button.on,.pos.th-taverna .pos-tabs button.on,.pos.th-taverna .cf-tabs button.on{background:var(--ink);border-color:var(--ink);color:#f6f2ea}
+.pos.th-taverna .pos-tile,.pos.th-taverna .pos-items.catc .pos-tile{background:var(--card);border:1px solid var(--line);border-radius:14px}
+.pos.th-taverna .pos-tile .tmain::before{content:"";width:22px;height:4px;border-radius:2px;background:hsl(var(--h) 55% 42%)}
+.pos.th-taverna .pos-items.catc .pos-tile .in{color:var(--txt);font-weight:700} .pos.th-taverna .pos-items.catc .pos-tile .ip,.pos.th-taverna .pos-tile .ip{color:var(--txt);font-size:15px}
+.pos.th-taverna .pos-tile:has(.badge){border:2px solid var(--acc)} .pos.th-taverna .pos-tile .badge{background:var(--acc)}
+.pos.th-taverna .pos-tile.open{border-color:var(--x)}
+.pos.th-taverna .cf-t{border-radius:14px}
+.pos.th-taverna .cf-t.busy{background:#fbe3e1;border:2px solid #a3221a;color:var(--txt)} .pos.th-taverna .cf-t.busy .v{color:var(--txt)}
+.pos.th-taverna .cf-t.draft{background:#fcefd2;border:2px solid #b07a12;color:#6b4600}
+.pos.th-taverna .cf-t.paid{background:#e3f1e8;border:2px solid #2f7d4f;color:#1f5c38}
+.pos.th-taverna .cf-t.free .v{color:#2f7d4f;font-weight:700}
+.pos.th-taverna .cf-leg i.busy{background:#a3221a} .pos.th-taverna .cf-leg i.draft{background:#b07a12} .pos.th-taverna .cf-leg i.paid{background:#2f7d4f}
+.pos.th-taverna .pos-table.st-busy,.pos.th-taverna .pos-mt.st-busy{background:#fbe3e1;border:2px solid #a3221a} .pos.th-taverna .st-busy .tn,.pos.th-taverna .st-busy .tt,.pos.th-taverna .st-busy .tm{color:#7a1a14}
+.pos.th-taverna .pos-table.st-draft,.pos.th-taverna .pos-mt.st-draft{background:#fcefd2;border:2px solid #b07a12} .pos.th-taverna .st-draft .tn,.pos.th-taverna .st-draft .tt,.pos.th-taverna .st-draft .tm{color:#6b4600}
+.pos.th-taverna .pos-table.st-paid,.pos.th-taverna .pos-mt.st-paid{background:#e3f1e8;border:2px solid #2f7d4f} .pos.th-taverna .st-paid .tn,.pos.th-taverna .st-paid .tt,.pos.th-taverna .st-paid .tm{color:#1f5c38}
+.pos.th-taverna .rg-right{background:var(--card)}
+.pos.th-taverna .rg-l:not(.sent){background:#fbe7d9;border-bottom:0;border-radius:10px;padding:8px 8px;margin:6px 0} .pos.th-taverna .rg-l:not(.sent) .pos-sub{color:#8e3c1e}
+.pos.th-taverna .rg-l .pos-step button{background:var(--card)}
+.pos.th-taverna .pos-btn{border-radius:12px} .pos.th-taverna .pos-btn.pay{background:var(--acc)}
+.pos.th-taverna .pos-btn.ghost{background:var(--card);color:var(--txt);border:1px solid var(--line)}
+.pos.th-taverna .rg-pack{background:#2f7d4f !important} .pos.th-taverna .rg-hand{background:var(--ink) !important}
+.pos.th-taverna .dv-go{background:var(--acc)} .pos.th-taverna .dv-card{border:1px solid var(--line);border-radius:14px} .pos.th-taverna .dv-card.late{border:2px solid #a3221a;box-shadow:none}
+.pos.th-taverna .dv-card.out{border-color:#9db4e0;background:#f3f6fc}
+.pos.th-taverna .pos-toast{background:var(--ink);color:#f6f2ea}
 `;
 
 export default function MobilePos() { return <PosApp mode="mobile" />; }
