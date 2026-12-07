@@ -30,7 +30,7 @@ async function payApi(action, body) {
   if (!r.pending) return r;
   const fr = await waitTerminal(body.ticket_id, r.total);
   if (fr.state === "done") return { ...fr, receipt: true, view: null };
-  throw new Error(fr.state === "aborted" ? "Η πληρωμή με κάρτα ακυρώθηκε — δεν κόπηκε απόδειξη." : "Η πληρωμή με κάρτα δεν ολοκληρώθηκε" + (fr.status ? " (" + fr.status + ")" : "") + ".");
+  throw Object.assign(new Error(fr.state === "aborted" ? "Η πληρωμή με κάρτα ακυρώθηκε — δεν κόπηκε απόδειξη." : "Η πληρωμή με κάρτα δεν ολοκληρώθηκε" + (fr.status ? " (" + fr.status + ")" : "") + " — δεν κόπηκε απόδειξη."), { cardFail: true });
 }
 function TerminalWait() {
   const [t, setT] = useState(null);
@@ -780,6 +780,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [disp, setDisp] = useState(null);         // διανομή: { t } → παράθυρο «κοπή απόδειξης;»
   const [openCards, setOpenCards] = useState({});
   const [pendList, setPendList] = useState(false); // λίστα παραγγελιών σε αναμονή
+  const [cardFail, setCardFail] = useState(null);  // { msg, cartId, retry(payment) } — κάρτα που δεν πέρασε
   const [hold, setHold] = useState(null);
   const [hist, setHist] = useState(null);   // παραγγελίες πακέτου ημέρας
   const [cx, setCx] = useState(null);
@@ -888,8 +889,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     catch (e) { onErr(e); }
     setBusy(false);
   }
-  async function checkout(payment) {
-    const service = payFor && payFor.service;
+  async function checkout(payment, svcOverride) {
+    const service = svcOverride !== undefined ? svcOverride : payFor && payFor.service;
     setBusy(true);
     try {
       await flush();
@@ -902,9 +903,14 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
       if (r.closed) { dropTab(id); setCurId(null); if (tab === "tables") setTab("tables"); } else if (r.view) setV(r.view); else reload();
       loadFloor();
-    } catch (e) { onErr(e); }
+    } catch (e) {
+      if (e.cardFail) { const cid = curRef.current; setCardFail({ msg: e.message, cartId: cid, retry: (p) => checkoutRef.current(p, service) }); reload(); }
+      else onErr(e);
+    }
     setBusy(false);
   }
+  const checkoutRef = useRef(null);
+  checkoutRef.current = (p, svc) => checkout(p, svc);
   async function register() { // διανομή: καταχώρηση χωρίς απόδειξη → στην κουζίνα και στην οθόνη διανομών
     setBusy(true);
     try { await flush(); if (v.lines.some((l) => l.status === "draft")) await api("send", { ticket_id: curRef.current }); say("Καταχωρήθηκε ✓"); setCurId(null); setPane("menu"); loadFloor(); }
@@ -1286,6 +1292,25 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               })}
             </div>
             <button className="pos-btn x-close" disabled={busy} onClick={() => setHist(null)}>✕ Κλείσιμο</button>
+          </div>
+        </div>
+      )}
+      {cardFail && (
+        <div className="pos-kpw" style={{ zIndex: 80, alignItems: "center" }}>
+          <div className="rg-modal">
+            <div className="mh">💳 {cardFail.msg}</div>
+            <div className="mt" style={{ fontSize: 22 }}>Τι θέλεις να κάνεις;</div>
+            <div className="rg-paygrid">
+              {PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => { const f = cardFail; setCardFail(null); f.retry(k); }}>{k === "card" ? "🔁 Ξανά κάρτα" : l}</button>)}
+            </div>
+            {!v.lines.some((l) => l.status === "sent") && cardFail.cartId === curRef.current && (
+              <button className="pos-btn big x-cancel" disabled={busy} onClick={async () => {
+                const id = cardFail.cartId; setCardFail(null);
+                try { if (id) await api("void", { ticket_id: id }); } catch (e) {}
+                dropTab(id); setCurId(null); setPane("menu"); loadFloor(); say("Η παραγγελία ακυρώθηκε");
+              }}>✕ Ακύρωση παραγγελίας</button>
+            )}
+            <button className="pos-btn ghost" onClick={() => setCardFail(null)}>‹ Επιστροφή στην παραγγελία</button>
           </div>
         </div>
       )}
