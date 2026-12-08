@@ -507,6 +507,7 @@ export default function Admin() {
                               style={{ width: "auto", padding: "4px 6px", fontSize: 12.5, background: p.only === "table" ? "#e8f0ff" : p.only === "pack" ? "#fff1e0" : undefined, color: p.only ? "#222" : undefined }}>
                               <option value="">Παντού</option><option value="table">🍽 Μόνο τραπέζι</option><option value="pack">🛍 Μόνο πακέτο</option>
                             </select>
+                            {p.available && p.orderOff && <button className="adm-btn ghost sm" title="Είναι κλειστό μόνο για τις online παραγγελίες — πάτα για να ανοίξει" style={{ padding: "3px 8px", fontSize: 12, color: "#B5524A", borderColor: "#e8b4ae", whiteSpace: "nowrap" }} onClick={() => { editProduct(p.id, { orderOff: false }, true); toast(`✓ «${p.name}» διαθέσιμο και online`); }}>εκτός online ✕</button>}
                             <Switch checked={p.available} onChange={(v) => { editProduct(p.id, { available: v }, true); toast(v ? `✓ «${p.name}» διαθέσιμο` : `«${p.name}» εκτός`); }} />
                             <button className="adm-btn ghost icon adm-mv" title="Πάνω" disabled={pi === 0 || !!filtered} onClick={() => moveProduct(p.id, -1)}><Icon name="up" size={15} /></button>
                             <button className="adm-btn ghost icon adm-mv" title="Κάτω" disabled={pi === products.length - 1 || !!filtered} onClick={() => moveProduct(p.id, 1)}><Icon name="down" size={15} /></button>
