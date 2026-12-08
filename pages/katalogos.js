@@ -208,7 +208,7 @@ export default function Katalogos({ data, lang, site, path = "/katalogos" }) {
         <div className="mn-modal" role="dialog" aria-modal="true" aria-label={prodName(preview, lang)} onClick={() => setPreview(null)}>
           <div className="mn-sheet" onClick={(e) => e.stopPropagation()}>
             <button className="mn-x" onClick={() => setPreview(null)} aria-label={t.close}>✕</button>
-            {preview.image && <img src={preview.image} alt={prodName(preview, lang)} />}
+            {preview.image ? <img src={preview.image} alt={prodName(preview, lang)} /> : <div className="mn-noimg" aria-hidden="true" />}
             <div className="mn-sheet-body">
               <div className="mn-line">
                 <h3>{prodName(preview, lang)}</h3>
