@@ -77,6 +77,7 @@ export default function Order({ data, lang, site, payFail }) {
   const [cart, setCart] = useState({});
   const [inotes, setInotes] = useState({}); // σχόλιο ανά προϊόν
   const [openNote, setOpenNote] = useState(null);
+  const [pv, setPv] = useState(null); // προεπισκόπηση προϊόντος
   const [step, setStep] = useState("menu"); // menu | checkout
   const [sheet, setSheet] = useState(false); // καλάθι σε κινητό
   const [f, setF] = useState({ create_account: false, password: "", method: "pickup", area: "", street: "", number: "", floor: "", bell: "", addr_notes: "", when: "", name: "", phone: "", email: "", notes: "", payment: "", website: "" });
@@ -220,8 +221,10 @@ export default function Order({ data, lang, site, payFail }) {
                     const note = prodNote(p, lang);
                     return (
                       <div key={p.id} className={"od-item" + (p.available ? "" : " off") + (q ? " in" : "")}>
-                        {p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="od-noimg" />}
-                        <div className="od-body">
+                        <button type="button" className="od-thumb" onClick={() => setPv(p)} aria-label={prodName(p, lang)}>
+                          {p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="od-noimg" />}
+                        </button>
+                        <div className="od-body" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => setPv(p)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setPv(p))}>
                           <div className="od-name">{prodName(p, lang)}</div>
                           {note && <div className="od-desc">{note}</div>}
                           <div className="od-price">{p.available ? formatPrice(p.priceDeliveryCents, lang) : t.unavailable}</div>
@@ -342,6 +345,28 @@ export default function Order({ data, lang, site, payFail }) {
           <span className="od-badge">{count}</span> {t.cart} <b>{formatPrice(total, lang)}</b>
         </button>
       )}
+      {pv && (() => {
+        const q = cart[pv.id] || 0;
+        const note = prodNote(pv, lang);
+        return (
+          <div className="mn-modal" role="dialog" aria-modal="true" aria-label={prodName(pv, lang)} onClick={() => setPv(null)}>
+            <div className="mn-sheet" onClick={(e) => e.stopPropagation()}>
+              <button className="mn-x" onClick={() => setPv(null)} aria-label="Κλείσιμο">✕</button>
+              {pv.image ? <img src={pv.image} alt={prodName(pv, lang)} /> : <div className="mn-noimg" aria-hidden="true" />}
+              <div className="mn-sheet-body">
+                <div className="mn-line">
+                  <h3>{prodName(pv, lang)}</h3>
+                  <span className="mn-price">{pv.available ? formatPrice(pv.priceDeliveryCents, lang) : t.unavailable}</span>
+                </div>
+                {note && <p>{note}</p>}
+                {pv.available && cfg?.enabled && (
+                  <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 14 }}><Qty q={q} onChange={(n) => setQty(pv.id, n)} /></div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {sheet && (
         <div className="od-sheet" onClick={() => setSheet(false)}>
           <div className="od-sheet-in" onClick={(e) => e.stopPropagation()}>
