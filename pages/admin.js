@@ -490,7 +490,7 @@ export default function Admin() {
                       {products.length > 0 && (
                         <div className="adm-prod adm-prod-head" style={{ borderBottom: "none", paddingBottom: 0 }}>
                           <span /><span className="adm-mini-h" style={{ textAlign: "left" }}>Προϊόν</span>
-                          <span className="adm-mini-h">Τραπέζι</span><span className="adm-mini-h del">Διανομή</span><span className="adm-mini-h" style={{ textAlign: "left" }}>Διαθέσιμο</span>
+                          <span className="adm-mini-h">Τραπέζι</span><span className="adm-mini-h del">Διανομή</span><span className="adm-mini-h" style={{ textAlign: "left" }}>Πού · Διαθέσιμο</span>
                         </div>
                       )}
                       {products.map((p, pi) => (
@@ -503,6 +503,10 @@ export default function Admin() {
                           <div className="adm-price">{priceIn(p.priceTableCents, (v) => editProduct(p.id, { priceTableCents: v }, true))}</div>
                           <div className="adm-price del">{priceIn(p.priceDeliveryCents, (v) => editProduct(p.id, { priceDeliveryCents: v }, true))}</div>
                           <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                            <select className="adm-in adm-only" title="Πού διατίθεται" value={p.only || ""} onChange={(e) => { const v = e.target.value; editProduct(p.id, { only: v || undefined }, true); toast(v === "table" ? `«${p.name}»: μόνο τραπέζι` : v === "pack" ? `«${p.name}»: μόνο πακέτο / online` : `«${p.name}»: παντού`); }}
+                              style={{ width: "auto", padding: "4px 6px", fontSize: 12.5, background: p.only === "table" ? "#e8f0ff" : p.only === "pack" ? "#fff1e0" : undefined, color: p.only ? "#222" : undefined }}>
+                              <option value="">Παντού</option><option value="table">🍽 Μόνο τραπέζι</option><option value="pack">🛍 Μόνο πακέτο</option>
+                            </select>
                             <Switch checked={p.available} onChange={(v) => { editProduct(p.id, { available: v }, true); toast(v ? `✓ «${p.name}» διαθέσιμο` : `«${p.name}» εκτός`); }} />
                             <button className="adm-btn ghost icon adm-mv" title="Πάνω" disabled={pi === 0 || !!filtered} onClick={() => moveProduct(p.id, -1)}><Icon name="up" size={15} /></button>
                             <button className="adm-btn ghost icon adm-mv" title="Κάτω" disabled={pi === products.length - 1 || !!filtered} onClick={() => moveProduct(p.id, 1)}><Icon name="down" size={15} /></button>

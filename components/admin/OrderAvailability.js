@@ -38,7 +38,7 @@ export default function OrderAvailability() {
         )}
       </div>
       <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: "-6px 0 0" }}>
-        <b>Online</b>: μπορεί να το παραγγείλει ο πελάτης από το site. <b>Παντού</b>: διαθέσιμο και στον κατάλογο τραπεζιού (αν το κλείσεις, κλείνει και το online). Αποθηκεύεται αμέσως.
+        <b>Online</b>: μπορεί να το παραγγείλει ο πελάτης από το site. <b>Παντού</b>: διαθέσιμο και στον κατάλογο τραπεζιού (αν το κλείσεις, κλείνει και το online). Η επιλογή <b>Μόνο τραπέζι / Μόνο πακέτο</b> κρύβει το προϊόν από το online & το take away ή από τον κατάλογο τραπεζιού αντίστοιχα (και στο POS). Αποθηκεύεται αμέσως.
       </p>
       {data.categories.map((cat) => {
         const list = data.products.filter((p) => p.categoryId === cat.id && (!term || norm(p.name).includes(term)));
@@ -52,8 +52,12 @@ export default function OrderAvailability() {
                   {p.image ? <img src={p.image} alt="" style={{ width: 34, height: 34, borderRadius: 8, objectFit: "cover", flex: "none" }} /> : <span style={{ width: 34, flex: "none" }} />}
                   <span style={{ textDecoration: p.available && !p.orderOff ? "none" : "line-through" }}>{p.name}</span>
                 </span>
-                <span style={{ display: "flex", gap: 16, flex: "none" }}>
-                  <Switch checked={p.available && !p.orderOff} disabled={!p.available || busy} onChange={(v) => edit(p.id, { orderOff: !v }, v ? `✓ «${p.name}» διαθέσιμο online` : `«${p.name}» εκτός online`)} label="Online" />
+                <span style={{ display: "flex", gap: 16, flex: "none", alignItems: "center" }}>
+                  <select className="adm-in adm-only" title="Πού διατίθεται" value={p.only || ""} onChange={(e) => { const v = e.target.value; edit(p.id, { only: v || undefined }, v === "table" ? `«${p.name}»: μόνο τραπέζι` : v === "pack" ? `«${p.name}»: μόνο πακέτο / online` : `«${p.name}»: παντού`); }}
+                              style={{ width: "auto", padding: "4px 6px", fontSize: 12.5, background: p.only === "table" ? "#e8f0ff" : p.only === "pack" ? "#fff1e0" : undefined, color: p.only ? "#222" : undefined }}>
+                              <option value="">Παντού</option><option value="table">🍽 Μόνο τραπέζι</option><option value="pack">🛍 Μόνο πακέτο</option>
+                            </select>
+                  <Switch checked={p.available && !p.orderOff && p.only !== "table"} disabled={p.only === "table" || !p.available || busy} onChange={(v) => edit(p.id, { orderOff: !v }, v ? `✓ «${p.name}» διαθέσιμο online` : `«${p.name}» εκτός online`)} label="Online" />
                   <Switch checked={p.available} disabled={busy} onChange={(v) => edit(p.id, { available: v, ...(v ? { orderOff: false } : {}) }, v ? `✓ «${p.name}» διαθέσιμο παντού` : `«${p.name}» μη διαθέσιμο παντού`)} label="Παντού" />
                 </span>
               </div>

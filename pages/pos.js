@@ -446,8 +446,10 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const items = useMemo(() => {
     if (!catalog) return [];
     const s = q.trim().toLowerCase();
-    return s ? catalog.items.filter((i) => i.name.toLowerCase().includes(s) || i.id.toLowerCase() === s) : catalog.items.filter((i) => i.cat === cat);
-  }, [catalog, cat, q]);
+    const tbl = v && v.ticket && v.ticket.kind === "table";
+    const fit = (i) => !i.only || (i.only === "table") === !!tbl;
+    return (s ? catalog.items.filter((i) => i.name.toLowerCase().includes(s) || i.id.toLowerCase() === s) : catalog.items.filter((i) => i.cat === cat)).filter(fit);
+  }, [catalog, cat, q, v && v.ticket && v.ticket.kind]);
 
   if (!v) return <div className="pos-center">Φόρτωση…</div>;
   const draftQty = drafts.reduce((a, l) => a + l.qty, 0);
@@ -1004,7 +1006,9 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const total = (v.due || 0) + draftSum;
   const showTables = tab === "tables" && !(cur && kind === "tables");
   const s = q.trim().toLowerCase();
-  const items = s ? catalog.items.filter((i) => i.name.toLowerCase().includes(s) || i.id.toLowerCase() === s) : catalog.items.filter((i) => i.cat === cat);
+  const tblMode = kind === "tables" || (!cur && tab === "tables");
+  const fitK = (i) => !i.only || (i.only === "table") === tblMode;   // μόνο τραπέζι / μόνο πακέτο
+  const items = (s ? catalog.items.filter((i) => i.name.toLowerCase().includes(s) || i.id.toLowerCase() === s) : catalog.items.filter((i) => i.cat === cat)).filter(fitK);
   const openBy = new Map(opens.tables.map((t) => [t.table_id, t]));
   const ar = f.areas.find((a) => a.id === area) || f.areas[0];
   const st = (o) => (!o ? "free" : o.drafts ? "draft" : o.due > 0 ? "busy" : "paid");
