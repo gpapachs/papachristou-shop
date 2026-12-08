@@ -189,8 +189,8 @@ footer .version-tag{display:inline-block; margin-top:6px;}
 .mn-sheet{position:relative; width:min(440px,100%); max-height:90vh; overflow:auto; background:var(--forest); border:1px solid var(--line); border-radius:14px; box-shadow:0 20px 60px rgba(0,0,0,.5);}
 .mn-sheet img{display:block; width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:14px 14px 0 0;}
 .mn-sheet-body{padding:16px 18px 20px;}
-.mn-noimg{position:relative; height:150px; border-radius:14px 14px 0 0; overflow:hidden; background:linear-gradient(145deg,rgba(221,167,162,.12),rgba(255,255,255,.03));}
-.mn-noimg::before{content:""; position:absolute; inset:22px; background:url(/katalogos/logo-light.svg) center/contain no-repeat; opacity:.2; transform:rotate(-6deg);}
+.mn-noimg{position:relative; height:150px; border-radius:14px 14px 0 0; overflow:hidden; background:#FDECEC;}
+.mn-noimg::before{content:""; position:absolute; inset:24px; background:url(/katalogos/logo-dark.svg) center/contain no-repeat;}
 .mn-sheet h3{margin:0; font-family:var(--font-head); font-size:1.25rem; line-height:1.25; flex:1;}
 .mn-sheet .mn-line{gap:14px;}
 .mn-sheet p{margin:10px 0 0; line-height:1.55; opacity:.82; font-size:.95rem;}
@@ -612,8 +612,8 @@ select.adm-only{min-width:128px; flex:none; padding:5px 6px !important; font-siz
 .od-item.off{opacity:.45;}
 .od-item img,.od-noimg{width:64px; height:64px; border-radius:12px; object-fit:cover; flex:none; background:rgba(255,255,255,.05);}
 /* χωρίς φωτογραφία: το λογότυπο του καταστήματος σαν διακριτικό υδατογράφημα */
-.od-noimg{position:relative; overflow:hidden; background:linear-gradient(145deg,rgba(221,167,162,.10),rgba(255,255,255,.03));}
-.od-noimg::before{content:""; position:absolute; inset:9px; background:url(/katalogos/logo-light.svg) center/contain no-repeat; opacity:.22; transform:rotate(-8deg);}
+.od-noimg{position:relative; overflow:hidden; background:#FDECEC !important;}
+.od-noimg::before{content:""; position:absolute; inset:12px; background:url(/katalogos/logo-dark.svg) center/contain no-repeat;}
 .od-body{flex:1; min-width:0;}
 .od-name{font-weight:700;}
 .od-desc{font-size:13px; opacity:.72; margin-top:2px;}
