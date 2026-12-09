@@ -36,9 +36,10 @@ async function staffLogin(username, password) {
     const s = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
     const { data, error } = await s.auth.signInWithPassword({ email, password: String(password) });
     if (error || !data || !data.user) return null;
-    const { data: st } = await s.from("staff").select("role,active,name").eq("user_id", data.user.id).maybeSingle();
-    if (!st || !st.active || !["admin", "staff"].includes(st.role)) return null;
-    return st.name || u;
+    const { data: st, error: e2 } = await s.from("staff").select("*").eq("user_id", data.user.id).maybeSingle();
+    if (e2) console.error("online login staff", e2.message);
+    if (!st || st.active === false || !["admin", "staff"].includes(st.role)) return null;
+    return st.name || st.full_name || st.display_name || st.username || u;
   } catch (e) {
     console.error("online login", e.message);
     return null;
