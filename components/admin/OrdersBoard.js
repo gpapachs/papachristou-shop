@@ -313,7 +313,7 @@ function OrderCard({ o, act, print, pdf, open, toggle, cfg }) {
       )}
       <RefundInfo o={o} act={act} />
       {o.method === "delivery" && o.courier && (
-        <div className="ob-rc">{o.courier.sent_at ? <span>🛵 Στο DeliveryMan · {hhmm(o.courier.sent_at)}</span> : <span className="ob-bad" title={o.courier.error}>DeliveryMan: {o.courier.error}</span>}</div>
+        <div className="ob-rc">{o.courier.sent_at ? <span>🛵 Στο DeliveryMan{o.courier.draft ? " (πρόχειρη — πάτα «Έτοιμο» εκεί)" : ""} · {hhmm(o.courier.sent_at)}</span> : <span className="ob-bad" title={o.courier.error}>DeliveryMan: {o.courier.error}</span>}</div>
       )}
       <div className="ob-total">
         <b>{eur(o.total_cents)}</b>
@@ -332,7 +332,7 @@ function OrderCard({ o, act, print, pdf, open, toggle, cfg }) {
             <button className="ob-b green" onClick={() => act(o, { action: "status", status: next, ...(o.status === "new" ? { eta_min: eta } : {}) }, `#${o.code}: ${LABEL[next]}`)}>✓ {BTN[next]}</button>
           </div>
         )}
-        {canReceipt && <button className="ob-b teal" onClick={() => { if (window.confirm(`Έκδοση απόδειξης για #${o.code} (${eur(o.total_cents)}, ${o.payment === "card" ? "κάρτα" : "μετρητά"});`)) act(o, { action: "receipt" }, `🧾 Απόδειξη #${o.code}`); }}>🧾 Έκδοση απόδειξης</button>}
+        {canReceipt && <button className="ob-b teal" onClick={() => { if (window.confirm(`Έκδοση απόδειξης για #${o.code} (${eur(o.total_cents)}, ${o.payment === "card" ? "κάρτα" : "μετρητά"});`)) act(o, { action: "receipt" }, `🧾 Απόδειξη #${o.code}`).then((r) => { if (r && r.method === "delivery" && r.courier && r.courier.error) window.alert(`#${o.code}: ΔΕΝ στάλθηκε στο DeliveryMan\n\n${r.courier.error}`); else if (r && r.courier && r.courier.sent_at && !(o.courier && o.courier.sent_at)) toast(`🛵 #${o.code} στάλθηκε στο DeliveryMan${r.courier.draft ? " (πρόχειρη)" : ""}`); }); }}>🧾 Έκδοση απόδειξης</button>}
         <button className="ob-b slate" onClick={() => print(o)}>🖨 {o.printed_at ? "Επανεκτύπωση" : "Εκτύπωση"}</button>
         <button className="ob-b red" onClick={() => cancelOrder(o, act, cfg)}>{(o.status === "new" ? "Απόρριψη" : "Ακύρωση") + (o.payment === "card" && o.paid && cfg.viva_refund ? " + επιστροφή χρημάτων" : "")}</button>
       </div>

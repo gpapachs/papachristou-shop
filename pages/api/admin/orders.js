@@ -35,6 +35,26 @@ async function payInfo(o) {
   return pay;
 }
 
+// DeliveryMan: πότε στέλνεται αυτόματα μια διανομή — "manual" | "accept" | "receipt" (με την έκδοση απόδειξης)
+const dmTrigger = (cfg) => cfg.deliveryman_trigger || (cfg.deliveryman_auto ? "accept" : "manual");
+async function autoCourier(order, cfg, when) {
+  if (order.method !== "delivery" || dmTrigger(cfg) !== when || !deliverymanConfigured()) return order;
+  if (order.courier && order.courier.sent_at) return order;
+  let o = order;
+  if (!o.address || o.address.lat == null || o.address.lng == null) {
+    const pos = o.address ? await geocode(o.address).catch(() => null) : null;
+    if (!pos) return updateOrder(o.id, { courier: { provider: "deliveryman", error: "Η διεύθυνση δεν αντιστοιχίστηκε στον χάρτη — ΔΕΝ στάλθηκε στο DeliveryMan. Διόρθωσέ τη και πάτα «Ανάθεση σε DeliveryMan».", tried_at: new Date().toISOString() } });
+    o = await updateOrder(o.id, { address: { ...o.address, ...pos } });
+  }
+  const ready = cfg.deliveryman_draft !== false ? null : (o.eta_min ? Math.max(0, o.eta_min - 15) : 15);
+  try {
+    const resp = await sendToDeliveryman(o, ready);
+    return updateOrder(o.id, { courier: { provider: "deliveryman", sent_at: new Date().toISOString(), ready_in: ready, draft: ready == null, response: resp } });
+  } catch (e) {
+    return updateOrder(o.id, { courier: { provider: "deliveryman", error: e.message, tried_at: new Date().toISOString() } });
+  }
+}
+
 async function doReceipt(o0, cfg) {
   const o = { ...o0 };
   try {
@@ -73,7 +93,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         orders: all.filter((o) => o.status !== "awaiting_payment"),
         awaiting: all.filter((o) => o.status === "awaiting_payment").length,
-        cfg: { enabled: cfg.enabled, paused_until: cfg.paused_until, auto_print: cfg.auto_print, prep_min: cfg.prep_min, delivery_time_min: cfg.delivery_time_min, deliveryman: deliverymanConfigured(), deliveryman_auto: cfg.deliveryman_auto, wrapp: receiptReady(cfg), wrapp_auto: cfg.wrapp_auto, receipt_provider: cfg.receipt_provider, viva_refund: vivaRefundReady() },
+        cfg: { enabled: cfg.enabled, paused_until: cfg.paused_until, auto_print: cfg.auto_print, prep_min: cfg.prep_min, delivery_time_min: cfg.delivery_time_min, deliveryman: deliverymanConfigured(), deliveryman_auto: cfg.deliveryman_auto, deliveryman_trigger: dmTrigger(cfg), wrapp: receiptReady(cfg), wrapp_auto: cfg.wrapp_auto, receipt_provider: cfg.receipt_provider, viva_refund: vivaRefundReady() },
         now: new Date().toISOString(),
       });
     }
@@ -177,8 +197,9 @@ export default async function handler(req, res) {
       } else if (b.action === "receipt") {
         if (o.receipt && o.receipt.mark) return res.status(400).json({ error: `Έχει ήδη απόδειξη (ΜΑΡΚ ${o.receipt.mark}).` });
         const cfg = await getOrderSettings();
-        const out = await doReceipt(o, cfg);
+        let out = await doReceipt(o, cfg);
         if (out.receipt && out.receipt.error) return res.status(400).json({ error: out.receipt.error, order: out });
+        out = await autoCourier(out, cfg, "receipt");
         return res.status(200).json({ ok: true, order: out });
       } else if (b.action === "courier") {
         // Αποστολή στο DeliveryMan (ή διόρθωση συντεταγμένων πρώτα)
@@ -213,7 +234,7 @@ export default async function handler(req, res) {
       let out = await updateOrder(o.id, patch);
       if (b.action === "status" && b.status === "accepted" && o.method === "delivery" && !(o.courier && o.courier.sent_at)) {
         const cfg = await getOrderSettings();
-        if (cfg.deliveryman_auto && deliverymanConfigured()) {
+        if (dmTrigger(cfg) === "accept" && deliverymanConfigured()) {
           const ready = out.eta_min ? Math.max(0, out.eta_min - 15) : 15;
           try {
             const resp = await sendToDeliveryman(out, ready);
@@ -227,7 +248,7 @@ export default async function handler(req, res) {
       if (b.action === "status" && ((o.method === "delivery" && ["out", "done"].includes(b.status)) || (o.method === "pickup" && ["ready", "done"].includes(b.status))) && !(out.receipt && out.receipt.mark)) {
         const cfg = await getOrderSettings();
         if (cfg.wrapp_auto && receiptReady(cfg) && (o.payment === "cash" || o.paid)) {
-          if (!(o.method === "pickup" && b.status === "ready")) out = await doReceipt(out, cfg);
+          if (!(o.method === "pickup" && b.status === "ready")) { out = await doReceipt(out, cfg); if (out.receipt && out.receipt.mark) out = await autoCourier(out, cfg, "receipt"); }
         }
       }
       return res.status(200).json({ ok: true, order: out });

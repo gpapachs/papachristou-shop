@@ -57,8 +57,15 @@ export default function OrderSettings() {
 
         <Card title="DeliveryMan (διανομείς)" sub={meta.dm ? "✓ Συνδεδεμένο με το DeliveryMan." : "Δεν έχει μπει ακόμα το κλειδί DELIVERYMAN_API_KEY στο Vercel — μέχρι τότε οι διανομές δεν στέλνονται."}>
           <div className="adm-stack" style={{ gap: 12 }}>
-            <Switch checked={!!c.deliveryman_auto} onChange={(v) => set({ deliveryman_auto: v })} label="Αποστολή στο DeliveryMan αυτόματα με την «Αποδοχή» μιας διανομής" />
-            <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Αν είναι κλειστό, στέλνεις χειροκίνητα με το κουμπί «🛵 DeliveryMan» σε κάθε διανομή. Η ώρα παραλαβής = χρόνος που έδωσες − 15′.</p>
+            <label className="adm-lbl">Πότε στέλνεται μια διανομή στο DeliveryMan
+              <select className="adm-in" value={c.deliveryman_trigger || (c.deliveryman_auto ? "accept" : "manual")} onChange={(e) => set({ deliveryman_trigger: e.target.value })}>
+                <option value="receipt">Αυτόματα με την έκδοση της απόδειξης (Συνιστάται)</option>
+                <option value="accept">Αυτόματα με την «Αποδοχή»</option>
+                <option value="manual">Μόνο χειροκίνητα (κουμπί «Ανάθεση σε DeliveryMan»)</option>
+              </select>
+            </label>
+            <Switch checked={c.deliveryman_draft !== false} onChange={(v) => set({ deliveryman_draft: v })} label="Ως πρόχειρη (draft): πατάς «Έτοιμο» στη σελίδα του DeliveryMan για να έρθει διανομέας" />
+            <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Μόνο οι παραγγελίες με διανομή στέλνονται. Αν η διεύθυνση δεν βρεθεί στον χάρτη, ΔΕΝ στέλνεται και βλέπεις σφάλμα στην παραγγελία για να τη διορθώσεις.</p>
           </div>
         </Card>
 
