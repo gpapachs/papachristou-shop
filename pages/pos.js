@@ -207,7 +207,7 @@ function Pos() {
   const onErr = (e) => { if (e.auth) setUser(null); say(e.message, true); };
 
   return (
-    <div className={"pos th-" + ui.theme + (LIGHT[ui.theme] ? " light" : "")}>
+    <div lang="el" className={"pos th-" + ui.theme + (LIGHT[ui.theme] ? " light" : "")}>
       <Head>
         <title>{MODE === "counter" ? "Ταμείο — Παπαχρήστου" : "POS — Παπαχρήστου"}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
