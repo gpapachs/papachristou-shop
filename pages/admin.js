@@ -13,6 +13,7 @@ import Customers from "../components/admin/Customers";
 import OrderAvailability from "../components/admin/OrderAvailability";
 import Sales from "../components/admin/Sales";
 import Receipts from "../components/admin/Receipts";
+import ProductCard from "../components/admin/ProductCard";
 import { Icon, Switch, Toasts, toast } from "../components/admin/ui";
 import VersionTag from "../components/VersionTag";
 import { defaultEnglish } from "../lib/i18n";
@@ -101,6 +102,7 @@ export default function Admin() {
   const [openCats, setOpenCats] = useState({});
   const [details, setDetails] = useState(false);
   const [ordCfg, setOrdCfg] = useState(null);
+  const [cardId, setCardId] = useState(null);
   const fileInputs = useRef({});
   const saveTimer = useRef(null);
   const latest = useRef(null);
@@ -327,6 +329,10 @@ export default function Admin() {
   return (
     <div className="adm">
       <Head><title>{cur[1]} — Διαχειριστικό Παπαχρήστου</title></Head>
+      {cardId && data.products.find((x) => x.id === cardId) && (
+        <ProductCard p={data.products.find((x) => x.id === cardId)} cats={data.categories} cfg={ordCfg} busyImg={busyImg} priceIn={priceIn}
+          onEdit={(patch, now) => editProduct(cardId, patch, now)} onClose={() => setCardId(null)} onPickImage={onPickImage} />
+      )}
       <Toasts />
 
       <aside className="adm-side">
@@ -508,6 +514,7 @@ export default function Admin() {
                               <option value="">Παντού</option><option value="table">🍽 Μόνο τραπέζι</option><option value="pack">🛍 Μόνο πακέτο</option>
                             </select>
                             {p.available && p.orderOff && <button className="adm-btn ghost sm" title="Είναι κλειστό μόνο για τις online παραγγελίες — πάτα για να ανοίξει" style={{ padding: "3px 8px", fontSize: 12, color: "#B5524A", borderColor: "#e8b4ae", whiteSpace: "nowrap" }} onClick={() => { editProduct(p.id, { orderOff: false }, true); toast(`✓ «${p.name}» διαθέσιμο και online`); }}>εκτός online ✕</button>}
+                            <button className="adm-btn ghost icon" title="Καρτέλα είδους (τιμές, ΦΠΑ, χαρακτηρισμός…)" onClick={() => setCardId(p.id)}><Icon name="edit" size={15} /></button>
                             <Switch checked={p.available} onChange={(v) => { editProduct(p.id, { available: v }, true); toast(v ? `✓ «${p.name}» διαθέσιμο` : `«${p.name}» εκτός`); }} />
                             <button className="adm-btn ghost icon adm-mv" title="Πάνω" disabled={pi === 0 || !!filtered} onClick={() => moveProduct(p.id, -1)}><Icon name="up" size={15} /></button>
                             <button className="adm-btn ghost icon adm-mv" title="Κάτω" disabled={pi === products.length - 1 || !!filtered} onClick={() => moveProduct(p.id, 1)}><Icon name="down" size={15} /></button>

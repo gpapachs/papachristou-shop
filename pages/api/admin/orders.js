@@ -12,7 +12,7 @@ import { runRetention } from "../../../lib/retention";
 async function productCats() {
   const m = await getMenu();
   const map = {};
-  (m.products || []).forEach((p) => { map[p.id] = p.categoryId; });
+  (m.products || []).forEach((p) => { map[p.id] = p; });
   return map;
 }
 async function doReceipt(o, cfg) {

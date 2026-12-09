@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Card, Switch, SaveBar, toast } from "./ui";
+import { VAT_OPTIONS, CLASS_CATS, CLASS_TYPES } from "../../lib/fiscal";
 
 // Ρυθμίσεις online παραγγελιών: τρόποι, περιοχές διανομής, χρόνοι, πληρωμές.
 const toC = (v) => Math.round(parseFloat(String(v).replace(",", ".") || 0) * 100);
@@ -104,19 +105,55 @@ export default function OrderSettings() {
           </div>
         </Card>
 
-        <Card title="ΦΠΑ ανά κατηγορία" sub="Οι τιμές του καταλόγου είναι τελικές· η απόδειξη χωρίζει καθαρό ποσό και ΦΠΑ με αυτά τα ποσοστά. Επιβεβαίωσέ τα με τον λογιστή.">
+        <Card title="ΦΠΑ & χαρακτηρισμός myDATA ανά κατηγορία" sub="Οι τιμές είναι τελικές· η απόδειξη χωρίζει καθαρό + ΦΠΑ. «Τραπέζι» = επιτόπια κατανάλωση (υπηρεσία), «Πακέτο» = take away / διανομή / online (παράδοση αγαθών). Κάθε είδος μπορεί να έχει δική του ρύθμιση από την καρτέλα του στον Κατάλογο. Επιβεβαίωσέ τα με τον λογιστή.">
           <div className="adm-stack" style={{ gap: 8 }}>
-            <label className="adm-lbl">Προεπιλογή (φαγητό) %<input className="adm-in" type="number" value={c.vat_default ?? 13} onChange={(e) => set({ vat_default: Number(e.target.value) })} /></label>
-            {cats.map((cat) => (
-              <div key={cat.id} className="adm-row" style={{ justifyContent: "space-between" }}>
-                <span style={{ fontSize: 14 }}>{cat.name}</span>
-                <select className="adm-in" style={{ width: 120 }} value={(c.vat_by_category || {})[cat.id] ?? ""} onChange={(e) => { const m = { ...(c.vat_by_category || {}) }; if (e.target.value === "") delete m[cat.id]; else m[cat.id] = Number(e.target.value); set({ vat_by_category: m }); }}>
-                  <option value="">προεπιλογή</option>
-                  {[24, 13, 6].map((v) => <option key={v} value={v}>{v}%</option>)}
-                </select>
-              </div>
-            ))}
-            <label className="adm-lbl">Έξοδα αποστολής %<input className="adm-in" type="number" value={c.vat_fee ?? 24} onChange={(e) => set({ vat_fee: Number(e.target.value) })} /></label>
+            <div className="adm-row" style={{ gap: 10, flexWrap: "wrap" }}>
+              <label className="adm-lbl" style={{ flex: "1 1 140px" }}>Προεπιλογή ΦΠΑ %<input className="adm-in" type="number" value={c.vat_default ?? 13} onChange={(e) => set({ vat_default: Number(e.target.value) })} /></label>
+              <label className="adm-lbl" style={{ flex: "2 1 220px" }}>Προεπιλογή χαρακτηρισμού
+                <select className="adm-in" value={c.wrapp_class_category || "category1_1"} onChange={(e) => set({ wrapp_class_category: e.target.value })}>{CLASS_CATS.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select>
+              </label>
+              <label className="adm-lbl" style={{ flex: "2 1 220px" }}>Τύπος
+                <select className="adm-in" value={c.class_type_default || "E3_561_003"} onChange={(e) => set({ class_type_default: e.target.value })}>{CLASS_TYPES.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select>
+              </label>
+            </div>
+            <div style={{ overflowX: "auto" }}>
+              <table className="adm-vat-tbl">
+                <thead><tr><th>Κατηγορία</th><th>🍽 Τραπέζι</th><th>🛍 Πακέτο</th><th>Χαρακτηρισμός</th></tr></thead>
+                <tbody>
+                  {cats.map((cat) => {
+                    const r = (c.vat_cat || {})[cat.id] || {};
+                    const old = (c.vat_by_category || {})[cat.id];
+                    const setR = (k, v) => { const m = { ...(c.vat_cat || {}) }; const x = { ...(m[cat.id] || {}) }; if (v === "") delete x[k]; else x[k] = Number(v); if (Object.keys(x).length) m[cat.id] = x; else delete m[cat.id]; const vb = { ...(c.vat_by_category || {}) }; delete vb[cat.id]; set({ vat_cat: m, vat_by_category: vb }); };
+                    const cl = (c.class_cat || {})[cat.id] || {};
+                    const setC = (v) => { const m = { ...(c.class_cat || {}) }; if (!v) delete m[cat.id]; else m[cat.id] = { ...cl, cat: v }; set({ class_cat: m }); };
+                    const sel = (k) => (
+                      <select className="adm-in" value={r[k] ?? (old != null && old !== "" ? old : "")} onChange={(e) => setR(k, e.target.value)}>
+                        <option value="">προεπ. ({c.vat_default ?? 13}%)</option>
+                        {VAT_OPTIONS.map((v) => <option key={v} value={v}>{v}%</option>)}
+                      </select>
+                    );
+                    return (
+                      <tr key={cat.id}>
+                        <td>{cat.name}</td><td>{sel("table")}</td><td>{sel("pack")}</td>
+                        <td><select className="adm-in" value={cl.cat || ""} onChange={(e) => setC(e.target.value)}><option value="">προεπιλογή</option>{CLASS_CATS.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="adm-row" style={{ gap: 10, flexWrap: "wrap", borderTop: "1px solid var(--a-line, #eee)", paddingTop: 10 }}>
+              <strong style={{ fontSize: 14, flex: "1 1 100%" }}>Έξοδα αποστολής</strong>
+              <label className="adm-lbl" style={{ flex: "1 1 100px" }}>ΦΠΑ %
+                <select className="adm-in" value={c.vat_fee ?? 24} onChange={(e) => set({ vat_fee: Number(e.target.value) })}>{VAT_OPTIONS.map((v) => <option key={v} value={v}>{v}%</option>)}</select>
+              </label>
+              <label className="adm-lbl" style={{ flex: "2 1 200px" }}>Χαρακτηρισμός
+                <select className="adm-in" value={c.fee_class_cat || "category1_3"} onChange={(e) => set({ fee_class_cat: e.target.value })}>{CLASS_CATS.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select>
+              </label>
+              <label className="adm-lbl" style={{ flex: "2 1 200px" }}>Τύπος
+                <select className="adm-in" value={c.fee_class_type || "E3_561_003"} onChange={(e) => set({ fee_class_type: e.target.value })}>{CLASS_TYPES.map((o) => <option key={o.v} value={o.v}>{o.t}</option>)}</select>
+              </label>
+            </div>
           </div>
         </Card>
 
