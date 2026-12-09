@@ -5,7 +5,7 @@ import { issueReceipt, wrappConfigured, wrappIsStaging } from "../../../lib/wrap
 import { issueVivaReceipt, vivaFiscalReady } from "../../../lib/vivafiscal";
 
 // Είναι έτοιμος ο πάροχος αποδείξεων που έχει επιλεγεί;
-const receiptReady = (cfg) => (cfg.receipt_provider === "viva" ? vivaFiscalReady(cfg) : wrappConfigured() && !!cfg.wrapp_book_id);
+const receiptReady = (cfg) => (cfg.receipt_provider === "viva" ? vivaFiscalReady(cfg) : wrappConfigured() && !!(cfg.wrapp_live ? cfg.wrapp_book_id_live : cfg.wrapp_book_id));
 import { getMenu } from "../../../lib/store";
 import { addDemo, removeDemo } from "../../../lib/demoReceipts";
 import { wrappCall, WRAPP_LICENSE } from "../../../lib/wrapp";
@@ -25,7 +25,7 @@ async function doReceipt(o, cfg) {
     // Δοκιμαστική παραγγελία (σχόλιο που αρχίζει με «ΔΟΚΙΜΗ»): απόδειξη ΠΑΝΤΑ στο demo της Wrapp, ποτέ πραγματική
     if (isTestOrder(o)) {
       if (!wrappIsStaging()) throw new Error("Δοκιμαστική παραγγελία: η Wrapp δεν είναι σε demo, δεν εκδίδεται απόδειξη.");
-      const rec = await issueReceipt(o, { ...cfg, wrapp_email_customer: false }, cats);
+      const rec = await issueReceipt(o, { ...cfg, wrapp_live: false, wrapp_email_customer: false }, cats);
       await addDemo({ id: rec.invoice_id || o.id, created_at: new Date().toISOString(), order: { id: o.id, code: o.code, payment: o.payment, paid: o.paid, method: o.method, delivery_fee_cents: o.delivery_fee_cents || 0, total_cents: o.total_cents, items: o.items || [], name: o.name, notes: o.notes }, receipt: rec }).catch(() => {});
       return await updateOrder(o.id, { receipt: rec });
     }
@@ -76,7 +76,7 @@ export default async function handler(req, res) {
         const code = "TEST" + String(Date.now()).slice(-5);
         const order = { id: code + "-demo", code, payment: b.payment === "card" ? "card" : "cash", paid: true, items, delivery_fee_cents: fee };
         try {
-          const rec = await issueReceipt(order, { ...cfg, wrapp_email_customer: false }, await productCats());
+          const rec = await issueReceipt(order, { ...cfg, wrapp_live: false, wrapp_email_customer: false }, await productCats());
           const total_cents = items.reduce((a, x) => a + x.total_cents, 0) + fee;
           await addDemo({ id: rec.invoice_id || code, created_at: new Date().toISOString(), order: { ...order, method: fee ? "delivery" : "pickup", total_cents, name: "ΔΟΚΙΜΗ", notes: "[ΔΟΚΙΜΗ] Wrapp demo" }, receipt: rec }).catch(() => {});
           return res.status(200).json({ ok: true, order, receipt: rec });

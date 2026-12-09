@@ -83,12 +83,22 @@ export default function OrderSettings() {
             ) : (
               <>
                 <p className="adm-sub" style={{ margin: 0, color: "var(--a-mute)", fontSize: 12.5 }}>{!wr ? "Έλεγχος…" : !wr.configured ? "Δεν έχουν μπει ακόμα WRAPP_API_KEY και WRAPP_EMAIL στο Vercel." : wr.error ? "Σφάλμα σύνδεσης: " + wr.error : wr.staging ? "Συνδεδεμένο σε ΔΟΚΙΜΑΣΤΙΚΟ περιβάλλον (staging) — οι αποδείξεις δεν πάνε στο myDATA." : "✓ Συνδεδεμένο με τη Wrapp (κανονικές αποδείξεις στο myDATA)."}</p>
-                <label className="adm-lbl">Σειρά αποδείξεων (μπλοκ 11.1) για τις online παραγγελίες
+                <label className="adm-lbl">Σειρά δοκιμαστικών αποδείξεων (demo, 11.1)
                   <select className="adm-in" value={c.wrapp_book_id || ""} onChange={(e) => set({ wrapp_book_id: e.target.value })}>
                     <option value="">— διάλεξε —</option>
                     {(wr?.books || []).map((b) => <option key={b.id} value={b.id}>{b.name} ({b.series}, επόμενος {b.number})</option>)}
                   </select>
                 </label>
+                <div style={{ border: "1px solid " + (c.wrapp_live ? "#2e7d32" : "#ddd"), borderRadius: 10, padding: 10, display: "grid", gap: 8 }}>
+                  <Switch checked={!!c.wrapp_live} onChange={(v) => { if (v && !window.confirm("Κανονικές αποδείξεις: θα πηγαίνουν στο myDATA με φορολογική ισχύ. Συνέχεια;")) return; set({ wrapp_live: v }); }} label="Κανονικές αποδείξεις (live, με φορολογική ισχύ)" />
+                  <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>{!wr ? "" : !wr.live ? "" : wr.live.error ? "Live: σφάλμα σύνδεσης — " + wr.live.error : "✓ Live σύνδεση OK"} · Οι παραγγελίες με σχόλιο «ΔΟΚΙΜΗ» βγαίνουν πάντα στο demo.</p>
+                  <label className="adm-lbl">Σειρά κανονικών αποδείξεων (live, 11.1)
+                    <select className="adm-in" value={c.wrapp_book_id_live || ""} onChange={(e) => set({ wrapp_book_id_live: e.target.value })}>
+                      <option value="">— διάλεξε —</option>
+                      {(wr?.live?.books || []).map((b) => <option key={b.id} value={b.id}>{b.name} ({b.series}, επόμενος {b.number})</option>)}
+                    </select>
+                  </label>
+                </div>
                 <Switch checked={c.wrapp_email_customer !== false} onChange={(v) => set({ wrapp_email_customer: v })} label="Αποστολή της απόδειξης με email στον πελάτη" />
               </>
             )}
