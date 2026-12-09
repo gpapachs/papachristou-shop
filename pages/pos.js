@@ -1097,7 +1097,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 <div key={t.id} className={"ob-card " + (pickup ? "m-pick" : "m-del") + (t.drafts > 0 ? " new" : "") + (age >= 30 && t.stage !== "out" ? " late" : "")}>
                   <div className={"ob-method " + (pickup ? "pick" : "del")}>{pickup ? "🛍 ΠΑΡΑΛΑΒΗ από κατάστημα" : "🛵 DELIVERY · Διανομή"}</div>
                   <div className="ob-card-h" onClick={() => pick(t.id)} style={{ cursor: "pointer" }}>
-                    <b className="ob-code">{t.ticket_no ? "#" + t.ticket_no : t.table_name}</b>
+                    <b className="ob-code">{t.ticket_no ? "#" + (t.day_no || t.ticket_no) : t.table_name}</b>
                     <span className="ob-time">{new Date(t.opened_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}</span>
                     <span className={"ob-badge " + stage[0]}>{stage[1]}</span>
                     <span className="ob-ago">{age}′</span>
