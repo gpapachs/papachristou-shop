@@ -146,7 +146,7 @@ export default function Receipts() {
                     <td className="r tot"><b>{eur(r.total_cents)}</b></td>
                     <td className="c" style={{ whiteSpace: "nowrap" }}>
                       <button className="adm-btn sm" onClick={() => { const w = window.open(`/admin/print?demo=${encodeURIComponent(r.id)}`, "_blank", "width=440,height=820"); if (!w) toast("Ο browser μπλόκαρε το παράθυρο.", "bad"); }}>👁 Προβολή</button>{" "}
-                      <button className="adm-btn ghost sm" title="Εκτύπωση / αποθήκευση PDF" onClick={() => { const w = window.open(`/admin/print?demo=${encodeURIComponent(r.id)}&auto=1`, "_blank", "width=440,height=820"); if (!w) toast("Ο browser μπλόκαρε το παράθυρο.", "bad"); }}>🖨 PDF</button>
+                      <button className="adm-btn ghost sm" title="Εκτύπωση / αποθήκευση PDF" onClick={() => { const w = window.open(`/admin/print?demo=${encodeURIComponent(r.id)}&pdf=1&auto=1`, "_blank", "width=440,height=820"); if (!w) toast("Ο browser μπλόκαρε το παράθυρο.", "bad"); }}>🖨 PDF</button>
                     </td>
                   </tr>
                 ))}
@@ -184,6 +184,7 @@ export default function Receipts() {
                       <td className="c" style={{ whiteSpace: "nowrap" }}>
                         {r.state === "issued" && rc.url && <a className="adm-btn ghost sm" href={rc.url} target="_blank" rel="noreferrer" title="Άνοιγμα απόδειξης"><Icon name="ext" size={14} /> Άνοιγμα</a>}{" "}
                         <button className="adm-btn ghost sm" title="Επανεκτύπωση απόδειξης (αντίγραφο)" onClick={() => reprint(r)}>🖨</button>{" "}
+                        {r.state === "issued" && <button className="adm-btn ghost sm" title="PDF απόδειξης — διάλεξε «Αποθήκευση ως PDF»" onClick={() => { const w = window.open(`/admin/print?id=${r.id}&only=receipt&pdf=1&auto=1`, "_blank", "width=460,height=820"); if (!w) toast("Ο browser μπλόκαρε το παράθυρο.", "bad"); }}>📄 PDF</button>}{" "}
                         {r.state !== "issued" && r.state !== "pending" && r.status !== "cancelled" && (r.payment === "cash" || r.paid) && (
                           <button className="adm-btn sm" disabled={busy === r.id} onClick={() => issue(r)}>{busy === r.id ? "…" : "🧾 Έκδοση"}</button>
                         )}

@@ -114,6 +114,10 @@ export default function OrdersBoard({ onNew }) {
     // Αν έχει ήδη τυπωθεί, το νέο χαρτί γράφει «ΑΝΤΙΓΡΑΦΟ» ώστε να ξεχωρίζει από το πρωτότυπο
     f.src = `/admin/print?id=${o.id}${o.printed_at ? "&copy=" + encodeURIComponent("ΕΠΑΝΕΚΤΥΠΩΣΗ") : ""}&t=${Date.now()}`;
   }
+  function pdf(o, only) {
+    const w = window.open(`/admin/print?id=${o.id}&pdf=1&auto=1${only ? "&only=" + only : ""}`, "_blank", "width=460,height=820");
+    if (!w) toast("Ο browser μπλόκαρε το παράθυρο.", "bad");
+  }
   async function pause(minutes) {
     await fetch("/api/admin/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "pause", minutes }) });
     toast(minutes ? `Παύση online παραγγελιών για ${minutes}′` : "✓ Οι online παραγγελίες συνεχίζονται");
@@ -183,6 +187,7 @@ export default function OrdersBoard({ onNew }) {
               <span className={"adm-pill " + (o.status === "cancelled" ? "bad" : "ok")}>{LABEL[o.status]}</span>
               <b>{eur(o.total_cents)}</b>
               <button className="adm-btn ghost icon" title={o.printed_at ? "Ξανά εκτύπωση (αντίγραφο)" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button>
+              <button className="adm-btn ghost sm" title="PDF" onClick={() => pdf(o)}>📄</button>
             </span>
           </div>
         ))}
@@ -260,6 +265,7 @@ function OrderCard({ o, act, print, open, toggle, cfg }) {
           <button className="adm-btn ghost sm" title="Έκδοση απόδειξης λιανικής" onClick={() => { if (window.confirm(`Έκδοση απόδειξης για #${o.code} (${eur(o.total_cents)}, ${o.payment === "card" ? "κάρτα" : "μετρητά"});`)) act(o, { action: "receipt" }, `🧾 Απόδειξη #${o.code}`); }}>🧾 Απόδειξη</button>
         )}
         <button className="adm-btn ghost icon" title={o.printed_at ? "Ξανά εκτύπωση" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button>
+        <button className="adm-btn ghost sm" title="PDF: φόρμα παραγγελίας (και απόδειξη, αν έχει εκδοθεί) — διάλεξε «Αποθήκευση ως PDF»" onClick={() => pdf(o)}>📄 PDF</button>
         {open && <button className="adm-btn danger sm" onClick={() => { const r = window.prompt(`Ακύρωση #${o.code}; Λόγος (προαιρετικό):${o.payment === "card" && o.paid ? "\n\nΠΡΟΣΟΧΗ: πληρώθηκε με κάρτα — η επιστροφή χρημάτων γίνεται από το Viva." : ""}`); if (r !== null) act(o, { action: "status", status: "cancelled", reason: r }, `#${o.code} ακυρώθηκε`); }}>Ακύρωση</button>}
         {!open && <button className="adm-btn ghost icon" title="Περισσότερα" onClick={toggle}>⋯</button>}
       </div>

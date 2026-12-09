@@ -32,16 +32,24 @@ export async function getServerSideProps({ req, query }) {
     brand: cfg.biz_brand, tagline: cfg.biz_tagline, name: cfg.biz_name, activity: cfg.biz_activity,
     address: cfg.biz_address, doy: cfg.biz_doy, phone: cfg.biz_phone, afm: cfg.afm,
   };
-  return { props: { o, lines: lines || [], biz, auto: query.auto === "1", copy: String(query.copy || ""), only: demo ? "receipt" : String(query.only || ""), demo: !!demo } };
+  return { props: { o, lines: lines || [], biz, auto: query.auto === "1", copy: String(query.copy || ""), only: demo ? "receipt" : String(query.only || ""), demo: !!demo, pdf: query.pdf === "1" } };
 }
 
+// όνομα αρχείου όταν γίνεται «Αποθήκευση ως PDF» (ο browser χρησιμοποιεί τον τίτλο της σελίδας)
+const fileTitle = (o, only) => {
+  const rc = o.receipt && o.receipt.mark ? o.receipt : null;
+  const d = new Date(o.created_at).toLocaleDateString("en-CA", { timeZone: "Europe/Athens" });
+  if (only === "receipt" && rc) return `Apodeixi_${rc.series}-${rc.num}_${d}`;
+  if (only === "order") return `Paraggelia_${o.code}_${d}`;
+  return `Paraggelia_${o.code}${rc ? `_Apodeixi_${rc.series}-${rc.num}` : ""}_${d}`;
+};
 const eur = (c) => (c / 100).toFixed(2).replace(".", ",") + " €";
 const num = (c) => (c / 100).toFixed(2);
 // κεφαλαία χωρίς τόνους (όπως στο δελτίο του ταμείου)
 const up = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 const pad = (n) => String(n).padStart(2, "0");
 
-export default function Print({ o, lines, biz, auto, copy, only, demo }) {
+export default function Print({ o, lines, biz, auto, copy, only, demo, pdf }) {
   useEffect(() => {
     if (auto) setTimeout(() => window.print(), 250);
   }, [auto]);
@@ -52,7 +60,8 @@ export default function Print({ o, lines, biz, auto, copy, only, demo }) {
 
   return (
     <div>
-      <Head><title>{`#${o.code}`}</title></Head>
+      <Head><title>{pdf ? fileTitle(o, only) : `#${o.code}`}</title></Head>
+      {pdf && <div className="pdfhint">Για PDF: στον προορισμό εκτύπωσης διάλεξε «Αποθήκευση ως PDF».</div>}
       <style>{`
         @page { size: 80mm auto; margin: 0; }
         html, body { background: #fff !important; color: #000 !important; margin: 0; }
@@ -87,6 +96,8 @@ export default function Print({ o, lines, biz, auto, copy, only, demo }) {
         .rc table.vt td:first-child, .rc table.vt th:first-child { text-align: left; }
         .rc .tot { font-size: 16px; font-weight: 700; }
         .rc .meta { font-size: 9.5px; line-height: 1.3; word-break: break-all; }
+        .pdfhint { display: none; }
+        @media screen { .pdfhint { display: block; max-width: 72mm; margin: 10px auto 0; font: 12px/1.4 Arial, sans-serif; background: #fff8d6; border: 1px solid #e6cf6b; padding: 6px 8px; border-radius: 6px; } }
         @media screen { body { background: #ddd !important; } .tk { background: #fff; padding: 6mm 4mm; margin: 12px auto; box-shadow: 0 2px 10px rgba(0,0,0,.2); } }
       `}</style>
 
