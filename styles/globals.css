@@ -1062,3 +1062,18 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 .ob-tb.red:hover{background:#fbd5d5}
 .onl-bar nav{justify-content:flex-start!important;border:none!important;padding:0!important;margin:0!important;background:none!important}
 .onl-bar nav button{margin:0!important}
+/* Σύνδεση / εγγραφή / προφίλ πάνω δεξιά στη σελίδα παραγγελίας */
+.od-head{position:relative}
+.od-acct{position:absolute;top:0;right:0;display:flex;gap:8px;align-items:center;z-index:2}
+.od-acct-b{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:999px;font-weight:700;font-size:.92rem;text-decoration:none;border:1.5px solid var(--rose-bright,#e8a3a0);color:var(--cream,#f3e9e2);background:transparent}
+.od-acct-b.solid{background:var(--rose-bright,#e8a3a0);color:#1d2a22}
+.od-acct-b:hover{filter:brightness(1.08)}
+.od-acct-me{display:inline-flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:999px;text-decoration:none;color:var(--cream,#f3e9e2);border:1.5px solid var(--rose-bright,#e8a3a0);background:rgba(232,163,160,.08)}
+.od-acct-me .av{width:34px;height:34px;border-radius:50%;background:var(--rose-bright,#e8a3a0);color:#1d2a22;display:flex;align-items:center;justify-content:center;font-weight:800}
+.od-acct-me small{display:block;font-size:.72rem;opacity:.75;line-height:1}
+.od-acct-me b{display:block;font-size:.95rem;line-height:1.2}
+.od-acct-me em{font-style:normal;font-size:.8rem;font-weight:700;opacity:.85}
+@media (max-width:640px){
+  .od-acct{position:static;justify-content:flex-end;margin-bottom:8px}
+  .od-acct-me em{display:none}
+}

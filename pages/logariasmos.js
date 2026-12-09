@@ -28,6 +28,7 @@ export default function Account({ site, lang }) {
   const t = L[lang] || L.el;
   const [d, setD] = useState(undefined);
   const [mode, setMode] = useState("login");
+  useEffect(() => { try { if (new URLSearchParams(location.search).get("mode") === "register") setMode("register"); } catch {} }, []);
   const [f, setF] = useState({ name: "", email: "", phone: "", password: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);

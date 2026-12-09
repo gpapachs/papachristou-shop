@@ -196,11 +196,19 @@ export default function Order({ data, lang, site, payFail }) {
 
       <div className="od-wrap">
         <header className="od-head">
+          <div className="od-acct">
+            {cfg?.me
+              ? <a href="/logariasmos" className="od-acct-me"><span className="av">{(cfg.me.name || "?").trim().charAt(0).toUpperCase()}</span><span><small>{t.hello}</small><b>{cfg.me.name?.split(" ")[0]}</b></span><em>{t.myAccount} ›</em></a>
+              : <>
+                  <a href="/logariasmos?next=/paraggelia" className="od-acct-b">👤 {en ? "Sign in" : "Σύνδεση"}</a>
+                  <a href="/logariasmos?mode=register&next=/paraggelia" className="od-acct-b solid">{en ? "Sign up" : "Εγγραφή"}</a>
+                </>}
+          </div>
           <div className="od-kicker">{t.kicker}</div>
           <h1>{t.title}</h1>
           <div className="od-headrow">
             {statusPill}
-            {cfg?.me ? <a href="/logariasmos" className="od-link">{t.hello} {cfg.me.name?.split(" ")[0]} · {t.myAccount}</a> : <a href="/logariasmos?next=/paraggelia" className="od-btn ghost sm">👤 {t.signin}</a>}
+
           </div>
           {cfg && (en ? cfg.note_en || cfg.note : cfg.note) && <p className="od-note">{en ? cfg.note_en || cfg.note : cfg.note}</p>}
           {cfg && !cfg.enabled && (
