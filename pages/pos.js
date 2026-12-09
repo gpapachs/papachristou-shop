@@ -96,14 +96,16 @@ const THEMES = [
   ["light", "Λευκό", "#f4f6f5", "#1f8a4c"],
   ["taverna", "Ψητοπωλείο", "#f6f2ea", "#b5502a"],
   ["black", "Μαύρο παστέλ", "#000000", "#F0997B"],
+  ["cards", "Κάρτες", "#eef1f6", "#f28c18"],
 ];
-const LIGHT = { cream: 1, light: 1, black: 1, taverna: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
+const LIGHT = { cream: 1, light: 1, black: 1, taverna: 1, cards: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
 const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
+function catNameOf(catalog, id) { const c = catalog && catalog.cats.find((x) => x.id === id); return c ? c.name : ""; }
 function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
-  const key = MODE === "counter" ? "pos_ui_c2" : "pos_ui_m3";
-  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "light" } : { ...UI_DEFAULT, theme: "light", catColor: true };
+  const key = MODE === "counter" ? "pos_ui_c3" : "pos_ui_m4";
+  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "cards" } : { ...UI_DEFAULT, theme: "cards", catColor: true };
   const [ui, setUi] = useState(def);
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); if (v) setUi({ ...def, ...v }); } catch (e) {} }, []);
   const set = (patch) => setUi((u) => { const n = { ...u, ...patch }; try { localStorage.setItem(key, JSON.stringify(n)); } catch (e) {} return n; });
@@ -533,7 +535,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               </div>
             )}
             {!q && catalog && (
-              <div className="pos-cats">{catalog.cats.map((c) => <button key={c.id} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{c.name}</button>)}</div>
+              <div className="pos-cats">{catalog.cats.map((c) => <button key={c.id} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{c.name}</button>)}</div>
             )}
           </div>
           <div className={"pos-items " + (ui.layout === "tiles" ? "tiles" : "list") + " sz-" + ui.size + (ui.catColor ? " catc" : "")}>
@@ -545,7 +547,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                 <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "")} style={{ "--h": catHue(catalog, it.cat) }}>
                   <button className="tmain" onClick={() => add(it)}>
                     <span className="in">{it.name}</span>
-                    {ui.prices && <span className="ip">{eur(it.price)}</span>}
+                    {ui.prices && <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>}
+                    <span className="tcat">{catNameOf(catalog, it.cat)}</span>
                     {inDraft > 0 && <span className="badge">{inDraft}</span>}
                   </button>
                   {gs.length > 0 && <button className="tplus" onClick={() => toggleX(it)} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
@@ -1116,7 +1119,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                   <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "")} style={{ "--h": catHue(catalog, it.cat) }}>
                     <button className="tmain" onClick={() => tapItem(it)}>
                       <span className="in">{it.name}</span>
-                      <span className="ip">{eur(it.price)}</span>
+                      <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>
+                      <span className="tcat">{catNameOf(catalog, it.cat)}</span>
                       {inDraft > 0 && <span className="badge">{inDraft}</span>}
                     </button>
                     {gs.length > 0 && <button className="tplus" onClick={() => setOpenX((o) => (o && o.id === it.id ? null : { id: it.id, pick: {} }))} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
@@ -1836,6 +1840,31 @@ const CSS = `
 .pos.th-taverna .dv-go{background:var(--acc)} .pos.th-taverna .dv-card{border:1px solid var(--line);border-radius:14px} .pos.th-taverna .dv-card.late{border:2px solid #a3221a;box-shadow:none}
 .pos.th-taverna .dv-card.out{border-color:#9db4e0;background:#f3f6fc}
 .pos.th-taverna .pos-toast{background:var(--ink);color:#f6f2ea}
+
+/* ---- θέμα «Κάρτες»: κατηγορίες σε χρωματιστά chips, είδη σε λευκές κάρτες με τιμή & μπάρα κατηγορίας ---- */
+.tpr{display:contents} .tl,.tcat{display:none}
+.pos.th-cards{--bg:#eef1f6;--card:#ffffff;--line:#e2e6ee;--txt:#1c2230;--mute:#6b7385;--acc:#f28c18;--x:#7c3aed;--sheet:#ffffff;--press:#f4f6fa;--bad:#dc2626;--warn:#b45309}
+.pos.th-cards .pos-cats,.pos.th-cards .rg-cats{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px}
+.pos.th-cards .pos-cats{flex-wrap:nowrap;overflow-x:auto}
+.pos.th-cards .pos-cats button,.pos.th-cards .rg-cats button{flex:none;min-height:38px;display:inline-flex;align-items:center;gap:7px;padding:7px 14px;border-radius:10px;background:#fff;border:2px solid hsl(var(--h) 62% 60%);color:#2a3142;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.02em;box-shadow:0 1px 2px rgba(20,30,50,.06)}
+.pos.th-cards .pos-cats button::before,.pos.th-cards .rg-cats button::before{content:"";width:8px;height:8px;border-radius:50%;background:hsl(var(--h) 62% 50%);flex:none}
+.pos.th-cards .pos-cats button.on,.pos.th-cards .rg-cats button.on{background:hsl(var(--h) 62% 52%);border-color:hsl(var(--h) 62% 52%);color:#fff;box-shadow:0 2px 8px hsl(var(--h) 60% 50% / .35)}
+.pos.th-cards .pos-cats button.on::before,.pos.th-cards .rg-cats button.on::before{background:#fff}
+.pos.th-cards .rg-search{flex:1 1 200px;min-height:38px}
+.pos.th-cards .pos-items.tiles{--tile:168px;gap:12px;padding:12px}
+.pos.th-cards .pos-tile,.pos.th-cards .pos-items.catc .pos-tile{background:#fff;border:1.5px solid hsl(var(--h) 70% 82%);border-radius:10px;box-shadow:0 2px 6px rgba(20,30,50,.07);min-height:112px;overflow:hidden}
+.pos.th-cards .pos-tile .tmain{padding:10px 10px 0;gap:4px;justify-content:flex-start}
+.pos.th-cards .pos-tile .in,.pos.th-cards .pos-items.catc .pos-tile .in{color:#1c2230;font-weight:900;font-size:13.5px;text-transform:uppercase;line-height:1.2;padding-right:22px;min-height:2.4em}
+.pos.th-cards .tpr{display:flex;align-items:baseline;justify-content:space-between;width:100%;margin-top:auto}
+.pos.th-cards .tl{display:inline;color:#8a91a1;font-size:12px}
+.pos.th-cards .pos-tile .ip,.pos.th-cards .pos-items.catc .pos-tile .ip{color:#f28c18;font-weight:900;font-size:16px}
+.pos.th-cards .tcat{display:block;align-self:stretch;margin:6px -10px 0;background:hsl(var(--h) 72% 52%);color:#fff;font-size:10.5px;font-weight:900;text-transform:uppercase;text-align:center;letter-spacing:.06em;padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pos.th-cards .pos-tile .tplus{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;border:0;background:#5b6b8a;color:#fff;font-size:15px;line-height:24px;padding:0;z-index:2}
+.pos.th-cards .pos-tile .badge{top:6px;left:auto;right:34px;min-width:22px;height:22px;font-size:12px} .pos.th-cards .pos-tile:not(.hasx) .badge{right:6px} .pos.th-cards .pos-tile:has(.badge){border-color:var(--acc)}
+.pos.th-cards .pos-tile.open{border-color:var(--x);box-shadow:0 0 0 2px rgba(124,58,237,.25)}
+.pos.th-cards .pos-items.list .pos-tile{min-height:0} .pos.th-cards .pos-items.list .tcat{display:none} .pos.th-cards .pos-items.list .pos-tile .tmain{padding:12px} .pos.th-cards .pos-items.list .tpr{width:auto;margin:0 0 0 auto;gap:6px}
+@media (max-width:900px){.pos.th-cards .pos-items.tiles{--tile:150px;gap:10px;padding:10px} .pos.th-cards .rg-cats{flex-wrap:nowrap;overflow-x:auto}}
+@media (max-width:420px){.pos.th-cards .pos-items.tiles{grid-template-columns:1fr 1fr}}
 `;
 
 export default function MobilePos() { return <PosApp mode="mobile" />; }
