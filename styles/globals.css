@@ -1036,3 +1036,12 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 .ob-sum{font-size:13.5px;color:#52606d}.ob-sum b{color:#2f9e5b;font-size:16px}
 .ob-mt{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px}
 .ob-mt.del{background:#e0eaff;color:#1d4ed8}.ob-mt.pick{background:#ffedd5;color:#c2410c}
+/* POS: πίνακας delivery στο στυλ της οθόνης παραγγελιών */
+.dv2{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px;background:#f3f5f8;color:#1f2933;font-family:inherit}
+.dv2 .ob-kpi b{font-size:20px}
+.dv2 .ob-ki{font-size:15px}
+.dv2 .ob-items.clip{max-height:96px;overflow:hidden;position:relative;cursor:pointer}
+.dv2 .ob-items.clip::after{content:"";position:absolute;left:0;right:0;bottom:0;height:28px;background:linear-gradient(transparent,#f8fafc)}
+.dv2 .ob-items .draft{color:#b7791f}
+.dv2 .ob-b:disabled{opacity:.5;cursor:default}
+.ob-badge.accepted{background:#8b5cf6}

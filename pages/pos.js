@@ -1068,8 +1068,23 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             })}
           </div>
         ) : tab === "deliv" && !cur ? (
-          <div className="dv-board">
-            {!opens.deliv.length && <div className="pos-empty" style={{ padding: 40, gridColumn: "1/-1" }}>Καμία ανοιχτή παραγγελία. Πάτα «＋ Νέα τηλεφωνική / διανομή».</div>}
+          <div className="dv2">
+            {(() => {
+              const L = opens.deliv;
+              const del = L.filter((t) => (t.customer || {}).type !== "pickup").length;
+              const unpaid = L.filter((t) => !(t.total > 0 && t.due === 0 && !t.dsum && t.paid > 0)).length;
+              const sum = L.reduce((a, t) => a + t.total + (t.dsum || 0), 0);
+              return (
+                <div className="ob-kpis">
+                  <div className="ob-kpi pk"><span className="ob-ki">🧾</span><div><small>Ανοιχτές</small><b>{L.length}</b></div></div>
+                  <div className="ob-kpi vi"><span className="ob-ki">🛵</span><div><small>Delivery / Παραλαβή</small><b>{del} / {L.length - del}</b></div></div>
+                  <div className="ob-kpi am"><span className="ob-ki">💶</span><div><small>Απλήρωτες</small><b>{unpaid}</b></div></div>
+                  <div className="ob-kpi or"><span className="ob-ki">€</span><div><small>Σύνολο ανοιχτών</small><b>{eur(sum)}</b></div></div>
+                </div>
+              );
+            })()}
+            {!opens.deliv.length && <div className="ob-empty" style={{ padding: 40 }}>Καμία ανοιχτή παραγγελία. Πάτα «＋ Νέα τηλεφωνική / διανομή».</div>}
+            <div className="ob-grid">
             {opens.deliv.slice().sort((a, b) => (a.stage === "out") - (b.stage === "out") || new Date(a.opened_at) - new Date(b.opened_at)).map((t) => {
               const c = t.customer || {};
               const pickup = c.type === "pickup";
@@ -1077,35 +1092,41 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               const many = (t.items || []).length > 4;
               const exp = !!openCards[t.id];
               const age = mins(t.opened_at);
+              const stage = t.drafts > 0 ? ["new", "ΝΕΑ · " + t.drafts + " μη σταλμένα"] : t.stage === "out" ? ["out", (pickup ? "ΠΑΡΑΔΟΘΗΚΕ" : "ΣΤΟΝ ΔΙΑΝΟΜΕΑ") + (t.dispatched_at ? " · " + mins(t.dispatched_at) + "′" : "")] : ["accepted", "ΣΤΗΝ ΚΟΥΖΙΝΑ"];
               return (
-                <div key={t.id} className={"dv-card" + (t.stage === "out" ? " out" : "") + (age >= 30 && t.stage !== "out" ? " late" : "")}>
-                  <div className="dv-top" onClick={() => pick(t.id)}>
-                    <div className="dv-who">{pickup ? "🛍" : "🛵"} <b>{c.name || c.phone || t.table_name}</b></div>
-                    <div className="dv-age">{age}′</div>
+                <div key={t.id} className={"ob-card " + (pickup ? "m-pick" : "m-del") + (t.drafts > 0 ? " new" : "") + (age >= 30 && t.stage !== "out" ? " late" : "")}>
+                  <div className={"ob-method " + (pickup ? "pick" : "del")}>{pickup ? "🛍 ΠΑΡΑΛΑΒΗ από κατάστημα" : "🛵 DELIVERY · Διανομή"}</div>
+                  <div className="ob-card-h" onClick={() => pick(t.id)} style={{ cursor: "pointer" }}>
+                    <b className="ob-code">{t.ticket_no ? "#" + t.ticket_no : t.table_name}</b>
+                    <span className="ob-time">{new Date(t.opened_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}</span>
+                    <span className={"ob-badge " + stage[0]}>{stage[1]}</span>
+                    <span className="ob-ago">{age}′</span>
                   </div>
-                  {(c.address || c.floor || (c.name && c.phone)) && <div className="dv-addr">{[c.address, c.floor && "Όρ. " + c.floor].filter(Boolean).join(" · ")}{c.name && c.phone ? <span> · {c.phone}</span> : null}</div>}
-                  {c.notes && <div className="dv-note">» {c.notes}</div>}
-                  <div className="dv-badges">
-                    {t.drafts > 0 && <span className="b-new">ΝΕΑ · {t.drafts} μη σταλμένα</span>}
-                    {t.stage === "out" ? <span className="b-out">{pickup ? "ΠΑΡΑΔΟΘΗΚΕ" : "ΣΤΟΝ ΔΙΑΝΟΜΕΑ"}{t.dispatched_at ? " · " + mins(t.dispatched_at) + "′" : ""}</span> : !t.drafts && <span className="b-kit">ΣΤΗΝ ΚΟΥΖΙΝΑ</span>}
-                    {paid ? <span className="b-paid">ΠΛΗΡΩΜΕΝΗ</span> : <span className="b-due">ΑΠΛΗΡΩΤΗ</span>}
+                  {c.name && <div className="ob-name">{c.name}</div>}
+                  <div className="ob-meta">
+                    {c.phone && <div>📞 <a href={"tel:" + c.phone}>{c.phone}</a></div>}
+                    {!pickup && (c.address || c.floor) && <div>📍 {[c.address, c.floor && "Όρ. " + c.floor].filter(Boolean).join(" · ")}</div>}
+                    <div>{paid ? "✅ Πληρωμένη" : <span className="ob-warn">💶 Απλήρωτη</span>}</div>
                   </div>
-                  <div className={"dv-items" + (many && !exp ? " clip" : "")} onClick={() => many && setOpenCards((o) => ({ ...o, [t.id]: !o[t.id] }))}>
+                  {c.notes && <div className="ob-notes">📝 {c.notes}</div>}
+                  <div className={"ob-items" + (many && !exp ? " clip" : "")} onClick={() => many && setOpenCards((o) => ({ ...o, [t.id]: !o[t.id] }))}>
                     {(t.items || []).map((it, i) => (
-                      <div key={i} className={"dv-it" + (it.draft ? " draft" : "")}><b>{it.qty}×</b> {it.name}{it.extras && it.extras.length ? <span className="lext"> + {it.extras.join(", ")}</span> : null}{it.notes ? <span className="lnote"> » {it.notes}</span> : null}</div>
+                      <div key={i} className={it.draft ? "draft" : ""}><b>{it.qty}×</b> {it.name}{it.extras && it.extras.length ? <i> + {it.extras.join(", ")}</i> : null}{it.notes ? <i> » {it.notes}</i> : null}</div>
                     ))}
-                    {!(t.items || []).length && <div className="pos-sub">Χωρίς είδη ακόμα</div>}
+                    {!(t.items || []).length && <i>Χωρίς είδη ακόμα</i>}
                   </div>
-                  {many && <button className="dv-more" onClick={() => setOpenCards((o) => ({ ...o, [t.id]: !o[t.id] }))}>{exp ? "▲ Σύμπτυξη" : `▼ Όλα τα είδη (${t.items.length})`}</button>}
-                  <div className="dv-foot">
-                    <b className="dv-tot">{eur(t.total + (t.dsum || 0))}</b>
-                    <button className="pos-btn ghost" onClick={() => pick(t.id)}>✎ Άνοιγμα</button>
-                    {t.stage !== "out" ? <button className="pos-btn dv-go" disabled={busy || !(t.items || []).length} onClick={() => setDisp({ t: { ...t, due: t.due + (t.dsum || 0) } })}>{pickup ? "🛍 Παράδοση" : "🛵 Σε διανομέα"}</button>
-                      : t.due > 0 ? <button className="pos-btn pay" disabled={busy} onClick={() => setDisp({ t, settle: true })}>💶 Εξόφληση</button> : null}
+                  {many && <button className="ob-mini" style={{ alignSelf: "flex-start" }} onClick={() => setOpenCards((o) => ({ ...o, [t.id]: !o[t.id] }))}>{exp ? "▲ Σύμπτυξη" : `▼ Όλα τα είδη (${t.items.length})`}</button>}
+                  <div className="ob-total"><b>{eur(t.total + (t.dsum || 0))}</b><span /></div>
+                  <div className="ob-acts">
+                    {t.stage !== "out"
+                      ? <button className="ob-b green" disabled={busy || !(t.items || []).length} onClick={() => setDisp({ t: { ...t, due: t.due + (t.dsum || 0) } })}>{pickup ? "🛍 Παράδοση" : "🛵 Σε διανομέα"}</button>
+                      : t.due > 0 ? <button className="ob-b teal" disabled={busy} onClick={() => setDisp({ t, settle: true })}>💶 Εξόφληση</button> : null}
+                    <button className="ob-b slate" onClick={() => pick(t.id)}>✎ Άνοιγμα παραγγελίας</button>
                   </div>
                 </div>
               );
             })}
+            </div>
           </div>
         ) : (
           <>
@@ -1717,7 +1738,7 @@ const CSS = `
  .rg-modes button{padding:12px 4px;font-size:13px;border-radius:12px} .rg-modes .rg-out{width:40px;font-size:16px}
  .rg-cats{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;padding:8px} .rg-cats button{min-height:48px;font-size:14px}
  .pos-items.tiles{--tile:130px;gap:8px;padding:8px}
- .dv-board{grid-template-columns:1fr;padding:8px}
+ .dv-board{grid-template-columns:1fr;padding:8px} .dv2{padding:8px} .dv2 .ob-kpis{grid-template-columns:1fr 1fr}
  .rg-l{grid-template-columns:minmax(0,1fr) auto 64px 32px;gap:6px} .rg-l .pos-step button{width:36px;height:36px}
  .rg-total b{font-size:28px}
  .rg-acts .pos-btn.big{padding:16px 6px;font-size:16px}
