@@ -18,7 +18,7 @@ export default async function handler(req, res) {
         const state = r && r.mark ? "issued" : r && r.pending ? "pending" : r && r.error ? "error" : "none";
         return {
           id: o.id, code: o.code, created_at: o.created_at, status: o.status, method: o.method, payment: o.payment, paid: o.paid,
-          name: o.name, phone: o.phone, total_cents: o.total_cents, state,
+          name: o.name, phone: o.phone, total_cents: o.total_cents, state, viva_tx: (r && r.pay && r.pay.tx) || o.viva_tx_id || "",
           receipt: r ? {
             provider: r.provider || "wrapp", series: r.series || "", num: r.num ?? "", mark: r.mark || "", uid: r.uid || "",
             url: r.url || r.qr_url || "", issued_at: r.issued_at || "", staging: !!r.staging, error: r.error || "", total: r.total,

@@ -7,6 +7,7 @@ import { issueVivaReceipt, vivaFiscalReady } from "../../../lib/vivafiscal";
 // Είναι έτοιμος ο πάροχος αποδείξεων που έχει επιλεγεί;
 const receiptReady = (cfg) => (cfg.receipt_provider === "viva" ? vivaFiscalReady(cfg) : wrappConfigured() && !!(cfg.wrapp_live ? cfg.wrapp_book_id_live : cfg.wrapp_book_id));
 import { getMenu } from "../../../lib/store";
+import { getVivaTransaction } from "../../../lib/viva";
 import { addDemo, removeDemo } from "../../../lib/demoReceipts";
 import { wrappCall, WRAPP_LICENSE } from "../../../lib/wrapp";
 import { runRetention } from "../../../lib/retention";
@@ -19,8 +20,26 @@ async function productCats() {
 }
 const isTestOrder = (o) => /^\s*\[?δοκιμη/.test(String(o.notes || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
 
-async function doReceipt(o, cfg) {
+// Στοιχεία της πληρωμής με κάρτα (Viva) για την απόδειξη: κωδικός συναλλαγής, ώρα, 4 τελευταία ψηφία
+async function payInfo(o) {
+  if (o.payment !== "card" || !o.viva_tx_id) return null;
+  const pay = { provider: "viva", tx: String(o.viva_tx_id) };
   try {
+    const t = await getVivaTransaction(pay.tx);
+    if (t) {
+      if (t.insDate) pay.at = t.insDate;
+      const last = String(t.cardNumber || "").replace(/\D/g, "").slice(-4);
+      if (last.length === 4) pay.card = last;
+    }
+  } catch {}
+  return pay;
+}
+
+async function doReceipt(o0, cfg) {
+  const o = { ...o0 };
+  try {
+    const pay = await payInfo(o);
+    if (pay) o.pay = pay;
     const cats = await productCats();
     // Δοκιμαστική παραγγελία (σχόλιο που αρχίζει με «ΔΟΚΙΜΗ»): απόδειξη ΠΑΝΤΑ στο demo της Wrapp, ποτέ πραγματική
     if (isTestOrder(o)) {
@@ -74,7 +93,7 @@ export default async function handler(req, res) {
         const items = pick.map((p, i) => { const qty = i === 0 ? 2 : 1; return { id: p.id, name: p.name, qty, unit_cents: p.priceDeliveryCents, total_cents: p.priceDeliveryCents * qty }; });
         const fee = b.payment === "card" ? 150 : 0;
         const code = "TEST" + String(Date.now()).slice(-5);
-        const order = { id: code + "-demo", code, payment: b.payment === "card" ? "card" : "cash", paid: true, items, delivery_fee_cents: fee };
+        const order = { id: code + "-demo", code, payment: b.payment === "card" ? "card" : "cash", paid: true, items, delivery_fee_cents: fee, ...(b.payment === "card" ? { pay: { provider: "viva", tx: "DEMO-" + Date.now(), card: "1234", at: new Date().toISOString() } } : {}) };
         try {
           const rec = await issueReceipt(order, { ...cfg, wrapp_live: false, wrapp_email_customer: false }, await productCats());
           const total_cents = items.reduce((a, x) => a + x.total_cents, 0) + fee;

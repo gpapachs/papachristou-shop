@@ -173,6 +173,18 @@ export default function Print({ o, lines, biz, auto, copy, only, demo }) {
             <hr />
             <div className="row tot"><span>ΣΥΝΟΛΟ:</span><span>{num(T.tot)}€</span></div>
             <div className="row tot"><span>{o.payment === "card" ? "ΜΕ ΚΑΡΤΑ:" : "ΜΕΤΡΗΤΑ:"}</span><span>{num(T.tot)}€</span></div>
+            {o.payment === "card" && (rc.pay || o.viva_tx_id) && (() => {
+              const p = rc.pay || { tx: o.viva_tx_id };
+              const at = p.at ? new Date(new Date(p.at).toLocaleString("en-US", { timeZone: "Europe/Athens" })) : null;
+              return (
+                <div className="meta" style={{ fontSize: 10.5, marginTop: 2 }}>
+                  <div>VIVA WALLET e-POS</div>
+                  <div>ΚΩΔ. ΣΥΝΑΛΛΑΓΗΣ: {p.tx}</div>
+                  {p.card && <div>ΚΑΡΤΑ: **** {p.card}</div>}
+                  {at && <div>ΠΛΗΡΩΜΗ: {pad(at.getDate())}/{pad(at.getMonth() + 1)}/{at.getFullYear()} {pad(at.getHours())}:{pad(at.getMinutes())}</div>}
+                </div>
+              );
+            })()}
             <hr />
             {rc.qr_url && <div className="c"><img alt="QR" width="120" height="120" src={"https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=0&data=" + encodeURIComponent(rc.qr_url)} /></div>}
             <div className="meta" style={{ marginTop: 4 }}>

@@ -71,7 +71,7 @@ export default function Receipts() {
   }
 
   function exportCsv() {
-    const H = ["Ημ/νία παραγγελίας", "Παραγγελία", "Πελάτης", "Τηλέφωνο", "Τρόπος", "Πληρωμή", "Πάροχος", "Σειρά", "Αριθμός", "ΜΑΡΚ", "UID", "Ημ/νία έκδοσης", "Ποσό", "Κατάσταση"];
+    const H = ["Ημ/νία παραγγελίας", "Παραγγελία", "Πελάτης", "Τηλέφωνο", "Τρόπος", "Πληρωμή", "Πάροχος", "Σειρά", "Αριθμός", "ΜΑΡΚ", "UID", "Ημ/νία έκδοσης", "Ποσό", "Κατάσταση", "Κωδ. συναλλαγής Viva"];
     const lab = { issued: "Εκδόθηκε", none: "Χωρίς απόδειξη", error: "Σφάλμα", pending: "Σε αναμονή" };
     // προστασία από «formula injection» στο Excel (κελιά που αρχίζουν με = + - @)
     const cell = (v) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -79,7 +79,7 @@ export default function Receipts() {
       const rc = r.receipt || {};
       return [dt(r.created_at), "#" + r.code, r.name, r.phone, r.method === "delivery" ? "Διανομή" : "Παραλαβή", r.payment === "card" ? "Κάρτα" : "Μετρητά",
         rc.provider ? PROV[rc.provider] + (rc.staging ? " (δοκιμή)" : "") : "", rc.series, rc.num, rc.mark, rc.uid, rc.issued_at ? dt(rc.issued_at) : "",
-        ((r.total_cents || 0) / 100).toFixed(2).replace(".", ","), lab[r.state]].map(cell).join(";");
+        ((r.total_cents || 0) / 100).toFixed(2).replace(".", ","), lab[r.state], r.payment === "card" ? r.viva_tx || "" : ""].map(cell).join(";");
     }));
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
