@@ -49,6 +49,8 @@ module.exports = {
         { source: "/", has: [{ type: "host", value: "admin.psitopoleiopapachristou.gr" }], destination: "/admin" },
         // pos.psitopoleiopapachristou.gr → οθόνη σερβιτόρου (ξεχωριστή εφαρμογή)
         { source: "/", has: [{ type: "host", value: "pos.psitopoleiopapachristou.gr" }], destination: "/pos" },
+        // order.psitopoleiopapachristou.gr → online παραγγελίες πελατών (κατάλογος + καλάθι)
+        { source: "/", has: [{ type: "host", value: "order.psitopoleiopapachristou.gr" }], destination: "/paraggelia" },
         // online.psitopoleiopapachristou.gr → εφαρμογή «Online παραγγελίες» (οθόνη παραγγελιών + διαθεσιμότητα)
         { source: "/", has: [{ type: "host", value: "online.psitopoleiopapachristou.gr" }], destination: "/online" },
         { source: "/", has: host, destination: "/esoda/index.html" },
