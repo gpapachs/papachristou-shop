@@ -1,13 +1,13 @@
 import { isAuthed } from "../../../lib/auth";
 import { listOrders, getOrder, updateOrder, getOrderSettings, saveOrderSettings } from "../../../lib/orders";
 import { sendToDeliveryman, deliverymanConfigured, geocode } from "../../../lib/deliveryman";
-import { issueReceipt, wrappConfigured, wrappIsStaging } from "../../../lib/wrapp";
+import { issueReceipt, wrappConfigured, wrappIsStaging, issueSiteCredit } from "../../../lib/wrapp";
 import { issueVivaReceipt, vivaFiscalReady } from "../../../lib/vivafiscal";
 
 // Είναι έτοιμος ο πάροχος αποδείξεων που έχει επιλεγεί;
 const receiptReady = (cfg) => (cfg.receipt_provider === "viva" ? vivaFiscalReady(cfg) : wrappConfigured() && !!(cfg.wrapp_live ? cfg.wrapp_book_id_live : cfg.wrapp_book_id));
 import { getMenu } from "../../../lib/store";
-import { getVivaTransaction } from "../../../lib/viva";
+import { getVivaTransaction, refundVivaTransaction, vivaRefundReady } from "../../../lib/viva";
 import { addDemo, removeDemo } from "../../../lib/demoReceipts";
 import { wrappCall, WRAPP_LICENSE } from "../../../lib/wrapp";
 import { runRetention } from "../../../lib/retention";
@@ -69,7 +69,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         orders: all.filter((o) => o.status !== "awaiting_payment"),
         awaiting: all.filter((o) => o.status === "awaiting_payment").length,
-        cfg: { enabled: cfg.enabled, paused_until: cfg.paused_until, auto_print: cfg.auto_print, prep_min: cfg.prep_min, delivery_time_min: cfg.delivery_time_min, deliveryman: deliverymanConfigured(), deliveryman_auto: cfg.deliveryman_auto, wrapp: receiptReady(cfg), wrapp_auto: cfg.wrapp_auto, receipt_provider: cfg.receipt_provider },
+        cfg: { enabled: cfg.enabled, paused_until: cfg.paused_until, auto_print: cfg.auto_print, prep_min: cfg.prep_min, delivery_time_min: cfg.delivery_time_min, deliveryman: deliverymanConfigured(), deliveryman_auto: cfg.deliveryman_auto, wrapp: receiptReady(cfg), wrapp_auto: cfg.wrapp_auto, receipt_provider: cfg.receipt_provider, viva_refund: vivaRefundReady() },
         now: new Date().toISOString(),
       });
     }
@@ -127,6 +127,32 @@ export default async function handler(req, res) {
       }
       const o = await getOrder({ id: b.id });
       if (!o) return res.status(404).json({ error: "Δεν βρέθηκε." });
+      if (b.action === "refund") {
+        // Ακύρωση + επιστροφή χρημάτων στην κάρτα (Viva) + πιστωτικό 11.4 αν υπάρχει απόδειξη
+        if (o.payment !== "card" || !o.paid || !o.viva_tx_id) return res.status(400).json({ error: "Η παραγγελία δεν έχει πληρωθεί με κάρτα μέσω Viva." });
+        if (o.refund && o.refund.viva) return res.status(400).json({ error: "Τα χρήματα έχουν ήδη επιστραφεί." });
+        const cfg = await getOrderSettings();
+        let viva;
+        try { viva = await refundVivaTransaction(o.viva_tx_id, o.total_cents); }
+        catch (e) { return res.status(400).json({ error: e.message }); } // τίποτα δεν άλλαξε
+        const refund = { at: new Date().toISOString(), amount_cents: o.total_cents, viva, reason: String(b.reason || "").slice(0, 200) || null };
+        let out = await updateOrder(o.id, { refund, status: "cancelled", cancel_reason: refund.reason || "Επιστροφή χρημάτων" });
+        if (o.receipt && o.receipt.mark) {
+          try { refund.credit = await issueSiteCredit(o, cfg); } catch (e) { refund.credit = { error: e.message, tried_at: new Date().toISOString() }; }
+          out = await updateOrder(o.id, { refund });
+        }
+        return res.status(200).json({ ok: true, order: out });
+      }
+      if (b.action === "credit") {
+        // ξαναδοκιμή πιστωτικού (αν απέτυχε μετά την επιστροφή χρημάτων)
+        if (!(o.receipt && o.receipt.mark)) return res.status(400).json({ error: "Η παραγγελία δεν έχει απόδειξη." });
+        if (o.refund && o.refund.credit && o.refund.credit.mark) return res.status(400).json({ error: "Έχει ήδη πιστωτικό." });
+        const cfg = await getOrderSettings();
+        const refund = { ...(o.refund || { at: new Date().toISOString() }) };
+        try { refund.credit = await issueSiteCredit(o, cfg); } catch (e) { return res.status(400).json({ error: e.message }); }
+        const out = await updateOrder(o.id, { refund });
+        return res.status(200).json({ ok: true, order: out });
+      }
       const patch = {};
       if (b.action === "status") {
         const allowed = ["new", "accepted", "ready", "out", "done", "cancelled"];

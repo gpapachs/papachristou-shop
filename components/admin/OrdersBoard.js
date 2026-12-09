@@ -215,11 +215,15 @@ export default function OrdersBoard({ onNew }) {
                   <td>{o.name}</td>
                   <td><span className={"ob-mt " + (o.method === "delivery" ? "del" : "pick")}>{o.method === "delivery" ? "🛵 Delivery" : "🛍 Παραλαβή"}</span></td>
                   <td>{o.payment === "card" ? "Κάρτα" : "Μετρητά"}</td>
-                  <td><span className={"ob-badge " + (o.status === "cancelled" ? "cancelled" : "done")}>{LABEL[o.status]}</span></td>
+                  <td><span className={"ob-badge " + (o.status === "cancelled" ? "cancelled" : "done")}>{LABEL[o.status]}</span>{o.refund && o.refund.viva ? <span className="ob-mt del" style={{ marginLeft: 6 }}>↩ επιστροφή</span> : null}{o.refund && o.refund.credit && !o.refund.credit.mark ? <button className="ob-mini" style={{ marginLeft: 6 }} title={o.refund.credit.error} onClick={() => act(o, { action: "credit" }, `🧾 Πιστωτικό #${o.code}`)}>Πιστωτικό ξανά</button> : null}</td>
                   <td className="r"><b>{eur(o.total_cents)}</b></td>
                   <td className="r" style={{ whiteSpace: "nowrap" }}>
                     <button className="ob-ic" title={o.printed_at ? "Ξανά εκτύπωση (αντίγραφο)" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button>
                     <button className="ob-ic" title="PDF" onClick={() => pdf(o)}>📄</button>
+                    {o.payment === "card" && o.paid && !(o.refund && o.refund.viva) && d.cfg.viva_refund && <button className="ob-mini" title="Επιστροφή χρημάτων στην κάρτα" onClick={() => {
+                      const credit = o.receipt && o.receipt.mark ? ` και πιστωτικό για την απόδειξη ${o.receipt.series} ${o.receipt.num}` : "";
+                      if (window.confirm(`ΕΠΙΣΤΡΟΦΗ ${eur(o.total_cents)} στην κάρτα για την #${o.code}${credit};`)) act(o, { action: "refund", reason: "Επιστροφή" }, `↩ #${o.code}: επιστράφηκαν ${eur(o.total_cents)}`);
+                    }}>↩</button>}
                   </td>
                 </tr>
               ))}
@@ -227,6 +231,33 @@ export default function OrdersBoard({ onNew }) {
           </table>
         </div>
       </section>
+    </div>
+  );
+}
+
+// Ακύρωση: για πληρωμένη κάρτα προσφέρει επιστροφή χρημάτων (Viva) + πιστωτικό 11.4 αν υπάρχει απόδειξη
+function cancelOrder(o, act, cfg) {
+  const paidCard = o.payment === "card" && o.paid && !(o.refund && o.refund.viva);
+  const r = window.prompt(`Ακύρωση #${o.code}; Λόγος (προαιρετικό):`);
+  if (r === null) return;
+  if (paidCard && cfg.viva_refund) {
+    const card = o.receipt && o.receipt.pay && o.receipt.pay.card ? ` ****${o.receipt.pay.card}` : "";
+    const credit = o.receipt && o.receipt.mark ? `\n• Πιστωτικό λιανικής (11.4) για την απόδειξη ${o.receipt.series} ${o.receipt.num}` : "";
+    if (!window.confirm(`ΕΠΙΣΤΡΟΦΗ ΧΡΗΜΑΤΩΝ\n\n• ${eur(o.total_cents)} πίσω στην κάρτα${card} μέσω Viva${credit}\n• Η παραγγελία #${o.code} ακυρώνεται\n\nΣυνέχεια;`)) return;
+    return act(o, { action: "refund", reason: r }, `↩ #${o.code}: επιστράφηκαν ${eur(o.total_cents)}`);
+  }
+  if (paidCard && !window.confirm(`Η #${o.code} πληρώθηκε με κάρτα. Η αυτόματη επιστροφή δεν είναι ενεργή (λείπουν τα κλειδιά Viva) — θα πρέπει να κάνεις την επιστροφή από τη Viva.\n\nΑκύρωση της παραγγελίας;`)) return;
+  return act(o, { action: "status", status: "cancelled", reason: r }, `#${o.code} ακυρώθηκε`);
+}
+function RefundInfo({ o, act }) {
+  const f = o.refund;
+  if (!f) return null;
+  return (
+    <div className="ob-rc">
+      {f.viva && <span>↩ Επιστράφηκαν {eur(f.amount_cents || o.total_cents)} στην κάρτα{f.viva.transaction_id ? ` · Viva ${f.viva.transaction_id}` : ""}</span>}
+      {f.credit && (f.credit.mark
+        ? <div><a href={f.credit.url} target="_blank" rel="noreferrer">🧾 Πιστωτικό {f.credit.series} {f.credit.num} · ΜΑΡΚ {f.credit.mark}</a></div>
+        : <div className="ob-bad">Πιστωτικό: {f.credit.error} <button className="ob-mini" onClick={() => act(o, { action: "credit" }, `🧾 Πιστωτικό #${o.code}`)}>Ξανά</button></div>)}
     </div>
   );
 }
@@ -280,6 +311,7 @@ function OrderCard({ o, act, print, pdf, open, toggle, cfg }) {
             : <span className="ob-bad" title={o.receipt.error}>🧾 {o.receipt.error}</span>}
         </div>
       )}
+      <RefundInfo o={o} act={act} />
       {o.method === "delivery" && o.courier && (
         <div className="ob-rc">{o.courier.sent_at ? <span>🛵 Στο DeliveryMan · {hhmm(o.courier.sent_at)}</span> : <span className="ob-bad" title={o.courier.error}>DeliveryMan: {o.courier.error}</span>}</div>
       )}
@@ -302,7 +334,7 @@ function OrderCard({ o, act, print, pdf, open, toggle, cfg }) {
         )}
         {canReceipt && <button className="ob-b teal" onClick={() => { if (window.confirm(`Έκδοση απόδειξης για #${o.code} (${eur(o.total_cents)}, ${o.payment === "card" ? "κάρτα" : "μετρητά"});`)) act(o, { action: "receipt" }, `🧾 Απόδειξη #${o.code}`); }}>🧾 Έκδοση απόδειξης</button>}
         <button className="ob-b slate" onClick={() => print(o)}>🖨 {o.printed_at ? "Επανεκτύπωση" : "Εκτύπωση"}</button>
-        <button className="ob-b red" onClick={() => { const r = window.prompt(`Ακύρωση #${o.code}; Λόγος (προαιρετικό):${o.payment === "card" && o.paid ? "\n\nΠΡΟΣΟΧΗ: πληρώθηκε με κάρτα — η επιστροφή χρημάτων γίνεται από το Viva." : ""}`); if (r !== null) act(o, { action: "status", status: "cancelled", reason: r }, `#${o.code} ακυρώθηκε`); }}>Ακύρωση</button>
+        <button className="ob-b red" onClick={() => cancelOrder(o, act, cfg)}>{o.payment === "card" && o.paid && cfg.viva_refund ? "Ακύρωση + επιστροφή χρημάτων" : "Ακύρωση"}</button>
       </div>
     </div>
   );
