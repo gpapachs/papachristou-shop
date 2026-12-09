@@ -100,6 +100,9 @@ const THEMES = [
 ];
 const LIGHT = { cream: 1, light: 1, black: 1, taverna: 1, cards: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
 const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
+// κεφαλαία χωρίς τόνους (τα διαλυτικά μένουν), για το θέμα «Κάρτες»
+const upEl = (t) => String(t || "").normalize("NFD").replace(/[\u0301\u0384]/g, "").normalize("NFC").toLocaleUpperCase("el-GR");
+const nameFor = (ui, t) => (ui && ui.theme === "cards" ? upEl(t) : t);
 function catNameOf(catalog, id) { const c = catalog && catalog.cats.find((x) => x.id === id); return c ? c.name : ""; }
 function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
@@ -535,7 +538,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               </div>
             )}
             {!q && catalog && (
-              <div className="pos-cats">{catalog.cats.map((c) => <button key={c.id} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{c.name}</button>)}</div>
+              <div className="pos-cats">{catalog.cats.map((c) => <button key={c.id} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}</div>
             )}
           </div>
           <div className={"pos-items " + (ui.layout === "tiles" ? "tiles" : "list") + " sz-" + ui.size + (ui.catColor ? " catc" : "")}>
@@ -546,9 +549,9 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               const tile = (
                 <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "")} style={{ "--h": catHue(catalog, it.cat) }}>
                   <button className="tmain" onClick={() => add(it)}>
-                    <span className="in">{it.name}</span>
+                    <span className="in">{nameFor(ui, it.name)}</span>
                     {ui.prices && <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>}
-                    <span className="tcat">{catNameOf(catalog, it.cat)}</span>
+                    <span className="tcat">{nameFor(ui, catNameOf(catalog, it.cat))}</span>
                     {inDraft > 0 && <span className="badge">{inDraft}</span>}
                   </button>
                   {gs.length > 0 && <button className="tplus" onClick={() => toggleX(it)} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
@@ -1107,7 +1110,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         ) : (
           <>
             <div className="rg-cats">
-              {catalog.cats.map((c) => <button key={c.id} style={{ "--h": catHue(catalog, c.id) }} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{c.name}</button>)}
+              {catalog.cats.map((c) => <button key={c.id} style={{ "--h": catHue(catalog, c.id) }} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}
               <input className="rg-search" placeholder="🔍 Αναζήτηση / κωδικός" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <div className="pos-items tiles sz-m catc">
@@ -1118,9 +1121,9 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 const tile = (
                   <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "")} style={{ "--h": catHue(catalog, it.cat) }}>
                     <button className="tmain" onClick={() => tapItem(it)}>
-                      <span className="in">{it.name}</span>
+                      <span className="in">{nameFor(ui, it.name)}</span>
                       <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>
-                      <span className="tcat">{catNameOf(catalog, it.cat)}</span>
+                      <span className="tcat">{nameFor(ui, catNameOf(catalog, it.cat))}</span>
                       {inDraft > 0 && <span className="badge">{inDraft}</span>}
                     </button>
                     {gs.length > 0 && <button className="tplus" onClick={() => setOpenX((o) => (o && o.id === it.id ? null : { id: it.id, pick: {} }))} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
