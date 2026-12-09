@@ -62,6 +62,8 @@ export default function OrdersBoard({ onNew }) {
   const [autoPrint, setAutoPrint] = useState(true);
   const [history, setHistory] = useState(false);
   const [open, setOpen] = useState(null);
+  const [q, setQ] = useState("");
+  const [flt, setFlt] = useState("all");
   const seen = useRef(null);
   const frame = useRef(null);
 
@@ -137,61 +139,94 @@ export default function OrdersBoard({ onNew }) {
   const finished = d.orders.filter((o) => ["done", "cancelled"].includes(o.status));
   const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Athens" });
   const today = d.orders.filter((o) => new Date(o.created_at).toLocaleDateString("en-CA", { timeZone: "Europe/Athens" }) === todayStr && o.status !== "cancelled");
-  const col = (k) => active.filter((o) => (k === "ready_out" ? ["ready", "out"].includes(o.status) : o.status === k)).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const turnover = today.reduce((n, o) => n + o.total_cents, 0);
+  const qq = q.trim().toLowerCase();
+  const match = (o) => (!qq || [o.code, o.name, o.phone, o.address && o.address.street].some((x) => String(x || "").toLowerCase().includes(qq)))
+    && (flt === "all" || (flt === "delivery" || flt === "pickup" ? o.method === flt : flt === "ready_out" ? ["ready", "out"].includes(o.status) : o.status === flt));
+  const shown = active.filter(match).sort((a, b) => (a.status === "new") - (b.status === "new") || a.created_at.localeCompare(b.created_at)).sort((a, b) => (b.status === "new") - (a.status === "new"));
+  const doneShown = finished.filter(match);
+  const dateLine = new Date().toLocaleDateString("el-GR", { timeZone: "Europe/Athens", weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const KPI = [
+    ["euro", "Τζίρος σήμερα", eur(turnover), "or"],
+    ["receipt", "Παραγγελίες σήμερα", today.length, "am"],
+    ["clock", "Ενεργές τώρα", active.length, "pk"],
+    ["bag", "Διανομή / Παραλαβή", `${today.filter((o) => o.method === "delivery").length} / ${today.filter((o) => o.method === "pickup").length}`, "vi"],
+    ["trend", "Μέση παραγγελία", eur(today.length ? Math.round(turnover / today.length) : 0), "gd"],
+  ];
 
   return (
-    <div className="adm-stack">
+    <div className="ob">
       <iframe ref={frame} title="print" style={{ position: "fixed", width: 0, height: 0, border: 0, left: -10, top: -10 }} />
 
-      <div className="adm-card" style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "center" }}>
-        <Switch checked={d.cfg.enabled} onChange={enable} label={<b>Online παραγγελίες</b>} />
-        {d.cfg.enabled && (paused
-          ? <span className="adm-pill warn">Παύση έως {hhmm(d.cfg.paused_until)} <button className="adm-btn ghost sm" onClick={() => pause(0)}>Συνέχεια</button></span>
-          : <span className="adm-row" style={{ gap: 6 }}><span style={{ fontSize: 13, color: "var(--a-mute)" }}>Πολύς φόρτος; Παύση:</span>{[15, 30, 60].map((m) => <button key={m} className="adm-btn ghost sm" onClick={() => pause(m)}>{m}′</button>)}</span>)}
-        <span style={{ marginLeft: "auto", display: "flex", gap: 14, flexWrap: "wrap" }}>
+      <header className="ob-head">
+        <div>
+          <h2><span className="ob-hi"><Icon name="cart" size={18} /></span>Διαχείριση Παραγγελιών</h2>
+          <small>{dateLine}</small>
+        </div>
+        <div className="ob-tools">
+          <Switch checked={d.cfg.enabled} onChange={enable} label={<b>Online παραγγελίες</b>} />
+          {d.cfg.enabled && (paused
+            ? <span className="ob-chip warn">Παύση έως {hhmm(d.cfg.paused_until)} <button className="ob-mini" onClick={() => pause(0)}>Συνέχεια</button></span>
+            : <span className="ob-chip">Παύση: {[15, 30, 60].map((m) => <button key={m} className="ob-mini" onClick={() => pause(m)}>{m}′</button>)}</span>)}
           <Switch checked={sound} onChange={(v) => { setSound(v); try { localStorage.setItem("adm_sound", v ? "1" : "0"); } catch {} window.dispatchEvent(new Event("adm-sound")); if (v) beep(); }} label="Ήχος" />
           <Switch checked={autoPrint} onChange={(v) => { setAutoPrint(v); try { localStorage.setItem("adm_autoprint", v ? "1" : "0"); } catch {} }} label="Αυτόματη εκτύπωση" />
-        </span>
-      </div>
-
-      <div className="adm-grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))" }}>
-        <div className="adm-card adm-kpi"><b>{today.length}</b><span>παραγγελίες σήμερα</span></div>
-        <div className="adm-card adm-kpi"><b>{eur(today.reduce((n, o) => n + o.total_cents, 0))}</b><span>τζίρος σήμερα</span></div>
-        <div className="adm-card adm-kpi"><b>{today.filter((o) => o.method === "delivery").length} / {today.filter((o) => o.method === "pickup").length}</b><span>διανομή / παραλαβή</span></div>
-        <div className="adm-card adm-kpi"><b>{d.awaiting}</b><span>ανολοκλήρωτες πληρωμές κάρτας (δεν ήρθαν)</span></div>
-      </div>
-
-      <div className="adm-ord-cols">
-        {COLS.map(([k, title, cls]) => {
-          const list = col(k);
-          return (
-            <section key={k} className="adm-ord-col">
-              <h3>{title} <span className={"adm-pill " + cls}>{list.length}</span></h3>
-              {list.length === 0 && <p style={{ fontSize: 13, color: "var(--a-mute)" }}>—</p>}
-              {list.map((o) => <OrderCard key={o.id} o={o} act={act} print={print} open={open === o.id} toggle={() => setOpen(open === o.id ? null : o.id)} cfg={d.cfg} />)}
-            </section>
-          );
-        })}
-      </div>
-
-      <div className="adm-card">
-        <div className="adm-row" style={{ justifyContent: "space-between" }}>
-          <h3 style={{ margin: 0, color: "var(--a-title)", fontSize: 16.5 }}>Ολοκληρωμένες / ακυρωμένες</h3>
-          <Switch checked={history} onChange={setHistory} label="Τελευταίες 14 μέρες" />
         </div>
-        {finished.length === 0 && <p style={{ fontSize: 13, color: "var(--a-mute)" }}>—</p>}
-        {finished.map((o) => (
-          <div key={o.id} className="adm-li">
-            <span><b>#{o.code}</b> · {new Date(o.created_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit" })} {hhmm(o.created_at)} · {o.name} · {o.method === "delivery" ? "Διανομή" : "Παραλαβή"} · {o.payment === "card" ? "Κάρτα" : "Μετρητά"}</span>
-            <span className="adm-row" style={{ gap: 8 }}>
-              <span className={"adm-pill " + (o.status === "cancelled" ? "bad" : "ok")}>{LABEL[o.status]}</span>
-              <b>{eur(o.total_cents)}</b>
-              <button className="adm-btn ghost icon" title={o.printed_at ? "Ξανά εκτύπωση (αντίγραφο)" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button>
-              <button className="adm-btn ghost sm" title="PDF" onClick={() => pdf(o)}>📄</button>
-            </span>
+      </header>
+
+      <div className="ob-kpis">
+        {KPI.map(([ic, l, v, c]) => (
+          <div key={l} className={"ob-kpi " + c}>
+            <span className="ob-ki"><Icon name={ic} size={16} /></span>
+            <div><small>{l}</small><b>{v}</b></div>
           </div>
         ))}
       </div>
+      {d.awaiting > 0 && <p className="ob-note">💳 {d.awaiting} πληρωμές κάρτας ξεκίνησαν αλλά δεν ολοκληρώθηκαν (δεν είναι παραγγελίες).</p>}
+
+      <div className="ob-search">
+        <span className="ob-sw"><Icon name="search" size={16} /><input placeholder="Αναζήτηση: #παραγγελία, όνομα, τηλέφωνο, διεύθυνση…" value={q} onChange={(e) => setQ(e.target.value)} /></span>
+        <select value={flt} onChange={(e) => setFlt(e.target.value)}>
+          <option value="all">Όλες</option><option value="new">Νέες</option><option value="accepted">Σε ετοιμασία</option><option value="ready_out">Έτοιμες / στον δρόμο</option><option value="delivery">Διανομή</option><option value="pickup">Παραλαβή</option>
+        </select>
+      </div>
+
+      <section className="ob-sec">
+        <div className="ob-sec-h"><h3><span className="ob-dot" />Ενεργές Παραγγελίες</h3><small>{shown.length} παραγγελίες</small></div>
+        {shown.length === 0 && <p className="ob-empty">Δεν υπάρχουν ενεργές παραγγελίες.</p>}
+        <div className="ob-grid">
+          {shown.map((o) => <OrderCard key={o.id} o={o} act={act} print={print} pdf={pdf} open={open === o.id} toggle={() => setOpen(open === o.id ? null : o.id)} cfg={d.cfg} />)}
+        </div>
+      </section>
+
+      <section className="ob-sec">
+        <div className="ob-sec-h">
+          <h3><span className="ob-dot gr" />Ολοκληρωμένες Παραγγελίες</h3>
+          <span className="ob-tools"><Switch checked={history} onChange={setHistory} label="Τελευταίες 14 μέρες" /><span className="ob-sum">Σύνολο: <b>{eur(doneShown.filter((o) => o.status !== "cancelled").reduce((n, o) => n + o.total_cents, 0))}</b></span></span>
+        </div>
+        <div className="ob-tw">
+          <table className="ob-t">
+            <thead><tr><th>#</th><th>Ημ/νία</th><th>Πελάτης</th><th>Τρόπος</th><th>Πληρωμή</th><th>Κατάσταση</th><th className="r">Ποσό</th><th className="r"></th></tr></thead>
+            <tbody>
+              {doneShown.length === 0 && <tr><td colSpan={8} className="ob-empty">—</td></tr>}
+              {doneShown.map((o) => (
+                <tr key={o.id}>
+                  <td><b>#{o.code}</b></td>
+                  <td>{new Date(o.created_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit" })} {hhmm(o.created_at)}</td>
+                  <td>{o.name}</td>
+                  <td><span className={"ob-mt " + (o.method === "delivery" ? "del" : "pick")}>{o.method === "delivery" ? "🛵 Delivery" : "🛍 Παραλαβή"}</span></td>
+                  <td>{o.payment === "card" ? "Κάρτα" : "Μετρητά"}</td>
+                  <td><span className={"ob-badge " + (o.status === "cancelled" ? "cancelled" : "done")}>{LABEL[o.status]}</span></td>
+                  <td className="r"><b>{eur(o.total_cents)}</b></td>
+                  <td className="r" style={{ whiteSpace: "nowrap" }}>
+                    <button className="ob-ic" title={o.printed_at ? "Ξανά εκτύπωση (αντίγραφο)" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button>
+                    <button className="ob-ic" title="PDF" onClick={() => pdf(o)}>📄</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }
@@ -206,68 +241,68 @@ async function sendCourier(o, act) {
   }
 }
 
-function OrderCard({ o, act, print, open, toggle, cfg }) {
+function OrderCard({ o, act, print, pdf, open, toggle, cfg }) {
   const [eta, setEta] = useState(o.method === "delivery" ? cfg.delivery_time_min : cfg.prep_min);
   const next = (NEXT[o.method] || NEXT.pickup)[o.status];
   const late = o.status === "new" && Date.now() - new Date(o.created_at) > 5 * 60000;
+  const canReceipt = cfg.wrapp && !(o.receipt && (o.receipt.mark || o.receipt.pending)) && o.status !== "new" && (o.payment === "cash" || o.paid);
+  const canCourier = o.method === "delivery" && cfg.deliveryman && !(o.courier && o.courier.sent_at) && !["new", "done", "cancelled"].includes(o.status);
+  const a = o.address || {};
   return (
-    <div className={"adm-ord" + (o.status === "new" ? " new" : "") + (late ? " late" : "")}>
-      <div className="adm-ord-h" onClick={toggle}>
-        <b className="adm-ord-code">#{o.code}</b>
-        <span className="adm-pill">{o.method === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"}</span>
-        <span className={"adm-pill " + (o.payment === "card" ? (o.paid ? "ok" : "bad") : "")}>{o.payment === "card" ? (o.paid ? "💳 Πληρωμένη" : "💳 Απλήρωτη") : "💶 Μετρητά"}</span>
-        <span style={{ marginLeft: "auto", fontSize: 12.5, color: "var(--a-mute)" }}>{hhmm(o.created_at)} · {ago(o.created_at)}</span>
+    <div className={"ob-card " + (o.method === "delivery" ? "m-del" : "m-pick") + (o.status === "new" ? " new" : "") + (late ? " late" : "")}>
+      <div className={"ob-method " + (o.method === "delivery" ? "del" : "pick")}>{o.method === "delivery" ? "🛵 DELIVERY · Διανομή" : "🛍 ΠΑΡΑΛΑΒΗ από κατάστημα"}</div>
+      <div className="ob-card-h">
+        <b className="ob-code">#{o.code}</b>
+        <span className="ob-time">{hhmm(o.created_at)}</span>
+        <span className={"ob-badge " + o.status}>{LABEL[o.status]}</span>
+        <span className="ob-ago">{ago(o.created_at)}</span>
       </div>
-      {o.wanted_at && <div className="adm-pill warn" style={{ margin: "4px 0" }}>⏰ Για τις {o.wanted_at}</div>}
-      <div style={{ fontSize: 14, margin: "6px 0" }}>
-        {o.items.map((l, i) => <div key={i}><b>{l.qty}×</b> {l.name}{l.note ? <i style={{ opacity: 0.7 }}> — {l.note}</i> : null}</div>)}
+      <div className="ob-name">{o.name}</div>
+      <div className="ob-meta">
+        <div>📞 <a href={"tel:" + o.phone}>{o.phone}</a></div>
+        {o.method === "delivery"
+          ? <div>📍 {a.street} {a.number}{a.area ? `, ${a.area}` : ""}{a.floor ? ` · όρ. ${a.floor}` : ""}{a.bell ? ` · κουδ. ${a.bell}` : ""}{a.notes ? ` · ${a.notes}` : ""}{" "}
+              <a href={a.lat != null ? `https://www.google.com/maps?q=${a.lat},${a.lng}` : `https://www.google.com/maps/search/${encodeURIComponent(`${a.street} ${a.number}, Τρίκαλα`)}`} target="_blank" rel="noreferrer">χάρτης ↗</a>
+              {a.lat == null && <span className="ob-warn"> · εκτός χάρτη</span>}</div>
+          : <div>🛍 Παραλαβή από το κατάστημα</div>}
+        <div>{o.payment === "card" ? (o.paid ? "💳 Κάρτα · πληρωμένη" : <span className="ob-warn">💳 Κάρτα · απλήρωτη</span>) : "💶 Μετρητά"}</div>
+        {o.wanted_at && <div className="ob-warn">⏰ Για τις {o.wanted_at}</div>}
       </div>
-      {o.notes && <div style={{ fontSize: 13.5, background: "rgba(233,184,114,.12)", borderRadius: 8, padding: "6px 8px", margin: "6px 0" }}>📝 {o.notes}</div>}
-      <div style={{ fontSize: 13.5, color: "var(--a-mute)" }}>
-        <b style={{ color: "var(--cream)" }}>{o.name}</b> · <a href={"tel:" + o.phone}>{o.phone}</a>
-        {o.method === "delivery" && o.address && (
-          <div>📍 {o.address.street} {o.address.number}{o.address.area ? `, ${o.address.area}` : ""}{o.address.floor ? ` · όρ. ${o.address.floor}` : ""}{o.address.bell ? ` · κουδ. ${o.address.bell}` : ""}{o.address.notes ? ` · ${o.address.notes}` : ""}
-            {" "}<a href={o.address.lat != null ? `https://www.google.com/maps?q=${o.address.lat},${o.address.lng}` : `https://www.google.com/maps/search/${encodeURIComponent(`${o.address.street} ${o.address.number}, Τρίκαλα`)}`} target="_blank" rel="noreferrer">χάρτης ↗</a>
-            {o.address.lat == null && <span style={{ color: "var(--a-warn)" }}> · δεν εντοπίστηκε στον χάρτη</span>}
+      <div className="ob-items">
+        {o.items.map((l, i) => <div key={i}><b>{l.qty}×</b> {l.name}{l.note ? <i> — {l.note}</i> : null}</div>)}
+      </div>
+      {o.notes && <div className="ob-notes">📝 {o.notes}</div>}
+      {o.receipt && (
+        <div className="ob-rc">
+          {o.receipt.mark
+            ? <a href={o.receipt.url} target="_blank" rel="noreferrer">🧾 {o.receipt.series} {o.receipt.num} · ΜΑΡΚ {o.receipt.mark}{o.receipt.staging ? " (δοκιμή)" : ""}</a>
+            : o.receipt.pending ? <span className="ob-warn">🧾 Σε αναμονή ΑΑΔΕ</span>
+            : <span className="ob-bad" title={o.receipt.error}>🧾 {o.receipt.error}</span>}
+        </div>
+      )}
+      {o.method === "delivery" && o.courier && (
+        <div className="ob-rc">{o.courier.sent_at ? <span>🛵 Στο DeliveryMan · {hhmm(o.courier.sent_at)}</span> : <span className="ob-bad" title={o.courier.error}>DeliveryMan: {o.courier.error}</span>}</div>
+      )}
+      <div className="ob-total">
+        <b>{eur(o.total_cents)}</b>
+        {o.eta_min && o.status !== "new" ? <small>~{o.eta_min}′ από αποδοχή</small> : <span />}
+        <span><button className="ob-ic" title={o.printed_at ? "Ξανά εκτύπωση" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button><button className="ob-ic" title="PDF: φόρμα παραγγελίας (και απόδειξη) — διάλεξε «Αποθήκευση ως PDF»" onClick={() => pdf(o)}>📄</button></span>
+      </div>
+      <div className="ob-acts">
+        {canCourier && <button className="ob-b light" onClick={() => sendCourier(o, act)}>🛵 Ανάθεση σε DeliveryMan</button>}
+        {next && (
+          <div className="ob-row">
+            {o.status === "new" && (
+              <select value={eta} onChange={(e) => setEta(Number(e.target.value))} title="Χρόνος">
+                {[10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90].map((m) => <option key={m} value={m}>{m}′</option>)}
+              </select>
+            )}
+            <button className="ob-b green" onClick={() => act(o, { action: "status", status: next, ...(o.status === "new" ? { eta_min: eta } : {}) }, `#${o.code}: ${LABEL[next]}`)}>✓ {BTN[next]}</button>
           </div>
         )}
-        {o.receipt && (
-          <div style={{ marginTop: 4 }}>
-            {o.receipt.mark
-              ? <a className="adm-pill ok" href={o.receipt.url} target="_blank" rel="noreferrer">🧾 {o.receipt.series}{o.receipt.num} · ΜΑΡΚ {o.receipt.mark}{o.receipt.staging ? " (δοκιμή)" : ""}</a>
-              : o.receipt.pending ? <span className="adm-pill warn">🧾 Σε αναμονή ΑΑΔΕ</span>
-              : <span className="adm-pill bad" title={o.receipt.error}>🧾 Απόδειξη: {o.receipt.error}</span>}
-          </div>
-        )}
-        {o.method === "delivery" && o.courier && (
-          <div style={{ marginTop: 4 }}>
-            {o.courier.sent_at
-              ? <span className="adm-pill ok">🛵 Στο DeliveryMan · {hhmm(o.courier.sent_at)}</span>
-              : <span className="adm-pill bad" title={o.courier.error}>DeliveryMan: {o.courier.error}</span>}
-          </div>
-        )}
-      </div>
-      <div className="adm-row" style={{ justifyContent: "space-between", marginTop: 8 }}>
-        <b style={{ fontFamily: "var(--font-head)", fontSize: 18 }}>{eur(o.total_cents)}</b>
-        {o.eta_min && o.status !== "new" && <span style={{ fontSize: 12.5, color: "var(--a-mute)" }}>~{o.eta_min}′ από αποδοχή</span>}
-      </div>
-      <div className="adm-row" style={{ marginTop: 10, gap: 6 }}>
-        {o.status === "new" && (
-          <select className="adm-in" style={{ width: 92, padding: "7px 8px" }} value={eta} onChange={(e) => setEta(Number(e.target.value))} title="Χρόνος">
-            {[10, 15, 20, 25, 30, 40, 45, 50, 60, 75, 90].map((m) => <option key={m} value={m}>{m}′</option>)}
-          </select>
-        )}
-        {next && <button className="adm-btn sm" style={{ flex: 1 }} onClick={() => act(o, { action: "status", status: next, ...(o.status === "new" ? { eta_min: eta } : {}) }, `#${o.code}: ${LABEL[next]}`)}>{BTN[next]}</button>}
-        {o.method === "delivery" && cfg.deliveryman && !(o.courier && o.courier.sent_at) && !["new", "done", "cancelled"].includes(o.status) && (
-          <button className="adm-btn ghost sm" title="Αποστολή στο DeliveryMan" onClick={() => sendCourier(o, act)}>🛵 DeliveryMan</button>
-        )}
-        {cfg.wrapp && !(o.receipt && (o.receipt.mark || o.receipt.pending)) && o.status !== "new" && (o.payment === "cash" || o.paid) && (
-          <button className="adm-btn ghost sm" title="Έκδοση απόδειξης λιανικής" onClick={() => { if (window.confirm(`Έκδοση απόδειξης για #${o.code} (${eur(o.total_cents)}, ${o.payment === "card" ? "κάρτα" : "μετρητά"});`)) act(o, { action: "receipt" }, `🧾 Απόδειξη #${o.code}`); }}>🧾 Απόδειξη</button>
-        )}
-        <button className="adm-btn ghost icon" title={o.printed_at ? "Ξανά εκτύπωση" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button>
-        <button className="adm-btn ghost sm" title="PDF: φόρμα παραγγελίας (και απόδειξη, αν έχει εκδοθεί) — διάλεξε «Αποθήκευση ως PDF»" onClick={() => pdf(o)}>📄 PDF</button>
-        {open && <button className="adm-btn danger sm" onClick={() => { const r = window.prompt(`Ακύρωση #${o.code}; Λόγος (προαιρετικό):${o.payment === "card" && o.paid ? "\n\nΠΡΟΣΟΧΗ: πληρώθηκε με κάρτα — η επιστροφή χρημάτων γίνεται από το Viva." : ""}`); if (r !== null) act(o, { action: "status", status: "cancelled", reason: r }, `#${o.code} ακυρώθηκε`); }}>Ακύρωση</button>}
-        {!open && <button className="adm-btn ghost icon" title="Περισσότερα" onClick={toggle}>⋯</button>}
+        {canReceipt && <button className="ob-b teal" onClick={() => { if (window.confirm(`Έκδοση απόδειξης για #${o.code} (${eur(o.total_cents)}, ${o.payment === "card" ? "κάρτα" : "μετρητά"});`)) act(o, { action: "receipt" }, `🧾 Απόδειξη #${o.code}`); }}>🧾 Έκδοση απόδειξης</button>}
+        <button className="ob-b slate" onClick={() => print(o)}>🖨 {o.printed_at ? "Επανεκτύπωση" : "Εκτύπωση"}</button>
+        <button className="ob-b red" onClick={() => { const r = window.prompt(`Ακύρωση #${o.code}; Λόγος (προαιρετικό):${o.payment === "card" && o.paid ? "\n\nΠΡΟΣΟΧΗ: πληρώθηκε με κάρτα — η επιστροφή χρημάτων γίνεται από το Viva." : ""}`); if (r !== null) act(o, { action: "status", status: "cancelled", reason: r }, `#${o.code} ακυρώθηκε`); }}>Ακύρωση</button>
       </div>
     </div>
   );
