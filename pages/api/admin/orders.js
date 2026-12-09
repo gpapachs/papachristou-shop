@@ -7,6 +7,8 @@ import { issueVivaReceipt, vivaFiscalReady } from "../../../lib/vivafiscal";
 // Είναι έτοιμος ο πάροχος αποδείξεων που έχει επιλεγεί;
 const receiptReady = (cfg) => (cfg.receipt_provider === "viva" ? vivaFiscalReady(cfg) : wrappConfigured() && !!cfg.wrapp_book_id);
 import { getMenu } from "../../../lib/store";
+import { addDemo } from "../../../lib/demoReceipts";
+import { wrappCall, WRAPP_LICENSE } from "../../../lib/wrapp";
 import { runRetention } from "../../../lib/retention";
 
 async function productCats() {
@@ -66,8 +68,29 @@ export default async function handler(req, res) {
         const order = { id: code + "-demo", code, payment: b.payment === "card" ? "card" : "cash", paid: true, items, delivery_fee_cents: fee };
         try {
           const rec = await issueReceipt(order, { ...cfg, wrapp_email_customer: false }, await productCats());
+          const total_cents = items.reduce((a, x) => a + x.total_cents, 0) + fee;
+          await addDemo({ id: rec.invoice_id || code, created_at: new Date().toISOString(), order: { ...order, method: fee ? "delivery" : "pickup", total_cents, name: "ΔΟΚΙΜΗ", notes: "[ΔΟΚΙΜΗ] Wrapp demo" }, receipt: rec }).catch(() => {});
           return res.status(200).json({ ok: true, order, receipt: rec });
         } catch (e) { return res.status(400).json({ error: e.message }); }
+      }
+      if (b.action === "wrapp_demo_fetch") {
+        // Ανάκτηση ήδη εκδομένων δοκιμαστικών αποδείξεων από το demo της Wrapp και καταχώρηση στη λίστα
+        if (!wrappIsStaging()) return res.status(400).json({ error: "Μόνο σε demo (staging)." });
+        const out = [];
+        for (const id of [].concat(b.invoice_ids || []).slice(0, 10)) {
+          try {
+            const j0 = await wrappCall(`/invoices/${encodeURIComponent(id)}`);
+            const j = (j0 && j0.data && j0.data.attributes) ? { id: j0.data.id, ...j0.data.attributes } : j0;
+            const ls = (j.invoice_lines || j.lines || []).map((l) => ({ name: l.name, qty: Number(l.quantity), unit: Math.round((Number(l.subtotal) / Number(l.quantity)) * 100), total: Math.round(Number(l.subtotal) * 100), vat: Number(l.vat_rate), net: Math.round(Number(l.net_total_price) * 100), vat_amt: Math.round(Number(l.vat_total) * 100), cls: l.classification_category, ctype: l.classification_type }));
+            const rec = { provider: "wrapp", invoice_id: j.id || id, mark: j.my_data_mark, uid: j.my_data_uid, qr_url: j.my_data_qr_url, series: j.series, num: j.num, auth: j.authentication_code || null, license: WRAPP_LICENSE, url: j.wrapp_invoice_url, issued_at: j.issued_at_datetime || j.created_at, total: Number(j.total_amount), staging: true, lines: ls };
+            const fee = ls.filter((l) => /αποστολ/i.test(l.name)).reduce((a, l) => a + l.total, 0);
+            const code = String(j.notes || "").match(/#(\S+)/)?.[1] || ("W" + (j.num || ""));
+            const payment = Number(j.payment_method_type) === 3 || (j.payment_methods || []).some((p) => Number(p.type || p.payment_method_type) === 3) ? "card" : "cash";
+            await addDemo({ id: rec.invoice_id, created_at: rec.issued_at || new Date().toISOString(), order: { id: rec.invoice_id, code, payment, paid: true, method: fee ? "delivery" : "pickup", delivery_fee_cents: fee, total_cents: Math.round(rec.total * 100), items: [], name: "ΔΟΚΙΜΗ", notes: "[ΔΟΚΙΜΗ] Wrapp demo" }, receipt: rec });
+            out.push({ id, ok: true, series: rec.series, num: rec.num, mark: rec.mark, lines: ls.length, payment, keys: Object.keys(j).slice(0, 40) });
+          } catch (e) { out.push({ id, error: e.message }); }
+        }
+        return res.status(200).json({ ok: true, out });
       }
       const o = await getOrder({ id: b.id });
       if (!o) return res.status(404).json({ error: "Δεν βρέθηκε." });

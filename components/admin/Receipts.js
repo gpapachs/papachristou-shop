@@ -130,6 +130,31 @@ export default function Receipts() {
 
       {err && <p style={{ color: "var(--a-bad)" }}>Δεν φορτώθηκαν οι αποδείξεις: {err}</p>}
       {!d && !err && <p style={{ color: "var(--a-mute)" }}>Φόρτωση…</p>}
+      {d && (d.demo || []).length > 0 && (
+        <section className="sl-rep">
+          <header className="sl-rep-h"><span className="sl-rep-i"><Icon name="receipt" size={20} /></span><div><h3>Δοκιμαστικές αποδείξεις (Wrapp demo)</h3><small>Χωρίς φορολογική ισχύ — για έλεγχο από τον λογιστή</small></div></header>
+          <div className="sl-tw">
+            <table className="sl-t">
+              <thead><tr><th>Ημ/νία</th><th>Απόδειξη</th><th className="c">Πληρωμή</th><th>ΜΑΡΚ</th><th className="r tot">Ποσό</th><th className="c">Ενέργειες</th></tr></thead>
+              <tbody>
+                {d.demo.map((r) => (
+                  <tr key={r.id}>
+                    <td style={{ whiteSpace: "nowrap" }}>{dt(r.created_at)}</td>
+                    <td><span className="adm-pill ok">{r.series} {r.num} · δοκιμή</span><div style={{ fontSize: 12, color: "var(--a-mute)" }}>{r.method === "delivery" ? "με έξοδα αποστολής" : "χωρίς αποστολή"}</div></td>
+                    <td className="c">{r.payment === "card" ? "Κάρτα" : "Μετρητά"}</td>
+                    <td style={{ fontVariantNumeric: "tabular-nums", fontSize: 13 }}>{r.mark || "—"}</td>
+                    <td className="r tot"><b>{eur(r.total_cents)}</b></td>
+                    <td className="c" style={{ whiteSpace: "nowrap" }}>
+                      <button className="adm-btn sm" onClick={() => { const w = window.open(`/admin/print?demo=${encodeURIComponent(r.id)}`, "_blank", "width=440,height=820"); if (!w) toast("Ο browser μπλόκαρε το παράθυρο.", "bad"); }}>👁 Προβολή</button>{" "}
+                      <button className="adm-btn ghost sm" title="Εκτύπωση / αποθήκευση PDF" onClick={() => { const w = window.open(`/admin/print?demo=${encodeURIComponent(r.id)}&auto=1`, "_blank", "width=440,height=820"); if (!w) toast("Ο browser μπλόκαρε το παράθυρο.", "bad"); }}>🖨 PDF</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {d && (
         <section className="sl-rep">
           <header className="sl-rep-h"><span className="sl-rep-i"><Icon name="receipt" size={20} /></span><div><h3>Αποδείξεις online παραγγελιών</h3><small>{rows.length} εγγραφές</small></div></header>

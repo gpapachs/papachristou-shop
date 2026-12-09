@@ -1,5 +1,6 @@
 import { isAuthed } from "../../../lib/auth";
 import { listOrders } from "../../../lib/orders";
+import { listDemo } from "../../../lib/demoReceipts";
 
 // Λίστα αποδείξεων των online παραγγελιών για διάστημα [from, to).
 // Επιστρέφει όλες τις μη ακυρωμένες παραγγελίες της περιόδου με την κατάσταση της απόδειξής τους.
@@ -25,7 +26,8 @@ export default async function handler(req, res) {
         };
       });
     res.setHeader("Cache-Control", "no-store");
-    return res.status(200).json({ from: from.toISOString(), to: to.toISOString(), rows });
+    const demo = (await listDemo().catch(() => [])).map((d) => ({ id: d.id, created_at: d.created_at, code: d.order.code, payment: d.order.payment, method: d.order.method, total_cents: d.order.total_cents, series: d.receipt.series, num: d.receipt.num, mark: d.receipt.mark, url: d.receipt.url }));
+    return res.status(200).json({ from: from.toISOString(), to: to.toISOString(), rows, demo });
   } catch (e) {
     return res.status(500).json({ error: e.message });
   }

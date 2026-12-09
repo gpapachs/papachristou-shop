@@ -5,6 +5,7 @@ import { getOrder, getOrderSettings } from "../../lib/orders";
 import { getMenu } from "../../lib/store";
 import { SHOP } from "../../lib/site";
 import { WRAPP_LICENSE } from "../../lib/wrapp";
+import { getDemo } from "../../lib/demoReceipts";
 
 // Εκτύπωση για θερμικό 80 mm σε ΔΥΟ χωριστά χαρτιά (ο εκτυπωτής κόβει ανάμεσα):
 //   1) Δελτίο παραγγελίας (κουζίνα / διανομέας) — δεν είναι απόδειξη
@@ -12,7 +13,8 @@ import { WRAPP_LICENSE } from "../../lib/wrapp";
 // ?only=order ή ?only=receipt για ένα από τα δύο.
 export async function getServerSideProps({ req, query }) {
   if (!isAuthed(req)) return { redirect: { destination: "/admin", permanent: false } };
-  const o = await getOrder({ id: String(query.id || "") });
+  const demo = query.demo ? await getDemo(String(query.demo)) : null;
+  const o = demo ? { ...demo.order, created_at: demo.created_at, receipt: demo.receipt } : await getOrder({ id: String(query.id || "") });
   if (!o) return { notFound: true };
   const cfg = await getOrderSettings();
   const rc = o.receipt && o.receipt.mark ? o.receipt : null;
@@ -30,7 +32,7 @@ export async function getServerSideProps({ req, query }) {
     brand: cfg.biz_brand, tagline: cfg.biz_tagline, name: cfg.biz_name, activity: cfg.biz_activity,
     address: cfg.biz_address, doy: cfg.biz_doy, phone: cfg.biz_phone, afm: cfg.afm,
   };
-  return { props: { o, lines: lines || [], biz, auto: query.auto === "1", copy: String(query.copy || ""), only: String(query.only || "") } };
+  return { props: { o, lines: lines || [], biz, auto: query.auto === "1", copy: String(query.copy || ""), only: demo ? "receipt" : String(query.only || ""), demo: !!demo } };
 }
 
 const eur = (c) => (c / 100).toFixed(2).replace(".", ",") + " €";
@@ -39,7 +41,7 @@ const num = (c) => (c / 100).toFixed(2);
 const up = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 const pad = (n) => String(n).padStart(2, "0");
 
-export default function Print({ o, lines, biz, auto, copy, only }) {
+export default function Print({ o, lines, biz, auto, copy, only, demo }) {
   useEffect(() => {
     if (auto) setTimeout(() => window.print(), 250);
   }, [auto]);
@@ -184,6 +186,14 @@ export default function Print({ o, lines, biz, auto, copy, only }) {
             </div>
             <hr />
             <div className="c">Thank you - Ευχαριστούμε πολύ!</div>
+            {demo && (
+              <div className="meta" style={{ marginTop: 10, borderTop: "1px dashed #000", paddingTop: 6 }}>
+                <div style={{ fontWeight: 700 }}>ΣΤΟΙΧΕΙΑ myDATA (για τον λογιστή — δεν τυπώνονται στην απόδειξη)</div>
+                <div>Τρόπος πληρωμής: {o.payment === "card" ? "POS / e-POS (κάρτα) — κωδ. 3" : "Μετρητά — κωδ. 0"}</div>
+                {lines.map((l, i) => <div key={i}>• {l.name}: ΦΠΑ {l.vat}% · καθαρό {num(l.net)} · ΦΠΑ {num(l.vat_amt)} · {l.cls || "—"} / {l.ctype || "—"}</div>)}
+                {rc.url && <div style={{ wordBreak: "break-all" }}>Wrapp: {rc.url}</div>}
+              </div>
+            )}
             <div className="c" style={{ fontSize: 10.5 }}>Online παραγγελία #{o.code}</div>
           </div>
         );
