@@ -133,7 +133,7 @@ export default function PosSettings() {
                 </div>
               )}
               <div style={{ display: "flex", flexWrap: "wrap", gap: "8px 18px" }}>
-                {[["uppercase", "Κεφαλαία"], ["show_waiter", "Σερβιτόρος"], ["show_round", "Αριθμός γύρου"], ["show_time", "Ώρα"], ["show_date", "Ημερομηνία"], ["show_prices", "Τιμές"], ["separators", "Διαχωριστικές γραμμές"]].map(([k, l]) => (
+                {[["uppercase", "Κεφαλαία"], ["show_waiter", "Σερβιτόρος"], ["show_round", "Αριθμός γύρου"], ["show_time", "Ώρα"], ["show_date", "Ημερομηνία"], ["show_prices", "Τιμές"], ["separators", "Διαχωριστικές γραμμές"], ["group_by_category", "Χωρισμός ανά κατηγορία"]].map(([k, l]) => (
                   <Switch key={k} checked={!!pr[k]} label={l} onChange={(v) => setPr({ ...pr, [k]: v })} />
                 ))}
               </div>

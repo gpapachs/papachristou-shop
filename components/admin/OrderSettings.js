@@ -110,6 +110,7 @@ export default function OrderSettings() {
                 ))}
               </div>
             </details>
+            <Switch checked={!!c.print_by_category} onChange={(v) => set({ print_by_category: v })} label="Εκτύπωση παραγγελίας: είδη χωρισμένα ανά κατηγορία" />
             <Switch checked={!!c.wrapp_auto} onChange={(v) => set({ wrapp_auto: v })} label="Αυτόματη απόδειξη: όταν πατάς «Έφυγε για διανομή» ή «Ολοκληρώθηκε» (παραλαβή)" />
             <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Οι online παραγγελίες ΔΕΝ περνιούνται στο FastOrder, αλλιώς βγαίνει διπλή απόδειξη.</p>
           </div>

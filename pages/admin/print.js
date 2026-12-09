@@ -28,11 +28,22 @@ export async function getServerSideProps({ req, query }) {
     lines = (o.items || []).map((it) => mk(it.name, it.qty || 1, it.total_cents || 0, rateOf(it.id)));
     if (o.delivery_fee_cents > 0) lines.push(mk("Κόστος Διανομής", 1, o.delivery_fee_cents, Number(cfg.vat_fee ?? 24)));
   }
+  // Ομαδοποίηση ειδών ανά κατηγορία στο δελτίο παραγγελίας (ρύθμιση print_by_category)
+  let groups = null;
+  if (cfg.print_by_category) {
+    const menu = await getMenu();
+    const catOf = {}; (menu.products || []).forEach((p) => (catOf[p.id] = p.categoryId));
+    const cats = menu.categories || [];
+    const order = (id) => { const i = cats.findIndex((c) => c.id === id); return i < 0 ? 999 : i; };
+    const m = new Map();
+    (o.items || []).forEach((it, i) => { const c = catOf[it.id] || "_"; if (!m.has(c)) m.set(c, []); m.get(c).push(i); });
+    groups = [...m.entries()].sort((a, b) => order(a[0]) - order(b[0])).map(([c, idx]) => ({ name: (cats.find((x) => x.id === c) || { name: "Λοιπά" }).name, idx }));
+  }
   const biz = {
     brand: cfg.biz_brand, tagline: cfg.biz_tagline, name: cfg.biz_name, activity: cfg.biz_activity,
     address: cfg.biz_address, doy: cfg.biz_doy, phone: cfg.biz_phone, afm: cfg.afm,
   };
-  return { props: { o, lines: lines || [], biz, auto: query.auto === "1", copy: String(query.copy || ""), only: demo ? "receipt" : String(query.only || ""), demo: !!demo, pdf: query.pdf === "1" } };
+  return { props: { o, lines: lines || [], biz, auto: query.auto === "1", copy: String(query.copy || ""), only: demo ? "receipt" : String(query.only || ""), demo: !!demo, pdf: query.pdf === "1", groups } };
 }
 
 // όνομα αρχείου όταν γίνεται «Αποθήκευση ως PDF» (ο browser χρησιμοποιεί τον τίτλο της σελίδας)
@@ -49,7 +60,7 @@ const num = (c) => (c / 100).toFixed(2);
 const up = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
 const pad = (n) => String(n).padStart(2, "0");
 
-export default function Print({ o, lines, biz, auto, copy, only, demo, pdf }) {
+export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, groups }) {
   useEffect(() => {
     if (auto) setTimeout(() => window.print(), 250);
   }, [auto]);
@@ -79,6 +90,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf }) {
         .tk .kv { display: grid; grid-template-columns: 82px 1fr; gap: 1px 6px; font-size: 14px; }
         .tk .kv b { font-weight: 800; }
         .tk .n { font-size: 12.5px; font-style: italic; }
+        .tk td.grp { font-weight: 800; font-size: 13px; letter-spacing: .5px; border-bottom: 1px solid #000; padding: 6px 0 2px; }
         /* φορολογική απόδειξη: μονοδιάστατη γραμματοσειρά όπως στο ταμείο */
         .rc { font: 12px/1.35 "Courier New", Courier, monospace; }
         .rc .brand { font: 800 21px/1.1 Georgia, "Times New Roman", serif; letter-spacing: 1px; }
@@ -122,8 +134,13 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf }) {
           </div>
           <hr />
           <table><tbody>
-            {o.items.map((l, i) => (
-              <tr key={i}><td className="q">{l.qty}</td><td style={{ fontWeight: 700 }}>{up(l.name)}{l.note ? <div style={{ fontSize: 14, fontWeight: 800, marginTop: 1 }}>** {up(l.note)}</div> : null}</td><td className="p">{eur(l.total_cents)}</td></tr>
+            {(groups || [{ name: null, idx: o.items.map((_, i) => i) }]).map((g, gi) => (
+              <Fragment key={gi}>
+                {g.name && <tr><td colSpan={3} className="grp">{up(g.name)}</td></tr>}
+                {g.idx.map((i) => { const l = o.items[i]; return (
+                  <tr key={i}><td className="q">{l.qty}</td><td style={{ fontWeight: 700 }}>{up(l.name)}{l.note ? <div style={{ fontSize: 14, fontWeight: 800, marginTop: 1 }}>** {up(l.note)}</div> : null}</td><td className="p">{eur(l.total_cents)}</td></tr>
+                ); })}
+              </Fragment>
             ))}
             {o.delivery_fee_cents > 0 && <tr><td className="q" /><td>Κόστος διανομής</td><td className="p">{eur(o.delivery_fee_cents)}</td></tr>}
           </tbody></table>
