@@ -36,7 +36,7 @@ module.exports = {
       source: "/sw.js",
       headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }, { key: "Service-Worker-Allowed", value: "/" }],
     }, {
-      source: "/:file(manifest|admin|pos|tameio).webmanifest",
+      source: "/:file(manifest|admin|pos|tameio|online).webmanifest",
       headers: [{ key: "Content-Type", value: "application/manifest+json" }, { key: "Cache-Control", value: "public, max-age=3600" }],
     }];
   },
@@ -49,6 +49,8 @@ module.exports = {
         { source: "/", has: [{ type: "host", value: "admin.psitopoleiopapachristou.gr" }], destination: "/admin" },
         // pos.psitopoleiopapachristou.gr → οθόνη σερβιτόρου (ξεχωριστή εφαρμογή)
         { source: "/", has: [{ type: "host", value: "pos.psitopoleiopapachristou.gr" }], destination: "/pos" },
+        // online.psitopoleiopapachristou.gr → εφαρμογή «Online παραγγελίες» (οθόνη παραγγελιών + διαθεσιμότητα)
+        { source: "/", has: [{ type: "host", value: "online.psitopoleiopapachristou.gr" }], destination: "/online" },
         { source: "/", has: host, destination: "/esoda/index.html" },
         { source: "/:path((?!esoda/|api/).*)", has: host, destination: "/esoda/:path" },
       ],

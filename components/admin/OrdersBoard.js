@@ -218,12 +218,12 @@ export default function OrdersBoard({ onNew }) {
                   <td><span className={"ob-badge " + (o.status === "cancelled" ? "cancelled" : "done")}>{LABEL[o.status]}</span>{o.refund && o.refund.viva ? <span className="ob-mt del" style={{ marginLeft: 6 }}>↩ επιστροφή</span> : null}{o.refund && o.refund.credit && !o.refund.credit.mark ? <button className="ob-mini" style={{ marginLeft: 6 }} title={o.refund.credit.error} onClick={() => act(o, { action: "credit" }, `🧾 Πιστωτικό #${o.code}`)}>Πιστωτικό ξανά</button> : null}</td>
                   <td className="r"><b>{eur(o.total_cents)}</b></td>
                   <td className="r" style={{ whiteSpace: "nowrap" }}>
-                    <button className="ob-ic" title={o.printed_at ? "Ξανά εκτύπωση (αντίγραφο)" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button>
-                    <button className="ob-ic" title="PDF" onClick={() => pdf(o)}>📄</button>
-                    {o.payment === "card" && o.paid && !(o.refund && o.refund.viva) && d.cfg.viva_refund && <button className="ob-mini" title="Επιστροφή χρημάτων στην κάρτα" onClick={() => {
+                    <button className="ob-tb" title={o.printed_at ? "Ξανά εκτύπωση (αντίγραφο)" : "Εκτύπωση"} onClick={() => print(o)}>🖨 Εκτύπωση</button>
+                    <button className="ob-tb" title="PDF — διάλεξε «Αποθήκευση ως PDF»" onClick={() => pdf(o)}>📄 PDF</button>
+                    {o.payment === "card" && o.paid && !(o.refund && o.refund.viva) && d.cfg.viva_refund && <button className="ob-tb red" title="Επιστροφή χρημάτων στην κάρτα" onClick={() => {
                       const credit = o.receipt && o.receipt.mark ? ` και πιστωτικό για την απόδειξη ${o.receipt.series} ${o.receipt.num}` : "";
                       if (window.confirm(`ΕΠΙΣΤΡΟΦΗ ${eur(o.total_cents)} στην κάρτα για την #${o.code}${credit};`)) act(o, { action: "refund", reason: "Επιστροφή" }, `↩ #${o.code}: επιστράφηκαν ${eur(o.total_cents)}`);
-                    }} style={{ marginLeft: 6, background: "#fde8e8", borderColor: "#f5b5b5", color: "#b42318", fontWeight: 700 }}>↩ Επιστροφή χρημάτων</button>}
+                    }}>↩ Επιστροφή χρημάτων</button>}
                   </td>
                 </tr>
               ))}
@@ -238,7 +238,7 @@ export default function OrdersBoard({ onNew }) {
 // Ακύρωση: για πληρωμένη κάρτα προσφέρει επιστροφή χρημάτων (Viva) + πιστωτικό 11.4 αν υπάρχει απόδειξη
 function cancelOrder(o, act, cfg) {
   const paidCard = o.payment === "card" && o.paid && !(o.refund && o.refund.viva);
-  const r = window.prompt(`Ακύρωση #${o.code}; Λόγος (προαιρετικό):`);
+  const r = window.prompt(`${o.status === "new" ? "Απόρριψη" : "Ακύρωση"} #${o.code}; Λόγος (προαιρετικό, π.χ. «δεν προλαβαίνουμε»):`);
   if (r === null) return;
   if (paidCard && cfg.viva_refund) {
     const card = o.receipt && o.receipt.pay && o.receipt.pay.card ? ` ****${o.receipt.pay.card}` : "";
@@ -318,7 +318,7 @@ function OrderCard({ o, act, print, pdf, open, toggle, cfg }) {
       <div className="ob-total">
         <b>{eur(o.total_cents)}</b>
         {o.eta_min && o.status !== "new" ? <small>~{o.eta_min}′ από αποδοχή</small> : <span />}
-        <span><button className="ob-ic" title={o.printed_at ? "Ξανά εκτύπωση" : "Εκτύπωση"} onClick={() => print(o)}>🖨</button><button className="ob-ic" title="PDF: φόρμα παραγγελίας (και απόδειξη) — διάλεξε «Αποθήκευση ως PDF»" onClick={() => pdf(o)}>📄</button></span>
+        <button className="ob-tb" title="PDF: φόρμα παραγγελίας (και απόδειξη) — διάλεξε «Αποθήκευση ως PDF»" onClick={() => pdf(o)}>📄 PDF</button>
       </div>
       <div className="ob-acts">
         {canCourier && <button className="ob-b light" onClick={() => sendCourier(o, act)}>🛵 Ανάθεση σε DeliveryMan</button>}
@@ -334,7 +334,7 @@ function OrderCard({ o, act, print, pdf, open, toggle, cfg }) {
         )}
         {canReceipt && <button className="ob-b teal" onClick={() => { if (window.confirm(`Έκδοση απόδειξης για #${o.code} (${eur(o.total_cents)}, ${o.payment === "card" ? "κάρτα" : "μετρητά"});`)) act(o, { action: "receipt" }, `🧾 Απόδειξη #${o.code}`); }}>🧾 Έκδοση απόδειξης</button>}
         <button className="ob-b slate" onClick={() => print(o)}>🖨 {o.printed_at ? "Επανεκτύπωση" : "Εκτύπωση"}</button>
-        <button className="ob-b red" onClick={() => cancelOrder(o, act, cfg)}>{o.payment === "card" && o.paid && cfg.viva_refund ? "Ακύρωση + επιστροφή χρημάτων" : "Ακύρωση"}</button>
+        <button className="ob-b red" onClick={() => cancelOrder(o, act, cfg)}>{(o.status === "new" ? "Απόρριψη" : "Ακύρωση") + (o.payment === "card" && o.paid && cfg.viva_refund ? " + επιστροφή χρημάτων" : "")}</button>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import Head from "next/head";
 import { Fragment, useEffect } from "react";
-import { isAuthed } from "../../lib/auth";
+import { isOrdersAuthed } from "../../lib/auth";
 import { getOrder, getOrderSettings } from "../../lib/orders";
 import { getMenu } from "../../lib/store";
 import { SHOP } from "../../lib/site";
@@ -12,7 +12,7 @@ import { getDemo } from "../../lib/demoReceipts";
 //   2) Φορολογική απόδειξη (μόνο αν έχει εκδοθεί) — με τα στοιχεία που τυπώνει και το ταμείο
 // ?only=order ή ?only=receipt για ένα από τα δύο.
 export async function getServerSideProps({ req, query }) {
-  if (!isAuthed(req)) return { redirect: { destination: "/admin", permanent: false } };
+  if (!isOrdersAuthed(req)) return { redirect: { destination: "/", permanent: false } };
   const demo = query.demo ? await getDemo(String(query.demo)) : null;
   const o = demo ? { ...demo.order, created_at: demo.created_at, receipt: demo.receipt } : await getOrder({ id: String(query.id || "") });
   if (!o) return { notFound: true };

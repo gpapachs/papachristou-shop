@@ -3,24 +3,26 @@ import { Switch, Icon, toast } from "./ui";
 
 // Γρήγορη διαθεσιμότητα για τις online παραγγελίες (π.χ. «τελείωσε το πρόβειο»).
 // «Online» = μπορεί να παραγγελθεί από το site · «Κατάλογος» = φαίνεται διαθέσιμο και στον κατάλογο τραπεζιού.
-export default function OrderAvailability() {
+export default function OrderAvailability({ endpoint }) {
+  const lim = !!endpoint; // εφαρμογή «Online παραγγελίες»: στέλνει μόνο αλλαγές διαθεσιμότητας
+  const url = endpoint || "/api/admin/menu";
   const [data, setData] = useState(null);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { fetch("/api/admin/menu").then((r) => r.json()).then(setData).catch(() => toast("Δεν φορτώθηκαν τα προϊόντα", "bad")); }, []);
+  useEffect(() => { fetch(url).then((r) => r.json()).then(setData).catch(() => toast("Δεν φορτώθηκαν τα προϊόντα", "bad")); }, []);
   if (!data) return <p style={{ opacity: 0.6 }}>Φόρτωση προϊόντων…</p>;
 
-  async function save(next, msg) {
+  async function save(next, msg, ops) {
     setData(next); setBusy(true);
     try {
-      const r = await fetch("/api/admin/menu", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(next) });
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(lim ? { ops } : next) });
       if (!r.ok) throw new Error();
       if (msg) toast(msg);
     } catch { toast("Απέτυχε η αποθήκευση", "bad"); }
     setBusy(false);
   }
-  const edit = (id, patch, msg) => save({ ...data, products: data.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) }, msg);
+  const edit = (id, patch, msg) => save({ ...data, products: data.products.map((p) => (p.id === id ? { ...p, ...patch } : p)) }, msg, [{ id, patch }]);
   const norm = (x) => (x || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const term = norm(q.trim());
   const offCount = data.products.filter((p) => !p.available || p.orderOff).length;
@@ -34,7 +36,7 @@ export default function OrderAvailability() {
         </div>
         <span className={"adm-pill " + (offCount ? "bad" : "ok")}>{offCount ? `${offCount} μη διαθέσιμα` : "Όλα διαθέσιμα"}</span>
         {offCount > 0 && (
-          <button className="adm-btn ghost sm" disabled={busy} onClick={() => { if (window.confirm("Να γίνουν ΟΛΑ τα προϊόντα διαθέσιμα (online και κατάλογος);")) save({ ...data, products: data.products.map((p) => ({ ...p, available: true, orderOff: false })) }, "✓ Όλα διαθέσιμα"); }}>Όλα διαθέσιμα</button>
+          <button className="adm-btn ghost sm" disabled={busy} onClick={() => { if (window.confirm("Να γίνουν ΟΛΑ τα προϊόντα διαθέσιμα (online και κατάλογος);")) save({ ...data, products: data.products.map((p) => ({ ...p, available: true, orderOff: false })) }, "✓ Όλα διαθέσιμα", [{ id: "*", patch: { available: true, orderOff: false } }]); }}>Όλα διαθέσιμα</button>
         )}
       </div>
       <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: "-6px 0 0" }}>
@@ -53,7 +55,7 @@ export default function OrderAvailability() {
                   <span style={{ textDecoration: p.available && !p.orderOff ? "none" : "line-through" }}>{p.name}</span>
                 </span>
                 <span style={{ display: "flex", gap: 16, flex: "none", alignItems: "center" }}>
-                  <select className="adm-in adm-only" title="Πού διατίθεται" value={p.only || ""} onChange={(e) => { const v = e.target.value; edit(p.id, { only: v || undefined }, v === "table" ? `«${p.name}»: μόνο τραπέζι` : v === "pack" ? `«${p.name}»: μόνο πακέτο / online` : `«${p.name}»: παντού`); }}
+                  <select className="adm-in adm-only" title="Πού διατίθεται" value={p.only || ""} onChange={(e) => { const v = e.target.value; edit(p.id, { only: v || "" }, v === "table" ? `«${p.name}»: μόνο τραπέζι` : v === "pack" ? `«${p.name}»: μόνο πακέτο / online` : `«${p.name}»: παντού`); }}
                               style={{ width: "auto", padding: "4px 6px", fontSize: 12.5, background: p.only === "table" ? "#e8f0ff" : p.only === "pack" ? "#fff1e0" : undefined, color: p.only ? "#222" : undefined }}>
                               <option value="">Παντού</option><option value="table">🍽 Μόνο τραπέζι</option><option value="pack">🛍 Μόνο πακέτο</option>
                             </select>

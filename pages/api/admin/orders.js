@@ -1,4 +1,4 @@
-import { isAuthed } from "../../../lib/auth";
+import { isAuthed, isOrdersAuthed, ordersUser } from "../../../lib/auth";
 import { listOrders, getOrder, updateOrder, getOrderSettings, saveOrderSettings } from "../../../lib/orders";
 import { sendToDeliveryman, deliverymanConfigured, geocode } from "../../../lib/deliveryman";
 import { issueReceipt, wrappConfigured, wrappIsStaging, issueSiteCredit } from "../../../lib/wrapp";
@@ -57,7 +57,11 @@ async function doReceipt(o0, cfg) {
 
 // Οθόνη παραγγελιών του καταστήματος
 export default async function handler(req, res) {
-  if (!isAuthed(req)) return res.status(401).json({ error: "Μη εξουσιοδοτημένο." });
+  // Πρόσβαση: διαχειριστής ή χρήστης της εφαρμογής «Online παραγγελίες» (μόνο ροή παραγγελιών)
+  if (!isOrdersAuthed(req)) return res.status(401).json({ error: "Μη εξουσιοδοτημένο." });
+  const admin = isAuthed(req);
+  const ADMIN_ONLY = ["wrapp_demo", "wrapp_demo_fetch", "wrapp_demo_remove", "wrapp_demo_credit"];
+  if (!admin && req.method === "POST" && ADMIN_ONLY.includes((req.body || {}).action)) return res.status(403).json({ error: "Μόνο από το διαχειριστικό." });
   try {
     if (req.method === "GET") {
       runRetention().catch((e) => console.error("retention", e.message)); // μία φορά την ημέρα
@@ -142,7 +146,7 @@ export default async function handler(req, res) {
         let viva;
         try { viva = await refundVivaTransaction(o.viva_tx_id, o.total_cents); }
         catch (e) { return res.status(400).json({ error: e.message }); } // τίποτα δεν άλλαξε
-        const refund = { at: new Date().toISOString(), amount_cents: o.total_cents, viva, reason: String(b.reason || "").slice(0, 200) || null };
+        const refund = { at: new Date().toISOString(), amount_cents: o.total_cents, viva, reason: String(b.reason || "").slice(0, 200) || null, by: admin ? "Διαχειριστής" : ordersUser(req) };
         let out = await updateOrder(o.id, { refund, status: "cancelled", cancel_reason: refund.reason || "Επιστροφή χρημάτων" });
         if (o.receipt && o.receipt.mark) {
           try { refund.credit = await issueSiteCredit(o, cfg); } catch (e) { refund.credit = { error: e.message, tried_at: new Date().toISOString() }; }

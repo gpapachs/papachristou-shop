@@ -61,17 +61,18 @@ export default function App({ Component, pageProps }) {
   const isAdmin = router.pathname.startsWith("/admin");
   const isPos = router.pathname === "/pos";
   const isTameio = router.pathname === "/tameio";
+  const isOnline = router.pathname === "/online";
   return (
     <>
       <Head>
-        <link rel="manifest" href={isTameio ? "/tameio.webmanifest" : isPos ? "/pos.webmanifest" : isAdmin ? "/admin.webmanifest" : "/manifest.webmanifest"} key="manifest" />
+        <link rel="manifest" href={isOnline ? "/online.webmanifest" : isTameio ? "/tameio.webmanifest" : isPos ? "/pos.webmanifest" : isAdmin ? "/admin.webmanifest" : "/manifest.webmanifest"} key="manifest" />
         <meta name="theme-color" content={isPos || isTameio ? "#0f1512" : isAdmin ? "#7A4A47" : "#22372A"} key="theme" />
-        <link rel="apple-touch-icon" href={isAdmin ? "/icons/admin-apple-180.png" : "/icons/apple-180.png"} key="apple-icon" />
+        <link rel="apple-touch-icon" href={isAdmin || isOnline ? "/icons/admin-apple-180.png" : "/icons/apple-180.png"} key="apple-icon" />
         <meta name="apple-mobile-web-app-capable" content="yes" key="apple-cap" />
         <meta name="mobile-web-app-capable" content="yes" key="cap" />
         <link rel="icon" type="image/png" href="/icons/favicon-64.png" key="favicon" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" key="apple-bar" />
-        <meta name="apple-mobile-web-app-title" content={isPos ? "POS" : isAdmin ? "Παπαχρ. Admin" : "Παπαχρήστου"} key="apple-title" />
+        <meta name="apple-mobile-web-app-title" content={isOnline ? "Online παραγγ." : isPos ? "POS" : isAdmin ? "Παπαχρ. Admin" : "Παπαχρήστου"} key="apple-title" />
       </Head>
       <style jsx global>{`
         :root { --nf-slab: ${slab.style.fontFamily}; --nf-comm: ${comm.style.fontFamily}; }

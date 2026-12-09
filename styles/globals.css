@@ -1045,3 +1045,18 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 .dv2 .ob-items .draft{color:#b7791f}
 .dv2 .ob-b:disabled{opacity:.5;cursor:default}
 .ob-badge.accepted{background:#8b5cf6}
+/* Εφαρμογή «Online παραγγελίες» */
+.adm.onl{min-height:100vh;background:#f3f5f8}
+.onl-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:8px 16px;background:#fff;border-bottom:1px solid #e7e9ee}
+.onl-bar img{height:38px}
+.onl-bar nav{display:flex;gap:6px;flex:1}
+.onl-bar nav button{display:inline-flex;align-items:center;gap:6px;border:1px solid #e4e7eb;background:#f5f7fa;color:#1f2933;border-radius:10px;padding:8px 14px;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}
+.onl-bar nav button.on{background:#d9534f;border-color:#d9534f;color:#fff}
+.onl-bar nav button i{font-style:normal;background:#fff;color:#d9534f;border-radius:999px;padding:0 7px;font-size:12px;animation:admPulse 1.2s ease-in-out infinite}
+.onl-out{border:1px solid #e4e7eb;background:#fff;border-radius:10px;padding:8px 10px;cursor:pointer;color:#52606d}
+.onl-lock{background:#fff4e5;border-bottom:1px solid #f6d199;color:#8a5a00;text-align:center;padding:10px;font-weight:700;cursor:pointer}
+.onl-main{padding:16px;max-width:1500px;margin:0 auto}
+.ob-tb{display:inline-flex;align-items:center;gap:6px;border:1px solid #d9dde3;background:#fff;color:#1f2933;border-radius:9px;padding:8px 12px;font-size:13.5px;font-weight:700;cursor:pointer;margin-left:6px;font-family:inherit;white-space:nowrap}
+.ob-tb:hover{background:#eef1f5}
+.ob-tb.red{background:#fde8e8;border-color:#f5b5b5;color:#b42318}
+.ob-tb.red:hover{background:#fbd5d5}
