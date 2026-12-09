@@ -7,7 +7,7 @@ import { issueVivaReceipt, vivaFiscalReady } from "../../../lib/vivafiscal";
 // Είναι έτοιμος ο πάροχος αποδείξεων που έχει επιλεγεί;
 const receiptReady = (cfg) => (cfg.receipt_provider === "viva" ? vivaFiscalReady(cfg) : wrappConfigured() && !!cfg.wrapp_book_id);
 import { getMenu } from "../../../lib/store";
-import { addDemo } from "../../../lib/demoReceipts";
+import { addDemo, removeDemo } from "../../../lib/demoReceipts";
 import { wrappCall, WRAPP_LICENSE } from "../../../lib/wrapp";
 import { runRetention } from "../../../lib/retention";
 
@@ -72,6 +72,10 @@ export default async function handler(req, res) {
           await addDemo({ id: rec.invoice_id || code, created_at: new Date().toISOString(), order: { ...order, method: fee ? "delivery" : "pickup", total_cents, name: "ΔΟΚΙΜΗ", notes: "[ΔΟΚΙΜΗ] Wrapp demo" }, receipt: rec }).catch(() => {});
           return res.status(200).json({ ok: true, order, receipt: rec });
         } catch (e) { return res.status(400).json({ error: e.message }); }
+      }
+      if (b.action === "wrapp_demo_remove") {
+        // αφαιρεί μόνο από τη λίστα δοκιμών του διαχειριστικού (όχι από τη Wrapp)
+        return res.status(200).json({ ok: true, left: await removeDemo(b.ids) });
       }
       if (b.action === "wrapp_demo_fetch") {
         // Ανάκτηση ήδη εκδομένων δοκιμαστικών αποδείξεων από το demo της Wrapp και καταχώρηση στη λίστα
