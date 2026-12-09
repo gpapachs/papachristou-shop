@@ -8,7 +8,7 @@ import { issueVivaReceipt, vivaFiscalReady } from "../../../lib/vivafiscal";
 const receiptReady = (cfg) => (cfg.receipt_provider === "viva" ? vivaFiscalReady(cfg) : wrappConfigured() && !!(cfg.wrapp_live ? cfg.wrapp_book_id_live : cfg.wrapp_book_id));
 import { getMenu } from "../../../lib/store";
 import { getVivaTransaction, refundVivaTransaction, vivaRefundReady } from "../../../lib/viva";
-import { addDemo, removeDemo } from "../../../lib/demoReceipts";
+import { addDemo, removeDemo, getDemo } from "../../../lib/demoReceipts";
 import { wrappCall, WRAPP_LICENSE } from "../../../lib/wrapp";
 import { runRetention } from "../../../lib/retention";
 
@@ -100,6 +100,13 @@ export default async function handler(req, res) {
           await addDemo({ id: rec.invoice_id || code, created_at: new Date().toISOString(), order: { ...order, method: fee ? "delivery" : "pickup", total_cents, name: "ΔΟΚΙΜΗ", notes: "[ΔΟΚΙΜΗ] Wrapp demo" }, receipt: rec }).catch(() => {});
           return res.status(200).json({ ok: true, order, receipt: rec });
         } catch (e) { return res.status(400).json({ error: e.message }); }
+      }
+      if (b.action === "wrapp_demo_credit") {
+        // δοκιμή πιστωτικού 11.4 πάνω σε δοκιμαστική απόδειξη του demo
+        const dm = await getDemo(String(b.demo || ""));
+        if (!dm || dm.receipt.live) return res.status(400).json({ error: "Δεν βρέθηκε δοκιμαστική απόδειξη." });
+        try { const cr = await issueSiteCredit({ ...dm.order, receipt: dm.receipt }, await getOrderSettings()); return res.status(200).json({ ok: true, credit: cr }); }
+        catch (e) { return res.status(400).json({ error: e.message }); }
       }
       if (b.action === "wrapp_demo_remove") {
         // αφαιρεί μόνο από τη λίστα δοκιμών του διαχειριστικού (όχι από τη Wrapp)
