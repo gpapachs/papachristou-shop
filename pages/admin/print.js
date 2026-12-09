@@ -77,7 +77,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo }) {
         .rc .tt { font-size: 15px; font-weight: 700; }
         .rc .row { display: flex; justify-content: space-between; gap: 6px; }
         .rc table.ln td { padding: 1px 0; font-size: 9.5px; line-height: 1.25; vertical-align: top; }
-        .rc table.ln td.nm { padding-right: 2px; letter-spacing: -.3px; }
+        .rc table.ln td.nm { padding-right: 2px; letter-spacing: -.3px; overflow-wrap: anywhere; }
         .rc table.ln td.q { text-align: right; white-space: nowrap; width: 34px; padding-right: 2px; letter-spacing: -.3px; }
         .rc table.ln td.v { text-align: right; white-space: nowrap; width: 30px; letter-spacing: -.3px; }
         .rc table.ln td.f { text-align: right; white-space: nowrap; width: 22px; letter-spacing: -.3px; }

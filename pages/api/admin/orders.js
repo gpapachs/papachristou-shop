@@ -17,9 +17,18 @@ async function productCats() {
   (m.products || []).forEach((p) => { map[p.id] = p; });
   return map;
 }
+const isTestOrder = (o) => /^\s*\[?δοκιμη/.test(String(o.notes || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+
 async function doReceipt(o, cfg) {
   try {
     const cats = await productCats();
+    // Δοκιμαστική παραγγελία (σχόλιο που αρχίζει με «ΔΟΚΙΜΗ»): απόδειξη ΠΑΝΤΑ στο demo της Wrapp, ποτέ πραγματική
+    if (isTestOrder(o)) {
+      if (!wrappIsStaging()) throw new Error("Δοκιμαστική παραγγελία: η Wrapp δεν είναι σε demo, δεν εκδίδεται απόδειξη.");
+      const rec = await issueReceipt(o, { ...cfg, wrapp_email_customer: false }, cats);
+      await addDemo({ id: rec.invoice_id || o.id, created_at: new Date().toISOString(), order: { id: o.id, code: o.code, payment: o.payment, paid: o.paid, method: o.method, delivery_fee_cents: o.delivery_fee_cents || 0, total_cents: o.total_cents, items: o.items || [], name: o.name, notes: o.notes }, receipt: rec }).catch(() => {});
+      return await updateOrder(o.id, { receipt: rec });
+    }
     const rec = cfg.receipt_provider === "viva" ? await issueVivaReceipt(o, cfg, cats) : await issueReceipt(o, cfg, cats);
     return await updateOrder(o.id, { receipt: rec });
   } catch (e) {
