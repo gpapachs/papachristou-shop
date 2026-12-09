@@ -1060,3 +1060,5 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 .ob-tb:hover{background:#eef1f5}
 .ob-tb.red{background:#fde8e8;border-color:#f5b5b5;color:#b42318}
 .ob-tb.red:hover{background:#fbd5d5}
+.onl-bar nav{justify-content:flex-start!important;border:none!important;padding:0!important;margin:0!important;background:none!important}
+.onl-bar nav button{margin:0!important}
