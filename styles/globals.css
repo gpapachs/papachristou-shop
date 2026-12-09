@@ -1030,7 +1030,8 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 .ob-tw{overflow-x:auto}
 .ob-t{width:100%;border-collapse:collapse;font-size:13.5px}
 .ob-t th{text-align:left;font-size:12px;color:#7b8794;font-weight:600;padding:8px;border-bottom:1px solid #e7e9ee;background:#f8fafc}
-.ob-t td{padding:8px;border-bottom:1px solid #f0f2f5;color:#1f2933}
+.ob-t td{padding:8px;border-bottom:1px solid #f0f2f5;color:#1f2933;white-space:nowrap}
+.ob-t td:nth-child(3){white-space:normal}
 .ob-t .r{text-align:right}
 .ob-sum{font-size:13.5px;color:#52606d}.ob-sum b{color:#2f9e5b;font-size:16px}
 .ob-mt{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px}
