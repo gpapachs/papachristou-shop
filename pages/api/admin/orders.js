@@ -1,7 +1,7 @@
 import { isAuthed } from "../../../lib/auth";
 import { listOrders, getOrder, updateOrder, getOrderSettings, saveOrderSettings } from "../../../lib/orders";
 import { sendToDeliveryman, deliverymanConfigured, geocode } from "../../../lib/deliveryman";
-import { issueReceipt, wrappConfigured } from "../../../lib/wrapp";
+import { issueReceipt, wrappConfigured, wrappIsStaging } from "../../../lib/wrapp";
 import { issueVivaReceipt, vivaFiscalReady } from "../../../lib/vivafiscal";
 
 // Είναι έτοιμος ο πάροχος αποδείξεων που έχει επιλεγεί;
@@ -51,6 +51,23 @@ export default async function handler(req, res) {
         if (b.action === "enable") { cfg.enabled = !!b.on; cfg.paused_until = null; }
         await saveOrderSettings(cfg);
         return res.status(200).json({ ok: true });
+      }
+      if (b.action === "wrapp_demo") {
+        // Δοκιμαστική απόδειξη ΜΟΝΟ στο demo (staging) της Wrapp — χωρίς πραγματική παραγγελία, κουζίνα ή χρέωση κάρτας
+        if (!wrappIsStaging()) return res.status(400).json({ error: "Επιτρέπεται μόνο όταν η Wrapp είναι σε demo (staging)." });
+        const cfg = await getOrderSettings();
+        const m = await getMenu();
+        const prods = (m.products || []).filter((p) => (p.priceDeliveryCents || 0) > 0 && p.only !== "table");
+        const pick = (b.ids && b.ids.length ? b.ids.map((id) => prods.find((p) => p.id === id)).filter(Boolean) : prods.slice(0, 3));
+        if (!pick.length) return res.status(400).json({ error: "Δεν βρέθηκαν προϊόντα." });
+        const items = pick.map((p, i) => { const qty = i === 0 ? 2 : 1; return { id: p.id, name: p.name, qty, unit_cents: p.priceDeliveryCents, total_cents: p.priceDeliveryCents * qty }; });
+        const fee = b.payment === "card" ? 150 : 0;
+        const code = "TEST" + String(Date.now()).slice(-5);
+        const order = { id: code + "-demo", code, payment: b.payment === "card" ? "card" : "cash", paid: true, items, delivery_fee_cents: fee };
+        try {
+          const rec = await issueReceipt(order, { ...cfg, wrapp_email_customer: false }, await productCats());
+          return res.status(200).json({ ok: true, order, receipt: rec });
+        } catch (e) { return res.status(400).json({ error: e.message }); }
       }
       const o = await getOrder({ id: b.id });
       if (!o) return res.status(404).json({ error: "Δεν βρέθηκε." });
