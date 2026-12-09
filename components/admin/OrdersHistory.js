@@ -76,7 +76,7 @@ export default function OrdersHistory() {
   return (
     <div className="ob">
       <header className="ob-head">
-        <div><h2><span className="ob-hi"><Icon name="clock" size={18} /></span>Ιστορικό παραγγελιών</h2><small>Αναζήτηση σε όλες τις online παραγγελίες</small></div>
+        <div><h2><span className="ob-hi"><Icon name="clock" size={18} /></span>Ιστορικό παραγγελιών</h2><small style={{ textTransform: "none" }}>Αναζήτηση σε όλες τις online παραγγελίες</small></div>
         <div className="ob-tools"><button className="ob-tb" onClick={csv} disabled={!rows.length}>⬇ Excel (CSV)</button></div>
       </header>
 
