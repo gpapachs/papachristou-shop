@@ -100,7 +100,10 @@ export default function Admin() {
   const [ordTab, setOrdTab] = useState("board");
   const [q, setQ] = useState("");
   const [openCats, setOpenCats] = useState({});
-  const [details, setDetails] = useState(false);
+  const [details, setDetailsRaw] = useState(false);
+  // θυμάται την επιλογή «Σημειώσεις & αγγλικά» σε αυτή τη συσκευή
+  useEffect(() => { try { if (localStorage.getItem("adm_menu_details") === "1") setDetailsRaw(true); } catch {} }, []);
+  const setDetails = (v) => { setDetailsRaw(v); try { localStorage.setItem("adm_menu_details", v ? "1" : "0"); } catch {} };
   const [ordCfg, setOrdCfg] = useState(null);
   const [cardId, setCardId] = useState(null);
   const fileInputs = useRef({});
