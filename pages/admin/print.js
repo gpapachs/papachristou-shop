@@ -76,11 +76,11 @@ export default function Print({ o, lines, biz, auto, copy, only, demo }) {
         .rc .tag { font-size: 10px; letter-spacing: 1px; }
         .rc .tt { font-size: 15px; font-weight: 700; }
         .rc .row { display: flex; justify-content: space-between; gap: 6px; }
-        .rc table.ln td { padding: 1px 0; font-size: 10.5px; line-height: 1.25; vertical-align: top; }
-        .rc table.ln td.nm { padding-right: 3px; }
-        .rc table.ln td.q { text-align: right; white-space: nowrap; width: 44px; padding-right: 3px; }
-        .rc table.ln td.v { text-align: right; white-space: nowrap; width: 44px; }
-        .rc table.ln td.f { text-align: right; white-space: nowrap; width: 28px; }
+        .rc table.ln td { padding: 1px 0; font-size: 10px; line-height: 1.25; vertical-align: top; }
+        .rc table.ln td.nm { padding-right: 2px; letter-spacing: -.3px; }
+        .rc table.ln td.q { text-align: right; white-space: nowrap; width: 40px; padding-right: 2px; letter-spacing: -.2px; }
+        .rc table.ln td.v { text-align: right; white-space: nowrap; width: 36px; }
+        .rc table.ln td.f { text-align: right; white-space: nowrap; width: 26px; }
         .rc table.ln th { font-weight: 400; text-align: left; font-size: 10px; padding-bottom: 2px; }
         .rc table.ln th.q, .rc table.ln th.v, .rc table.ln th.f { text-align: right; }
         .rc table.vt td, .rc table.vt th { text-align: right; font-size: 12px; padding: 0; font-weight: 400; }
@@ -154,10 +154,10 @@ export default function Print({ o, lines, biz, auto, copy, only, demo }) {
             <div className="row"><span>ΗΜΕΡ.:{date}</span><span>ΩΡΑ.:{time}</span></div>
             <hr />
             <table className="ln">
-              <thead><tr><th>ΠΕΡΙΓΡΑΦΗ</th><th className="q">ΠΟΣ.</th><th className="v">ΑΞΙΑ</th><th className="f">ΦΠΑ</th></tr></thead>
+              <thead><tr><th>ΠΕΡΙΓΡΑΦΗ</th><th className="q">ΠΟΣ.</th><th className="v">ΑΞΙΑ€</th><th className="f">ΦΠΑ</th></tr></thead>
               <tbody>
                 {lines.map((l, i) => (
-                  <tr key={i}><td className="nm">{l.name}</td><td className="q">{l.qty}x{num(l.unit)}</td><td className="v">{num(l.total)}€</td><td className="f">{l.vat}%</td></tr>
+                  <tr key={i}><td className="nm">{l.name}</td><td className="q">{l.qty}x{num(l.unit)}</td><td className="v">{num(l.total)}</td><td className="f">{l.vat}%</td></tr>
                 ))}
               </tbody>
             </table>
