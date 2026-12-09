@@ -81,11 +81,12 @@ export default async function handler(req, res) {
           try {
             const j0 = await wrappCall(`/invoices/${encodeURIComponent(id)}`);
             const j = (j0 && j0.data && j0.data.attributes) ? { id: j0.data.id, ...j0.data.attributes } : j0;
-            const ls = (j.invoice_lines || j.lines || []).map((l) => ({ name: l.name, qty: Number(l.quantity), unit: Math.round((Number(l.subtotal) / Number(l.quantity)) * 100), total: Math.round(Number(l.subtotal) * 100), vat: Number(l.vat_rate), net: Math.round(Number(l.net_total_price) * 100), vat_amt: Math.round(Number(l.vat_total) * 100), cls: l.classification_category, ctype: l.classification_type }));
-            const rec = { provider: "wrapp", invoice_id: j.id || id, mark: j.my_data_mark, uid: j.my_data_uid, qr_url: j.my_data_qr_url, series: j.series, num: j.num, auth: j.authentication_code || null, license: WRAPP_LICENSE, url: j.wrapp_invoice_url, issued_at: j.issued_at_datetime || j.created_at, total: Number(j.total_amount), staging: true, lines: ls };
+            const fx = (b.fix || {})[id] || {};
+            const ls = (fx.lines || j.invoice_lines || j.lines || []).map((l) => (l.unit != null ? l : null)).filter(Boolean).length ? fx.lines : (j.invoice_lines || j.lines || []).map((l) => ({ name: l.name, qty: Number(l.quantity), unit: Math.round((Number(l.subtotal) / Number(l.quantity)) * 100), total: Math.round(Number(l.subtotal) * 100), vat: Number(l.vat_rate), net: Math.round(Number(l.net_total_price) * 100), vat_amt: Math.round(Number(l.vat_total) * 100), cls: l.classification_category, ctype: l.classification_type }));
+            const rec = { provider: "wrapp", invoice_id: j.id || id, mark: j.my_data_mark, uid: j.my_data_uid, qr_url: j.my_data_qr_url, series: j.series, num: j.num, auth: j.authentication_code || null, license: WRAPP_LICENSE, url: j.wrapp_invoice_url, issued_at: j.issued_at_datetime || j.created_at, total: fx.total != null ? Number(fx.total) : Number(j.total_amount), staging: true, lines: ls };
             const fee = ls.filter((l) => /αποστολ/i.test(l.name)).reduce((a, l) => a + l.total, 0);
             const code = String(j.notes || "").match(/#(\S+)/)?.[1] || ("W" + (j.num || ""));
-            const payment = Number(j.payment_method_type) === 3 || (j.payment_methods || []).some((p) => Number(p.type || p.payment_method_type) === 3) ? "card" : "cash";
+            const payment = fx.payment ? (fx.payment === "card" ? "card" : "cash") : Number(j.payment_method_type) === 3 || (j.payment_methods || []).some((p) => Number(p.type || p.payment_method_type) === 3) ? "card" : "cash";
             await addDemo({ id: rec.invoice_id, created_at: rec.issued_at || new Date().toISOString(), order: { id: rec.invoice_id, code, payment, paid: true, method: fee ? "delivery" : "pickup", delivery_fee_cents: fee, total_cents: Math.round(rec.total * 100), items: [], name: "ΔΟΚΙΜΗ", notes: "[ΔΟΚΙΜΗ] Wrapp demo" }, receipt: rec });
             out.push({ id, ok: true, series: rec.series, num: rec.num, mark: rec.mark, lines: ls.length, payment, keys: Object.keys(j).slice(0, 40) });
           } catch (e) { out.push({ id, error: e.message }); }
