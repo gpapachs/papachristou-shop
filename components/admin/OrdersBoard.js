@@ -223,7 +223,7 @@ export default function OrdersBoard({ onNew }) {
                     {o.payment === "card" && o.paid && !(o.refund && o.refund.viva) && d.cfg.viva_refund && <button className="ob-mini" title="Επιστροφή χρημάτων στην κάρτα" onClick={() => {
                       const credit = o.receipt && o.receipt.mark ? ` και πιστωτικό για την απόδειξη ${o.receipt.series} ${o.receipt.num}` : "";
                       if (window.confirm(`ΕΠΙΣΤΡΟΦΗ ${eur(o.total_cents)} στην κάρτα για την #${o.code}${credit};`)) act(o, { action: "refund", reason: "Επιστροφή" }, `↩ #${o.code}: επιστράφηκαν ${eur(o.total_cents)}`);
-                    }}>↩</button>}
+                    }} style={{ marginLeft: 6, background: "#fde8e8", borderColor: "#f5b5b5", color: "#b42318", fontWeight: 700 }}>↩ Επιστροφή χρημάτων</button>}
                   </td>
                 </tr>
               ))}
