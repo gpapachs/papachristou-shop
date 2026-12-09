@@ -60,7 +60,7 @@ export default function OrdersBoard({ onNew }) {
   const [err, setErr] = useState("");
   const [sound, setSound] = useState(false);
   const [autoPrint, setAutoPrint] = useState(true);
-  const [history, setHistory] = useState(false);
+  const [st, setSt] = useState("pending"); // pending | done | cancelled | all
   const [open, setOpen] = useState(null);
   const [q, setQ] = useState("");
   const [flt, setFlt] = useState("all");
@@ -73,7 +73,7 @@ export default function OrdersBoard({ onNew }) {
 
   async function load() {
     try {
-      const r = await fetch("/api/admin/orders" + (history ? "?days=14" : ""));
+      const r = await fetch("/api/admin/orders");
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
       setD(j); setErr("");
@@ -94,7 +94,7 @@ export default function OrdersBoard({ onNew }) {
     const iv = setInterval(load, 10000);
     return () => clearInterval(iv);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [history]);
+  }, []);
 
   async function act(o, body, msg) {
     try {
@@ -136,15 +136,17 @@ export default function OrdersBoard({ onNew }) {
 
   const paused = d.cfg.paused_until && new Date(d.cfg.paused_until) > new Date();
   const active = d.orders.filter((o) => !["done", "cancelled"].includes(o.status));
-  const finished = d.orders.filter((o) => ["done", "cancelled"].includes(o.status));
   const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Athens" });
+  const isToday = (o) => new Date(o.created_at).toLocaleDateString("en-CA", { timeZone: "Europe/Athens" }) === todayStr;
+  const doneToday = d.orders.filter((o) => o.status === "done" && isToday(o));
+  const cancToday = d.orders.filter((o) => o.status === "cancelled" && isToday(o));
   const today = d.orders.filter((o) => new Date(o.created_at).toLocaleDateString("en-CA", { timeZone: "Europe/Athens" }) === todayStr && o.status !== "cancelled");
   const turnover = today.reduce((n, o) => n + o.total_cents, 0);
   const qq = q.trim().toLowerCase();
   const match = (o) => (!qq || [o.code, o.name, o.phone, o.address && o.address.street].some((x) => String(x || "").toLowerCase().includes(qq)))
     && (flt === "all" || (flt === "delivery" || flt === "pickup" ? o.method === flt : flt === "ready_out" ? ["ready", "out"].includes(o.status) : o.status === flt));
   const shown = active.filter(match).sort((a, b) => (a.status === "new") - (b.status === "new") || a.created_at.localeCompare(b.created_at)).sort((a, b) => (b.status === "new") - (a.status === "new"));
-  const doneShown = finished.filter(match);
+  const finShown = (st === "done" ? doneToday : st === "cancelled" ? cancToday : st === "all" ? [...doneToday, ...cancToday] : []).filter(match).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const dateLine = new Date().toLocaleDateString("el-GR", { timeZone: "Europe/Athens", weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const KPI = [
     ["euro", "Τζίρος σήμερα", eur(turnover), "or"],
@@ -183,54 +185,71 @@ export default function OrdersBoard({ onNew }) {
       </div>
       {d.awaiting > 0 && <p className="ob-note">💳 {d.awaiting} πληρωμές κάρτας ξεκίνησαν αλλά δεν ολοκληρώθηκαν (δεν είναι παραγγελίες).</p>}
 
+      <div className="ob-seg">
+        {[["pending", "Εκκρεμείς", active.length, "pk"], ["done", "Ολοκληρωμένες σήμερα", doneToday.length, "gr"], ["cancelled", "Ακυρωμένες σήμερα", cancToday.length, "gy"], ["all", "Όλες σήμερα", active.length + doneToday.length + cancToday.length, ""]].map(([k, l, n, c]) => (
+          <button key={k} className={(st === k ? "on " : "") + c} onClick={() => setSt(k)}>{l}<i>{n}</i></button>
+        ))}
+      </div>
+
       <div className="ob-search">
         <span className="ob-sw"><Icon name="search" size={16} /><input placeholder="Αναζήτηση: #παραγγελία, όνομα, τηλέφωνο, διεύθυνση…" value={q} onChange={(e) => setQ(e.target.value)} /></span>
         <select value={flt} onChange={(e) => setFlt(e.target.value)}>
-          <option value="all">Όλες</option><option value="new">Νέες</option><option value="accepted">Σε ετοιμασία</option><option value="ready_out">Έτοιμες / στον δρόμο</option><option value="delivery">Διανομή</option><option value="pickup">Παραλαβή</option>
+          <option value="all">Όλα τα στάδια / τρόποι</option><option value="new">Νέες</option><option value="accepted">Σε ετοιμασία</option><option value="ready_out">Έτοιμες / στον δρόμο</option><option value="delivery">Διανομή</option><option value="pickup">Παραλαβή</option>
         </select>
       </div>
 
-      <section className="ob-sec">
-        <div className="ob-sec-h"><h3><span className="ob-dot" />Ενεργές Παραγγελίες</h3><small>{shown.length} παραγγελίες</small></div>
+      {(st === "pending" || st === "all") && <section className="ob-sec">
+        <div className="ob-sec-h"><h3><span className="ob-dot" />Εκκρεμείς Παραγγελίες</h3><small>{shown.length} παραγγελίες</small></div>
         {shown.length === 0 && <p className="ob-empty">Δεν υπάρχουν ενεργές παραγγελίες.</p>}
         <div className="ob-grid">
           {shown.map((o) => <OrderCard key={o.id} o={o} act={act} print={print} pdf={pdf} open={open === o.id} toggle={() => setOpen(open === o.id ? null : o.id)} cfg={d.cfg} />)}
         </div>
-      </section>
+      </section>}
+      {st !== "pending" && (
+        <section className="ob-sec">
+          <div className="ob-sec-h">
+            <h3><span className={"ob-dot " + (st === "cancelled" ? "gy" : "gr")} />{st === "done" ? "Ολοκληρωμένες σήμερα" : st === "cancelled" ? "Ακυρωμένες σήμερα" : "Ολοκληρωμένες & ακυρωμένες σήμερα"}</h3>
+            <span className="ob-sum">Σύνολο: <b>{eur(finShown.filter((o) => o.status !== "cancelled").reduce((n, o) => n + o.total_cents, 0))}</b></span>
+          </div>
+          <OrdersTable rows={finShown} act={act} print={print} pdf={pdf} cfg={d.cfg} empty="Καμία ακόμα σήμερα." />
+          <p className="ob-note" style={{ margin: "8px 0 0" }}>Για προηγούμενες μέρες: καρτέλα «Ιστορικό».</p>
+        </section>
+      )}
 
-      <section className="ob-sec">
-        <div className="ob-sec-h">
-          <h3><span className="ob-dot gr" />Ολοκληρωμένες Παραγγελίες</h3>
-          <span className="ob-tools"><Switch checked={history} onChange={setHistory} label="Τελευταίες 14 μέρες" /><span className="ob-sum">Σύνολο: <b>{eur(doneShown.filter((o) => o.status !== "cancelled").reduce((n, o) => n + o.total_cents, 0))}</b></span></span>
-        </div>
-        <div className="ob-tw">
-          <table className="ob-t">
-            <thead><tr><th>#</th><th>Ημ/νία</th><th>Πελάτης</th><th>Τρόπος</th><th>Πληρωμή</th><th>Κατάσταση</th><th className="r">Ποσό</th><th className="r"></th></tr></thead>
-            <tbody>
-              {doneShown.length === 0 && <tr><td colSpan={8} className="ob-empty">—</td></tr>}
-              {doneShown.map((o) => (
-                <tr key={o.id}>
-                  <td><b>#{o.code}</b></td>
-                  <td>{new Date(o.created_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit" })} {hhmm(o.created_at)}</td>
-                  <td>{o.name}</td>
-                  <td><span className={"ob-mt " + (o.method === "delivery" ? "del" : "pick")}>{o.method === "delivery" ? "🛵 Delivery" : "🛍 Παραλαβή"}</span></td>
-                  <td>{o.payment === "card" ? "Κάρτα" : "Μετρητά"}</td>
-                  <td><span className={"ob-badge " + (o.status === "cancelled" ? "cancelled" : "done")}>{LABEL[o.status]}</span>{o.refund && o.refund.viva ? <span className="ob-mt del" style={{ marginLeft: 6 }}>↩ επιστροφή</span> : null}{o.refund && o.refund.credit && !o.refund.credit.mark ? <button className="ob-mini" style={{ marginLeft: 6 }} title={o.refund.credit.error} onClick={() => act(o, { action: "credit" }, `🧾 Πιστωτικό #${o.code}`)}>Πιστωτικό ξανά</button> : null}</td>
-                  <td className="r"><b>{eur(o.total_cents)}</b></td>
-                  <td className="r" style={{ whiteSpace: "nowrap" }}>
-                    <button className="ob-tb" title={o.printed_at ? "Ξανά εκτύπωση (αντίγραφο)" : "Εκτύπωση"} onClick={() => print(o)}>🖨 Εκτύπωση</button>
-                    <button className="ob-tb" title="PDF — διάλεξε «Αποθήκευση ως PDF»" onClick={() => pdf(o)}>📄 PDF</button>
-                    {o.payment === "card" && o.paid && !(o.refund && o.refund.viva) && d.cfg.viva_refund && <button className="ob-tb red" title="Επιστροφή χρημάτων στην κάρτα" onClick={() => {
-                      const credit = o.receipt && o.receipt.mark ? ` και πιστωτικό για την απόδειξη ${o.receipt.series} ${o.receipt.num}` : "";
-                      if (window.confirm(`ΕΠΙΣΤΡΟΦΗ ${eur(o.total_cents)} στην κάρτα για την #${o.code}${credit};`)) act(o, { action: "refund", reason: "Επιστροφή" }, `↩ #${o.code}: επιστράφηκαν ${eur(o.total_cents)}`);
-                    }}>↩ Επιστροφή χρημάτων</button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+    </div>
+  );
+}
+
+
+// Πίνακας παραγγελιών (ολοκληρωμένες / ακυρωμένες / ιστορικό)
+export function OrdersTable({ rows, act, print, pdf, cfg, empty }) {
+  return (
+    <div className="ob-tw">
+      <table className="ob-t">
+        <thead><tr><th>#</th><th>Ημ/νία</th><th>Πελάτης</th><th>Τρόπος</th><th>Πληρωμή</th><th>Κατάσταση</th><th className="r">Ποσό</th><th className="r"></th></tr></thead>
+        <tbody>
+          {rows.length === 0 && <tr><td colSpan={8} className="ob-empty">{empty || "—"}</td></tr>}
+          {rows.map((o) => (
+            <tr key={o.id}>
+              <td><b>#{o.code}</b></td>
+              <td>{new Date(o.created_at).toLocaleDateString("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit", year: "2-digit" })} {hhmm(o.created_at)}</td>
+              <td>{o.name}<div style={{ fontSize: 12, color: "#7b8794" }}>{o.phone}</div></td>
+              <td><span className={"ob-mt " + (o.method === "delivery" ? "del" : "pick")}>{o.method === "delivery" ? "🛵 Delivery" : "🛍 Παραλαβή"}</span></td>
+              <td>{o.payment === "card" ? "Κάρτα" : "Μετρητά"}</td>
+              <td><span className={"ob-badge " + o.status}>{LABEL[o.status] || o.status}</span>{o.refund && o.refund.viva ? <span className="ob-mt del" style={{ marginLeft: 6 }}>↩ επιστροφή</span> : null}{o.refund && o.refund.credit && !o.refund.credit.mark ? <button className="ob-mini" style={{ marginLeft: 6 }} title={o.refund.credit.error} onClick={() => act(o, { action: "credit" }, `🧾 Πιστωτικό #${o.code}`)}>Πιστωτικό ξανά</button> : null}{o.receipt && o.receipt.mark ? <div style={{ fontSize: 11.5, color: "#7b8794" }}>🧾 {o.receipt.series} {o.receipt.num}</div> : null}</td>
+              <td className="r"><b>{eur(o.total_cents)}</b></td>
+              <td className="r" style={{ whiteSpace: "nowrap" }}>
+                <button className="ob-tb" title={o.printed_at ? "Ξανά εκτύπωση (αντίγραφο)" : "Εκτύπωση"} onClick={() => print(o)}>🖨 Εκτύπωση</button>
+                <button className="ob-tb" title="PDF — διάλεξε «Αποθήκευση ως PDF»" onClick={() => pdf(o)}>📄 PDF</button>
+                {o.payment === "card" && o.paid && !(o.refund && o.refund.viva) && cfg.viva_refund && <button className="ob-tb red" title="Επιστροφή χρημάτων στην κάρτα" onClick={() => {
+                  const credit = o.receipt && o.receipt.mark ? ` και πιστωτικό για την απόδειξη ${o.receipt.series} ${o.receipt.num}` : "";
+                  if (window.confirm(`ΕΠΙΣΤΡΟΦΗ ${eur(o.total_cents)} στην κάρτα για την #${o.code}${credit};`)) act(o, { action: "refund", reason: "Επιστροφή" }, `↩ #${o.code}: επιστράφηκαν ${eur(o.total_cents)}`);
+                }}>↩ Επιστροφή χρημάτων</button>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

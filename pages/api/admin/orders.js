@@ -85,9 +85,18 @@ export default async function handler(req, res) {
   try {
     if (req.method === "GET") {
       runRetention().catch((e) => console.error("retention", e.message)); // μία φορά την ημέρα
-      const days = Math.min(90, Math.max(1, parseInt(req.query.days || "1", 10) || 1));
-      const since = new Date(Date.now() - days * 864e5 - 6 * 36e5).toISOString();
-      const all = await listOrders({ sinceIso: since, limit: 500 });
+      let all;
+      if (req.query.from) {
+        // ιστορικό: διάστημα [from, to] (ημερομηνίες Αθήνας YYYY-MM-DD)
+        const from = new Date(`${req.query.from}T00:00:00+02:00`);
+        const to = new Date(`${req.query.to || req.query.from}T23:59:59.999+02:00`);
+        if (isNaN(from) || isNaN(to)) return res.status(400).json({ error: "Μη έγκυρες ημερομηνίες." });
+        all = (await listOrders({ sinceIso: from.toISOString(), limit: 5000 })).filter((o) => new Date(o.created_at) <= to);
+      } else {
+        const days = Math.min(90, Math.max(1, parseInt(req.query.days || "1", 10) || 1));
+        const since = new Date(Date.now() - days * 864e5 - 6 * 36e5).toISOString();
+        all = await listOrders({ sinceIso: since, limit: 500 });
+      }
       const cfg = await getOrderSettings();
       res.setHeader("Cache-Control", "no-store");
       return res.status(200).json({

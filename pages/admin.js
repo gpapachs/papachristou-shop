@@ -11,6 +11,7 @@ import PhoneApp from "../components/admin/PhoneApp";
 import PosSettings from "../components/admin/PosSettings";
 import Customers from "../components/admin/Customers";
 import OrderAvailability from "../components/admin/OrderAvailability";
+import OrdersHistory from "../components/admin/OrdersHistory";
 import Sales from "../components/admin/Sales";
 import Receipts from "../components/admin/Receipts";
 import ProductCard from "../components/admin/ProductCard";
@@ -423,10 +424,12 @@ export default function Admin() {
           <>
             <div className="adm-seg-wrap" style={{ marginBottom: 16 }}><div className="adm-seg">
               <button className={ordTab === "board" ? "on" : ""} onClick={() => setOrdTab("board")}>Οθόνη παραγγελιών</button>
+              <button className={ordTab === "history" ? "on" : ""} onClick={() => setOrdTab("history")}>Ιστορικό</button>
               <button className={ordTab === "avail" ? "on" : ""} onClick={() => setOrdTab("avail")}>Διαθεσιμότητα προϊόντων</button>
               <button className={ordTab === "settings" ? "on" : ""} onClick={() => setOrdTab("settings")}>Ρυθμίσεις</button>
             </div></div>
             {ordTab === "board" && <OrdersBoard onNew={setNewOrders} />}
+            {ordTab === "history" && <OrdersHistory />}
             {ordTab === "avail" && <OrderAvailability />}
             {ordTab === "settings" && <OrderSettings />}
           </>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import Head from "next/head";
 import OrdersBoard, { beep, unlockAudio, audioLocked } from "../components/admin/OrdersBoard";
 import OrderAvailability from "../components/admin/OrderAvailability";
+import OrdersHistory from "../components/admin/OrdersHistory";
 import { Toasts, Icon } from "../components/admin/ui";
 
 // Εφαρμογή «Online παραγγελίες» (online.psitopoleiopapachristou.gr):
@@ -66,6 +67,7 @@ export default function OnlineApp() {
         <img src="/katalogos/logo-dark.svg" alt="" />
         <nav>
           <button className={tab === "board" ? "on" : ""} onClick={() => setTab("board")}><Icon name="cart" size={16} /> Παραγγελίες{newOrders ? <i>{newOrders}</i> : null}</button>
+          <button className={tab === "history" ? "on" : ""} onClick={() => setTab("history")}><Icon name="clock" size={16} /> Ιστορικό</button>
           <button className={tab === "avail" ? "on" : ""} onClick={() => setTab("avail")}><Icon name="menu" size={16} /> Διαθεσιμότητα</button>
         </nav>
         <button className="onl-out" onClick={logout} title="Αποσύνδεση"><Icon name="out" size={16} /></button>
@@ -73,6 +75,7 @@ export default function OnlineApp() {
       {soundOn && locked && <div className="onl-lock" onClick={() => { unlockAudio(); setTimeout(() => setLocked(audioLocked()), 300); }}>🔔 Πάτα εδώ για να ενεργοποιηθεί ο ήχος των νέων παραγγελιών</div>}
       <main className="onl-main">
         <div style={{ display: tab === "board" ? "block" : "none" }}><OrdersBoard onNew={setNewOrders} /></div>
+        {tab === "history" && <OrdersHistory />}
         {tab === "avail" && <OrderAvailability endpoint="/api/online/menu" />}
       </main>
     </div>
