@@ -2,7 +2,7 @@ import { isAuthed, isOrdersAuthed, ordersUser } from "../../../lib/auth";
 import { listOrders, getOrder, updateOrder, getOrderSettings, saveOrderSettings } from "../../../lib/orders";
 import { sendToDeliveryman, deliverymanConfigured, geocode } from "../../../lib/deliveryman";
 import { issueReceipt, wrappConfigured, wrappIsStaging, issueSiteCredit } from "../../../lib/wrapp";
-import { issueVivaReceipt, vivaFiscalReady } from "../../../lib/vivafiscal";
+import { issueVivaReceipt, vivaFiscalReady, startVivaFiscal } from "../../../lib/vivafiscal";
 
 // Είναι έτοιμος ο πάροχος αποδείξεων που έχει επιλεγεί;
 const receiptReady = (cfg) => (cfg.receipt_provider === "viva" ? vivaFiscalReady(cfg) : wrappConfigured() && !!(cfg.wrapp_live ? cfg.wrapp_book_id_live : cfg.wrapp_book_id));
@@ -115,6 +115,13 @@ export default async function handler(req, res) {
         await saveOrderSettings(cfg);
         return res.status(200).json({ ok: true });
       }
+      if (b.action === "viva_start") {
+        if (!admin) return res.status(403).json({ error: "Μόνο για διαχειριστή." });
+        const cfg = await getOrderSettings();
+        try { cfg.viva_started = await startVivaFiscal(); } catch (e) { return res.status(400).json({ error: e.message }); }
+        await saveOrderSettings(cfg);
+        return res.status(200).json({ ok: true, started: cfg.viva_started });
+      }
       if (b.action === "wrapp_demo") {
         // Δοκιμαστική απόδειξη ΜΟΝΟ στο demo (staging) της Wrapp — χωρίς πραγματική παραγγελία, κουζίνα ή χρέωση κάρτας
         if (!wrappIsStaging()) return res.status(400).json({ error: "Επιτρέπεται μόνο όταν η Wrapp είναι σε demo (staging)." });
@@ -178,7 +185,7 @@ export default async function handler(req, res) {
         const refund = { at: new Date().toISOString(), amount_cents: o.total_cents, viva, reason: String(b.reason || "").slice(0, 200) || null, by: admin ? "Διαχειριστής" : ordersUser(req) };
         let out = await updateOrder(o.id, { refund, status: "cancelled", cancel_reason: refund.reason || "Επιστροφή χρημάτων" });
         if (o.receipt && o.receipt.mark) {
-          try { refund.credit = await issueSiteCredit(o, cfg); } catch (e) { refund.credit = { error: e.message, tried_at: new Date().toISOString() }; }
+          try { refund.credit = (o.receipt.provider === "viva" ? { error: "Η απόδειξη είναι από Viva Fiscal· κόψε το πιστωτικό χειροκίνητα (το αυτόματο πιστωτικό γίνεται μόνο για Wrapp).", tried_at: new Date().toISOString() } : await issueSiteCredit(o, cfg)); } catch (e) { refund.credit = { error: e.message, tried_at: new Date().toISOString() }; }
           out = await updateOrder(o.id, { refund });
         }
         return res.status(200).json({ ok: true, order: out });
@@ -188,6 +195,7 @@ export default async function handler(req, res) {
         if (!(o.receipt && o.receipt.mark)) return res.status(400).json({ error: "Η παραγγελία δεν έχει απόδειξη." });
         if (o.refund && o.refund.credit && o.refund.credit.mark) return res.status(400).json({ error: "Έχει ήδη πιστωτικό." });
         const cfg = await getOrderSettings();
+        if (o.receipt.provider === "viva") return res.status(400).json({ error: "Η απόδειξη είναι από Viva Fiscal· το αυτόματο πιστωτικό γίνεται μόνο για Wrapp." });
         const refund = { ...(o.refund || { at: new Date().toISOString() }) };
         try { refund.credit = await issueSiteCredit(o, cfg); } catch (e) { return res.status(400).json({ error: e.message }); }
         const out = await updateOrder(o.id, { refund });

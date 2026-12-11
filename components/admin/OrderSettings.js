@@ -85,7 +85,17 @@ export default function OrderSettings() {
                   <label className="adm-lbl">Σειρά<input className="adm-in" value={c.viva_series || ""} onChange={(e) => set({ viva_series: e.target.value.toUpperCase().slice(0, 20) })} /></label>
                   <label className="adm-lbl">Πρώτος αριθμός<input className="adm-in" type="number" min="1" value={c.viva_start || 1} onChange={(e) => set({ viva_start: Math.max(1, Number(e.target.value) || 1) })} /></label>
                 </div>
-                <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Η αρίθμηση της σειράς γίνεται από το site (1, 2, 3…). Χρησιμοποίησε σειρά που δεν χρησιμοποιεί κανένα άλλο πρόγραμμα.</p>
+                <p style={{ fontSize: 12.5, color: "var(--a-mute)", margin: 0 }}>Η αρίθμηση της σειράς γίνεται από το site (1, 2, 3…). Χρησιμοποίησε σειρά που δεν χρησιμοποιεί κανένα άλλο πρόγραμμα — όχι την ΑΛΠ-WEB της Wrapp (π.χ. ΑΛΠ-VIVA).</p>
+                <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+                  <button className="adm-btn" type="button" onClick={async () => {
+                    if (!window.confirm("Αποστολή «απόδειξης έναρξης» στη Viva (μία φορά, για να ενεργοποιηθεί η έκδοση αποδείξεων). Συνέχεια;")) return;
+                    const r = await fetch("/api/admin/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "viva_start" }) });
+                    const j = await r.json().catch(() => ({}));
+                    if (!r.ok) return alert("Απέτυχε: " + (j.error || r.status));
+                    set({ viva_started: j.started }); alert("✓ Η έναρξη στάλθηκε στη Viva.");
+                  }}>Απόδειξη έναρξης (Viva)</button>
+                  <span style={{ fontSize: 12.5, color: c.viva_started ? "var(--a-ok)" : "var(--a-mute)" }}>{c.viva_started ? "✓ Στάλθηκε " + new Date(c.viva_started.at).toLocaleString("el-GR") : "Δεν έχει σταλεί ακόμα"}</span>
+                </div>
               </>
             ) : (
               <>
