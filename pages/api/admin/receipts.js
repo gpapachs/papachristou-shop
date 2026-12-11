@@ -23,6 +23,10 @@ export default async function handler(req, res) {
             provider: r.provider || "wrapp", series: r.series || "", num: r.num ?? "", mark: r.mark || "", uid: r.uid || "",
             url: r.url || r.qr_url || "", issued_at: r.issued_at || "", staging: !!r.staging, error: r.error || "", total: r.total,
           } : null,
+          credit: o.refund && o.refund.credit ? (() => { const c = o.refund.credit; return {
+            provider: c.provider || (r && r.provider) || "wrapp", series: c.series || "", num: c.num ?? "", mark: c.mark || "", uid: c.uid || "",
+            url: c.url || c.qr_url || "", issued_at: c.issued_at || "", error: c.error || "", total_cents: c.mark ? -Math.abs(Math.round((c.total ?? (o.total_cents / 100)) * 100)) : 0,
+          }; })() : null,
         };
       });
     res.setHeader("Cache-Control", "no-store");

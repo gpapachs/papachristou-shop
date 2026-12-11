@@ -1,3 +1,4 @@
+import React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Icon, toast } from "./ui";
 import { preset, PRESETS } from "./Sales";
@@ -79,7 +80,10 @@ export default function Receipts() {
       const rc = r.receipt || {};
       return [dt(r.created_at), "#" + r.code, r.name, r.phone, r.method === "delivery" ? "Διανομή" : "Παραλαβή", r.payment === "card" ? "Κάρτα" : "Μετρητά",
         rc.provider ? PROV[rc.provider] + (rc.staging ? " (δοκιμή)" : "") : "", rc.series, rc.num, rc.mark, rc.uid, rc.issued_at ? dt(rc.issued_at) : "",
-        ((r.total_cents || 0) / 100).toFixed(2).replace(".", ","), lab[r.state], r.payment === "card" ? r.viva_tx || "" : ""].map(cell).join(";");
+        ((r.total_cents || 0) / 100).toFixed(2).replace(".", ","), lab[r.state], r.payment === "card" ? r.viva_tx || "" : ""].map(cell).join(";")
+        + (r.credit && r.credit.mark ? "\r\n" + [dt(r.credit.issued_at || r.created_at), "#" + r.code + " (πιστωτικό)", r.name, r.phone, r.method === "delivery" ? "Διανομή" : "Παραλαβή", r.payment === "card" ? "Κάρτα" : "Μετρητά",
+          PROV[r.credit.provider] || "", r.credit.series, r.credit.num, r.credit.mark, r.credit.uid, r.credit.issued_at ? dt(r.credit.issued_at) : "",
+          (r.credit.total_cents / 100).toFixed(2).replace(".", ","), "Πιστωτικό (για " + (rc.series || "") + " " + (rc.num ?? "") + ")", ""].map(cell).join(";") : "");
     }));
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
@@ -165,8 +169,10 @@ export default function Receipts() {
                 {rows.length === 0 && <tr><td colSpan={9} className="sl-empty">Δεν υπάρχουν εγγραφές με αυτά τα φίλτρα.</td></tr>}
                 {rows.map((r) => {
                   const rc = r.receipt || {};
+                  const cr = r.credit;
                   return (
-                    <tr key={r.id}>
+                    <React.Fragment key={r.id}>
+                    <tr>
                       <td style={{ whiteSpace: "nowrap" }}>{dt(rc.issued_at && /T/.test(rc.issued_at) ? rc.issued_at : r.created_at)}</td>
                       <td><b>#{r.code}</b><div style={{ fontSize: 12, color: "var(--a-mute)" }}>{r.method === "delivery" ? "Διανομή" : "Παραλαβή"}{r.status === "cancelled" ? " · ακυρώθηκε" : ""}</div></td>
                       <td>{r.name}<div style={{ fontSize: 12, color: "var(--a-mute)" }}>{r.phone}</div></td>
@@ -190,6 +196,18 @@ export default function Receipts() {
                         )}
                       </td>
                     </tr>
+                    {cr && (
+                      <tr style={{ background: "rgba(220,53,69,.05)" }}>
+                        <td style={{ whiteSpace: "nowrap" }}>{cr.issued_at ? dt(cr.issued_at) : "—"}</td>
+                        <td colSpan={3} style={{ fontSize: 12.5, color: "var(--a-mute)" }}>↩ Πιστωτικό για την απόδειξη {rc.series} {rc.num} (#{r.code})</td>
+                        <td>{cr.mark ? <span className="adm-pill bad">{cr.series} {cr.num}</span> : <span className="adm-pill bad" title={cr.error}>Πιστωτικό: σφάλμα</span>}{!cr.mark && cr.error && <div style={{ fontSize: 11.5, color: "var(--a-bad)", maxWidth: 260, marginTop: 4 }}>{cr.error}</div>}</td>
+                        <td style={{ fontVariantNumeric: "tabular-nums", fontSize: 13 }}>{cr.mark || "—"}</td>
+                        <td className="c">{PROV[cr.provider] || "—"}</td>
+                        <td className="r tot"><b style={{ color: "var(--a-bad)" }}>{cr.mark ? eur(cr.total_cents) : "—"}</b></td>
+                        <td className="c">{cr.mark && cr.url && <a className="adm-btn ghost sm" href={cr.url} target="_blank" rel="noreferrer" title="Άνοιγμα πιστωτικού"><Icon name="ext" size={14} /> Άνοιγμα</a>}</td>
+                      </tr>
+                    )}
+                    </React.Fragment>
                   );
                 })}
               </tbody>
