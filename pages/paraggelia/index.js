@@ -234,7 +234,7 @@ export default function Order({ data, lang, site, payFail }) {
                         </button>
                         <div className="od-body" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => setPv(p)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setPv(p))}>
                           <div className="od-name">{prodName(p, lang)}</div>
-                          {note && <div className="od-desc">{note}</div>}
+                          {note && <div className="od-more">{lang === "en" ? "Description ›" : "Περιγραφή ›"}</div>}
                           <div className="od-price">{p.available ? formatPrice(p.priceDeliveryCents, lang) : t.unavailable}</div>
                         </div>
                         {p.available && cfg?.enabled && <Qty q={q} onChange={(n) => setQty(p.id, n)} />}

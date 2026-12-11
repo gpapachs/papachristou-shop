@@ -1094,3 +1094,12 @@ table.sl-t{width:100%; border-collapse:collapse; font-size:14px; min-width:640px
 .ob-presets button{border:1px solid #e4e7eb;background:#f5f7fa;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;color:#1f2933;font-family:inherit}
 .ob-presets button.on{background:#d9534f;border-color:#d9534f;color:#fff}
 .ob-search select{min-width:140px}
+/* Εικόνα δίπλα στο όνομα στον κατάλογο */
+.mn-item{align-items:center}
+.mn-th{width:52px;height:52px;flex:none;border-radius:8px;overflow:hidden;display:block}
+.mn-item .mn-th img{width:100%;height:100%;border-radius:0;object-fit:cover;cursor:inherit}
+.mn-th .mn-noimg{width:100%;height:100%;display:block;border-radius:0}
+.mn-th .mn-noimg::before{inset:8px}
+@media (max-width:520px){.mn-th{width:44px;height:44px}}
+/* Online παραγγελία: η περιγραφή φαίνεται μόνο με πάτημα */
+.od-more{font-size:.78rem;font-weight:700;color:var(--rose-bright,#e8a3a0);opacity:.85;margin-top:2px}

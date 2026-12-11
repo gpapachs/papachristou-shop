@@ -158,11 +158,11 @@ export default function Katalogos({ data, lang, site, path = "/katalogos" }) {
                       onClick={() => (p.image || note) && setPreview(p)}
                       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (p.image || note) && (e.preventDefault(), setPreview(p))}
                     >
+                      <span className="mn-th" aria-hidden="true">{p.image ? <img src={p.image} alt="" loading="lazy" /> : <span className="mn-noimg" />}</span>
                       <div className="mn-body">
                         <div className="mn-line">
                           <span className="mn-name">
                             {name}
-                            {p.image && <span className="mn-cam" aria-label={lang === "en" ? "photo" : "φωτογραφία"}> ◉</span>}
                           </span>
                           <span className="mn-dots" aria-hidden="true" />
                           <span className="mn-price">{p.available ? formatPrice(p.priceTableCents, lang) : t.unavailable}</span>
