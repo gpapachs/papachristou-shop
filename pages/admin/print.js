@@ -102,7 +102,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
         .rc .row { display: flex; justify-content: space-between; gap: 6px; }
         .rc table.ln td { padding: 2px 0; font-size: 12.5px; line-height: 1.3; vertical-align: top; font-weight: 700; }
         .rc table.ln td.nm { padding-right: 4px; overflow-wrap: anywhere; }
-        .rc table.ln td.q { text-align: right; white-space: nowrap; width: 58px; padding-right: 4px; }
+        .rc table.ln td.q { text-align: right; white-space: nowrap; width: 70px; padding-right: 4px; }
         .rc table.ln td.v { text-align: right; white-space: nowrap; width: 46px; }
         .rc table.ln td.f { text-align: right; white-space: nowrap; width: 32px; }
         .rc table.ln th { font-weight: 700; text-align: left; font-size: 11.5px; padding-bottom: 2px; }
@@ -188,7 +188,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
               <thead><tr><th>ΠΕΡΙΓΡΑΦΗ</th><th className="q">ΠΟΣ.</th><th className="v">ΑΞΙΑ€</th><th className="f">ΦΠΑ</th></tr></thead>
               <tbody>
                 {lines.map((l, i) => (
-                  <tr key={i}><td className="nm">{l.name}</td><td className="q">{l.qty}x{num(l.unit)}</td><td className="v">{num(l.total)}</td><td className="f">{l.vat}%</td></tr>
+                  <tr key={i}><td className="nm">{l.name}</td><td className="q">{l.qty} x {num(l.unit)}</td><td className="v">{num(l.total)}</td><td className="f">{l.vat}%</td></tr>
                 ))}
               </tbody>
             </table>
