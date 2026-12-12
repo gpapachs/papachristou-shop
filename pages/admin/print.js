@@ -92,22 +92,26 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
         .tk .n { font-size: 12.5px; font-style: italic; }
         .tk td.grp { font-weight: 800; font-size: 13px; letter-spacing: .5px; border-bottom: 1px solid #000; padding: 6px 0 2px; }
         /* φορολογική απόδειξη: μονοδιάστατη γραμματοσειρά όπως στο ταμείο */
-        .rc { font: 12px/1.35 "Courier New", Courier, monospace; }
+        /* έντονη, καθαρά μαύρη γραμματοσειρά: οι θερμικοί εκτυπωτές «ξεθωριάζουν» τις λεπτές γραμμές */
+        .rc { font: 700 12.5px/1.35 Arial, Helvetica, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .rc * { color: #000 !important; }
+        .rc hr { border-top: 1.5px dashed #000; }
         .rc .brand { font: 800 21px/1.1 Georgia, "Times New Roman", serif; letter-spacing: 1px; }
-        .rc .tag { font-size: 10px; letter-spacing: 1px; }
+        .rc .tag { font-size: 11px; letter-spacing: 1px; }
         .rc .tt { font-size: 15px; font-weight: 700; }
         .rc .row { display: flex; justify-content: space-between; gap: 6px; }
-        .rc table.ln td { padding: 2px 0; font-size: 12px; line-height: 1.3; vertical-align: top; }
+        .rc table.ln td { padding: 2px 0; font-size: 12.5px; line-height: 1.3; vertical-align: top; font-weight: 700; }
         .rc table.ln td.nm { padding-right: 4px; overflow-wrap: anywhere; }
         .rc table.ln td.q { text-align: right; white-space: nowrap; width: 58px; padding-right: 4px; }
         .rc table.ln td.v { text-align: right; white-space: nowrap; width: 46px; }
         .rc table.ln td.f { text-align: right; white-space: nowrap; width: 32px; }
-        .rc table.ln th { font-weight: 400; text-align: left; font-size: 11px; padding-bottom: 2px; }
+        .rc table.ln th { font-weight: 700; text-align: left; font-size: 11.5px; padding-bottom: 2px; }
         .rc table.ln th.q, .rc table.ln th.v, .rc table.ln th.f { text-align: right; }
-        .rc table.vt td, .rc table.vt th { text-align: right; font-size: 12px; padding: 0; font-weight: 400; }
+        .rc table.vt td, .rc table.vt th { text-align: right; font-size: 12px; padding: 0; font-weight: 700; }
         .rc table.vt td:first-child, .rc table.vt th:first-child { text-align: left; }
-        .rc .tot { font-size: 16px; font-weight: 700; }
-        .rc .meta { font-size: 9.5px; line-height: 1.3; word-break: break-all; }
+        .rc .tot { font-size: 17px; font-weight: 800; }
+        .rc .meta { font-size: 11px; line-height: 1.3; word-break: break-all; font-weight: 700; }
+        .rc .logo { display: block; margin: 0 auto 2px; height: 120px; filter: brightness(0); }
         .pdfhint { display: none; }
         @media screen { .pdfhint { display: block; max-width: 72mm; margin: 10px auto 0; font: 12px/1.4 Arial, sans-serif; background: #fff8d6; border: 1px solid #e6cf6b; padding: 6px 8px; border-radius: 6px; } }
         @media screen { body { background: #ddd !important; } .tk { background: #fff; padding: 6mm 4mm; margin: 12px auto; box-shadow: 0 2px 10px rgba(0,0,0,.2); } }
@@ -167,7 +171,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
         return (
           <div className="tk rc">
             {copy && <div className="reprint">*** {copy} ***</div>}
-            <div className="c"><img src="/katalogos/logo-dark.svg" alt="" style={{ height: 70, filter: "grayscale(1) contrast(2)" }} /></div>
+            <div className="c"><img className="logo" src="/katalogos/logo-dark.svg" alt="" /></div>
             <div className="c brand">{biz.brand}</div>
             <div className="c tag">{biz.tagline}</div>
             <div className="c tt" style={{ marginTop: 6 }}>ΦΟΡΟΛΟΓΙΚΗ ΑΠΟΔΕΙΞΗ</div>
@@ -205,7 +209,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
               const p = rc.pay || { tx: o.viva_tx_id };
               const at = p.at ? new Date(new Date(p.at).toLocaleString("en-US", { timeZone: "Europe/Athens" })) : null;
               return (
-                <div className="meta" style={{ fontSize: 10.5, marginTop: 2 }}>
+                <div className="meta" style={{ fontSize: 11.5, marginTop: 2 }}>
                   <div>VIVA WALLET e-POS</div>
                   <div>ΚΩΔ. ΣΥΝΑΛΛΑΓΗΣ: {p.tx}</div>
                   {p.card && <div>ΚΑΡΤΑ: **** {p.card}</div>}
@@ -214,7 +218,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
               );
             })()}
             <hr />
-            {rc.qr_url && <div className="c"><img alt="QR" width="120" height="120" src={"https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=0&data=" + encodeURIComponent(rc.qr_url)} /></div>}
+            {rc.qr_url && <div className="c"><img alt="QR" width="130" height="130" src={"https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=0&data=" + encodeURIComponent(rc.qr_url)} /></div>}
             <div className="meta" style={{ marginTop: 4 }}>
               <div>ΣΗΜΑΝΣΗ: {rc.mark}</div>
               {rc.uid && <div>UID (Αναγνωριστικό): {rc.uid}</div>}
@@ -233,7 +237,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
                 {rc.url && <div style={{ wordBreak: "break-all" }}>Wrapp: {rc.url}</div>}
               </div>
             )}
-            <div className="c" style={{ fontSize: 10.5 }}>Online παραγγελία #{o.code}</div>
+            <div className="c" style={{ fontSize: 11.5 }}>Online παραγγελία #{o.code}</div>
           </div>
         );
       })()}

@@ -83,7 +83,7 @@ export default function OrdersBoard({ onNew }) {
         const fresh = news.filter((o) => !seen.current.has(o.id));
         if (fresh.length) {
           toast(`🔔 Νέα παραγγελία #${fresh[0].code} · ${eur(fresh[0].total_cents)}`);
-          if (localStorage.getItem("adm_autoprint") !== "0") fresh.filter((o) => !o.printed_at).forEach((o, i) => setTimeout(() => print(o), i * 2500));
+          if (localStorage.getItem("adm_autoprint") !== "0") fresh.filter((o) => !o.printed_at).forEach((o, i) => setTimeout(() => print(o), i * 5000));
         }
       }
       seen.current = new Set(j.orders.map((o) => o.id));
@@ -106,15 +106,26 @@ export default function OrdersBoard({ onNew }) {
       return j.order;
     } catch (e) { toast("Απέτυχε: " + e.message, "bad"); }
   }
+  // Εκτύπωση σε ΔΥΟ ξεχωριστές εργασίες (ξεχωριστό χαρτί): πρώτα το δελτίο παραγγελίας, μετά η απόδειξη (αν υπάρχει).
   function print(o) {
     const f = frame.current;
     if (!f) return;
+    const cp = o.printed_at ? "&copy=" + encodeURIComponent("ΕΠΑΝΕΚΤΥΠΩΣΗ") : "";
+    const hasReceipt = !!(o.receipt && o.receipt.mark);
+    const jobs = ["order"].concat(hasReceipt ? ["receipt"] : []);
+    let k = 0;
     f.onload = () => {
       try { f.contentWindow.focus(); f.contentWindow.print(); } catch {}
-      fetch("/api/admin/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: o.id, action: "printed" }) }).catch(() => {});
+      k += 1;
+      if (k < jobs.length) {
+        // το print() επιστρέφει όταν σταλεί η εργασία· μικρή παύση ώστε ο εκτυπωτής να κόψει το πρώτο χαρτί
+        setTimeout(() => { f.src = `/admin/print?id=${o.id}&only=${jobs[k]}${cp}&t=${Date.now()}`; }, 600);
+      } else {
+        f.onload = null;
+        fetch("/api/admin/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: o.id, action: "printed" }) }).catch(() => {});
+      }
     };
-    // Αν έχει ήδη τυπωθεί, το νέο χαρτί γράφει «ΑΝΤΙΓΡΑΦΟ» ώστε να ξεχωρίζει από το πρωτότυπο
-    f.src = `/admin/print?id=${o.id}${o.printed_at ? "&copy=" + encodeURIComponent("ΕΠΑΝΕΚΤΥΠΩΣΗ") : ""}&t=${Date.now()}`;
+    f.src = `/admin/print?id=${o.id}&only=${jobs[0]}${cp}&t=${Date.now()}`;
   }
   function pdf(o, only) {
     const w = window.open(`/admin/print?id=${o.id}&pdf=1&auto=1${only ? "&only=" + only : ""}`, "_blank", "width=460,height=820");
