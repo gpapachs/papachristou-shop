@@ -111,7 +111,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
         .rc table.vt td:first-child, .rc table.vt th:first-child { text-align: left; }
         .rc .tot { font-size: 17px; font-weight: 800; }
         .rc .meta { font-size: 11px; line-height: 1.3; word-break: break-all; font-weight: 700; }
-        .rc .logo { display: block; margin: 0 auto 2px; height: 120px; filter: brightness(0); }
+        .rc .logo { display: block; margin: 0 auto 2px; height: 165px; filter: brightness(0); }
         .pdfhint { display: none; }
         @media screen { .pdfhint { display: block; max-width: 72mm; margin: 10px auto 0; font: 12px/1.4 Arial, sans-serif; background: #fff8d6; border: 1px solid #e6cf6b; padding: 6px 8px; border-radius: 6px; } }
         @media screen { body { background: #ddd !important; } .tk { background: #fff; padding: 6mm 4mm; margin: 12px auto; box-shadow: 0 2px 10px rgba(0,0,0,.2); } }
@@ -172,8 +172,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
           <div className="tk rc">
             {copy && <div className="reprint">*** {copy} ***</div>}
             <div className="c"><img className="logo" src="/katalogos/logo-dark.svg" alt="" /></div>
-            <div className="c brand">{biz.brand}</div>
-            <div className="c tag">{biz.tagline}</div>
+            {/* το λογότυπο περιέχει ήδη «ΠΑΠΑΧΡΗΣΤΟΥ — ΠΑΡΑΔΟΣΙΑΚΟ ΨΗΤΟΠΩΛΕΙΟ» */}
             <div className="c tt" style={{ marginTop: 6 }}>ΦΟΡΟΛΟΓΙΚΗ ΑΠΟΔΕΙΞΗ</div>
             <div className="c tt">{biz.name}</div>
             <div className="c">{biz.activity}</div>
