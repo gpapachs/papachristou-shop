@@ -294,7 +294,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
     <div className={"pos-page" + (wide ? " wide" : "")}>
       <header className="pos-top">
         <div><b>Τραπέζια</b><div className="pos-sub">{tableOpen.length} ανοιχτά · {user.name}</div></div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div className="pos-topacts">
           <button className="pos-btn" onClick={takeaway}>🛍 Πακέτο</button>
           <button className="pos-btn" onClick={onPhone}>📞 Τηλεφωνική</button>
           <button className="pos-ghost" onClick={() => setDp(true)} title="Εκτυπωτής συσκευής">🖨</button>
@@ -1749,6 +1749,9 @@ const CSS = `
 .pos-btn.pay{background:#1f7ae0} .pos-btn.danger{background:var(--bad)} .pos-btn.ghost{background:var(--card);color:var(--mute)}
 .pos-ghost{background:transparent;border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--mute)}
 .pos-page{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+.pos-topacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.pos-topacts .pos-btn{background:#1f2937!important;color:#fff!important;padding:9px 12px;font-size:14px;border-radius:10px;white-space:nowrap}
+.pos-topacts .pos-ghost{padding:8px 10px;font-size:14px;white-space:nowrap;color:var(--txt,#1f2937)}
 .pos-top{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
 .pos-sub{color:var(--mute);font-size:13px}
 .pos-tabs{display:flex;gap:8px;padding:10px 14px;overflow-x:auto} .pos-tabs button,.pos-cats button,.pos-chips button{flex:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:9px 16px;color:var(--mute);font-weight:700}
