@@ -53,7 +53,8 @@ export default function ProductCard({ p, cats, cfg, onEdit, onClose, onPickImage
         </div>
         <div className="adm-row" style={{ gap: 18, flexWrap: "wrap", marginTop: 6 }}>
           <Switch checked={p.available !== false} onChange={(v) => onEdit({ available: v, ...(v ? {} : {}) }, true)} label="Διαθέσιμο" />
-          <Switch checked={p.available !== false && !p.orderOff && p.only !== "table"} disabled={p.only === "table" || p.available === false} onChange={(v) => onEdit({ orderOff: !v }, true)} label="Online παραγγελίες" />
+          <Switch checked={p.available !== false && !p.orderOff && p.only !== "table" && !p.posOnly} disabled={p.only === "table" || p.available === false || !!p.posOnly} onChange={(v) => onEdit({ orderOff: !v }, true)} label="Online παραγγελίες" />
+          <Switch checked={!!p.posOnly} onChange={(v) => onEdit({ posOnly: v || undefined }, true)} label="Μόνο στο ταμείο (κρυφό στο site)" />
         </div>
 
         <h4>ΦΠΑ</h4>
