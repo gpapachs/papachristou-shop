@@ -1016,6 +1016,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [thm, setThm] = useState(false); // παράθυρο επιλογής θέματος
   const [day, setDay] = useState(false); // ταμείο ημέρας (Χ / Ζ)
   const [rcp, setRcp] = useState(false); // επανεκτύπωση απόδειξης
+  const [cxd, setCxd] = useState(null);  // ακύρωση διανομής (επιβεβαίωση)
   const [rp, setRp] = useState(false);   // επανεκτύπωση: επιλογή πόστου
   const [disp, setDisp] = useState(null);         // διανομή: { t } → παράθυρο «κοπή απόδειξης;»
   const [openCards, setOpenCards] = useState({});
@@ -1376,6 +1377,17 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                       : t.due > 0 ? <button className="ob-b teal" disabled={busy} onClick={() => setDisp({ t, settle: true })}>💶 Εξόφληση</button> : null}
                     <button className="ob-b slate" onClick={() => pick(t.id)}>✎ Άνοιγμα παραγγελίας</button>
                     {t.ticket_no && <button className="ob-b slate" onClick={() => setRp(t.id)}>🖨 Επανεκτύπωση</button>}
+                    <button className={"ob-b " + (cxd === t.id ? "red" : "slate")} disabled={busy} onClick={async () => {
+                      if (cxd !== t.id) { setCxd(t.id); setTimeout(() => setCxd((x) => (x === t.id ? null : x)), 3500); return; }
+                      setCxd(null); setBusy(true);
+                      try {
+                        if (t.ticket_no) { const r = await api("cancel-order", { ticket_id: t.ticket_no, reason: "Ακύρωση παραγγελίας" }); say(r.credits && r.credits.length ? `Ακυρώθηκε · πιστωτικό ✓ (${r.credits.length})` : "Ακυρώθηκε"); }
+                        else { await api("void", { ticket_id: t.id }); say("Ακυρώθηκε"); }
+                        if (curRef.current === t.id) setCurId(null);
+                        loadFloor();
+                      } catch (e) { onErr(e); }
+                      setBusy(false);
+                    }}>{cxd === t.id ? (t.paid > 0 ? "Πάτα ξανά — ακύρωση + πιστωτικό" : "Πάτα ξανά για ακύρωση") : (t.paid > 0 ? "✕ Ακύρωση + πιστωτικό" : "✕ Ακύρωση")}</button>
                   </div>
                 </div>
               );
