@@ -210,6 +210,21 @@ export default async function handler(req, res) {
         if (b.status === "cancelled") patch.cancel_reason = String(b.reason || "").slice(0, 200) || null;
         if (b.eta_min) patch.eta_min = Math.max(5, Math.min(240, parseInt(b.eta_min, 10)));
         if (b.status === "done" && o.payment === "cash") patch.paid = true;
+      } else if (b.action === "invoice") {
+        // Τιμολόγιο αντί για απόδειξη (Wrapp)
+        if (o.receipt && o.receipt.mark) return res.status(400).json({ error: `Έχει ήδη παραστατικό (ΜΑΡΚ ${o.receipt.mark}).` });
+        const buyer = b.buyer || {};
+        if (String(buyer.vat || "").replace(/\D/g, "").length !== 9 || !String(buyer.name || "").trim()) return res.status(400).json({ error: "Χρειάζονται ΑΦΜ (9 ψηφία) και επωνυμία." });
+        const cfg = await getOrderSettings();
+        const { issueSiteInvoice } = await import("../../../lib/wrapp");
+        let out;
+        try { const pay = await payInfo(o); const oo = pay ? { ...o, pay } : o; out = await updateOrder(o.id, { receipt: await issueSiteInvoice(oo, cfg, await productCats(), buyer) }); }
+        catch (e) { return res.status(400).json({ error: e.message }); }
+        out = await autoCourier(out, cfg, "receipt");
+        return res.status(200).json({ ok: true, order: out });
+      } else if (b.action === "vat") {
+        const { vatSearch } = await import("../../../lib/wrappPos");
+        try { return res.status(200).json(await vatSearch(String(b.vat || ""))); } catch (e) { return res.status(400).json({ error: e.message }); }
       } else if (b.action === "receipt") {
         if (o.receipt && o.receipt.mark) return res.status(400).json({ error: `Έχει ήδη απόδειξη (ΜΑΡΚ ${o.receipt.mark}).` });
         const cfg = await getOrderSettings();

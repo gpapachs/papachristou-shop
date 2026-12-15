@@ -182,12 +182,20 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
             <div className="c"><img className="logo" src="/katalogos/logo-dark.svg" alt="" /></div>
             {/* το λογότυπο περιέχει ήδη «ΠΑΠΑΧΡΗΣΤΟΥ — ΠΑΡΑΔΟΣΙΑΚΟ ΨΗΤΟΠΩΛΕΙΟ» */}
             <div className="blk">{o.method === "delivery" ? "ΔΙΑΝΟΜΗ · DELIVERY" : "ΠΑΡΑΛΑΒΗ"}</div>
-            <div className="c tt" style={{ marginTop: 6 }}>ΦΟΡΟΛΟΓΙΚΗ ΑΠΟΔΕΙΞΗ</div>
+            <div className="c tt" style={{ marginTop: 6 }}>{rc.doc === "1.1" ? "ΤΙΜΟΛΟΓΙΟ ΠΩΛΗΣΗΣ (1.1)" : "ΦΟΡΟΛΟΓΙΚΗ ΑΠΟΔΕΙΞΗ"}</div>
             <div className="c tt">{biz.name}</div>
             <div className="c">{biz.activity}</div>
             <div className="c">{biz.address}</div>
             <div className="c">ΑΦΜ: {biz.afm}</div>
             <div className="c">ΔΟΥ: {biz.doy}</div>
+            {rc.doc === "1.1" && rc.buyer && (<>
+              <hr />
+              <div style={{ fontWeight: 800 }}>ΣΤΟΙΧΕΙΑ ΠΕΛΑΤΗ</div>
+              <div>{rc.buyer.name}</div>
+              <div>ΑΦΜ: {rc.buyer.vat}{rc.buyer.doy ? " · ΔΟΥ: " + rc.buyer.doy : ""}</div>
+              {rc.buyer.activity && <div>{rc.buyer.activity}</div>}
+              <div>{[[rc.buyer.street, rc.buyer.number].filter(Boolean).join(" "), rc.buyer.postal_code, rc.buyer.city].filter(Boolean).join(", ")}</div>
+            </>)}
             <div className="c">ΤΗΛ: {biz.phone || SHOP.phone}</div>
             <div className="c" style={{ marginTop: 4 }}>ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ</div>
             <div className="c">Α/Α: {rc.series} {rc.num}</div>

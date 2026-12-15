@@ -96,6 +96,22 @@ export default function OrdersBoard({ onNew }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Τιμολόγιο αντί για απόδειξη: ΑΦΜ → στοιχεία ΑΑΔΕ → επιβεβαίωση
+  async function invoice(o) {
+    const vat = (window.prompt(`Τιμολόγιο για #${o.code} (${eur(o.total_cents)}). ΑΦΜ πελάτη (9 ψηφία):`) || "").replace(/\D/g, "");
+    if (!vat) return;
+    if (vat.length !== 9) return toast("Το ΑΦΜ θέλει 9 ψηφία", "bad");
+    let b = { vat };
+    try { const r = await fetch("/api/admin/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: o.id, action: "vat", vat }) }); const j = await r.json(); if (r.ok) b = { ...j, vat }; } catch (e) {}
+    const name = window.prompt("Επωνυμία:", b.name || "");
+    if (!name) return;
+    const addr = window.prompt("Διεύθυνση (οδός αριθμός, ΤΚ, πόλη):", [[b.street, b.number].filter(Boolean).join(" "), b.postal_code, b.city].filter(Boolean).join(", "));
+    const [st = "", pc = "", city = ""] = String(addr || "").split(",").map((x) => x.trim());
+    const m = st.match(/^(.*?)\s+(\d+\S*)$/);
+    const buyer = { vat, name, street: m ? m[1] : st, number: m ? m[2] : "", postal_code: pc, city, doy: b.doy || "", activity: b.activity || "" };
+    if (!window.confirm(`Έκδοση ΤΙΜΟΛΟΓΙΟΥ (1.1) για #${o.code}\n${name} · ΑΦΜ ${vat}\nΣύνολο ${eur(o.total_cents)};`)) return;
+    return act(o, { action: "invoice", buyer }, `📄 Τιμολόγιο #${o.code}`);
+  }
   async function act(o, body, msg) {
     try {
       const r = await fetch("/api/admin/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: o.id, ...body }) });
@@ -363,6 +379,7 @@ function OrderCard({ o, act, print, pdf, open, toggle, cfg }) {
           </div>
         )}
         {canReceipt && <button className="ob-b teal" onClick={() => { if (window.confirm(`Έκδοση απόδειξης για #${o.code} (${eur(o.total_cents)}, ${o.payment === "card" ? "κάρτα" : "μετρητά"});`)) act(o, { action: "receipt" }, `🧾 Απόδειξη #${o.code}`).then((r) => { if (r && r.method === "delivery" && r.courier && r.courier.error) window.alert(`#${o.code}: ΔΕΝ στάλθηκε στο DeliveryMan\n\n${r.courier.error}`); else if (r && r.courier && r.courier.sent_at && !(o.courier && o.courier.sent_at)) toast(`🛵 #${o.code} στάλθηκε στο DeliveryMan${r.courier.draft ? " (πρόχειρη)" : ""}`); }); }}>🧾 Έκδοση απόδειξης</button>}
+        {canReceipt && <button className="ob-b slate" onClick={() => invoice(o)}>📄 Τιμολόγιο</button>}
         <button className="ob-b slate" onClick={() => print(o)}>🖨 {o.printed_at ? "Επανεκτύπωση" : "Εκτύπωση"}</button>
         <button className="ob-b red" onClick={() => cancelOrder(o, act, cfg)}>{(o.status === "new" ? "Απόρριψη" : "Ακύρωση") + (o.payment === "card" && o.paid && cfg.viva_refund ? " + επιστροφή χρημάτων" : "")}</button>
       </div>

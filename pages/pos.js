@@ -868,8 +868,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         const setSel = (l, n) => setSheet({ ...sheet, sel: { ...sheet.sel, [l.id]: Math.max(0, Math.min(l.qty - l.paid_qty - l.comp_qty, n)) } });
         async function doPay() {
           const body = partial
-            ? { ticket_id: id, payment: sheet.payment, sel: open.filter((l) => sheet.sel[l.id] > 0).map((l) => ({ line_id: l.id, qty: sheet.sel[l.id] })) }
-            : { ticket_id: id, payment: sheet.payment, all: true };
+            ? { ticket_id: id, payment: sheet.payment, invoice: sheet.invoice || null, sel: open.filter((l) => sheet.sel[l.id] > 0).map((l) => ({ line_id: l.id, qty: sheet.sel[l.id] })) }
+            : { ticket_id: id, payment: sheet.payment, invoice: sheet.invoice || null, all: true };
           const r = await payApi("pay", body);
           if (r.verified === false) say("⚠ Η απόδειξη βγήκε αλλά δεν επιβεβαιώθηκε το κλείσιμο δελτίων — ενημέρωσε τον διαχειριστή.", true);
           else say(`Απόδειξη ${eur(r.total)} ✓`);
@@ -892,8 +892,9 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               <button className={sheet.payment === "cash" ? "on" : ""} onClick={() => setSheet({ ...sheet, payment: "cash" })}>💶 Μετρητά</button>
               <button className={sheet.payment === "card" ? "on" : ""} onClick={() => setSheet({ ...sheet, payment: "card" })}>💳 Κάρτα</button>
             </div>
+            {can(user, "invoice") && <InvoicePicker value={sheet.invoice} onChange={(inv) => setSheet((s) => s && { ...s, invoice: inv })} onErr={onErr} />}
             <button className="pos-btn big pay" disabled={busy || amount <= 0} onClick={() => run(doPay)}>
-              {busy ? "Έκδοση απόδειξης…" : `${partial ? "Μερική πληρωμή" : "Εξόφληση"} · ${eur(amount)}`}
+              {busy ? "Έκδοση…" : `${sheet.invoice ? "Τιμολόγιο · " : ""}${partial ? "Μερική πληρωμή" : "Εξόφληση"} · ${eur(amount)}`}
             </button>
           </Sheet>
         );
@@ -947,6 +948,44 @@ function DevicePrinter() {
           <option value="">Ίδιος με τις αποδείξεις</option>{opts}
         </select>
       </label>
+    </div>
+  );
+}
+
+// Τιμολόγιο (1.1) αντί για απόδειξη: ΑΦΜ → στοιχεία από την ΑΑΔΕ (μέσω Wrapp) → επεξεργάσιμα
+function InvoicePicker({ value, onChange, onErr }) {
+  const [open, setOpen] = useState(!!value);
+  const [vat, setVat] = useState((value && value.vat) || "");
+  const [f, setF] = useState(value || null);
+  const [busy, setBusy] = useState(false);
+  const [recent, setRecent] = useState([]);
+  useEffect(() => { if (open && !recent.length) api("inv-customers", null, "GET").then((j) => setRecent(j.list || [])).catch(() => {}); }, [open]);
+  async function find(v) {
+    const x = String(v || vat).replace(/\D/g, "");
+    if (x.length !== 9) return onErr(new Error("Το ΑΦΜ θέλει 9 ψηφία."));
+    setBusy(true);
+    try { const r = await api("vat", { vat: x }); const nf = { vat: x, name: r.name || "", street: r.street || "", number: r.number || "", postal_code: r.postal_code || "", city: r.city || "", doy: r.doy || "", activity: r.activity || "" }; setF(nf); onChange(nf.name ? nf : null); }
+    catch (e) { onErr(e); setF({ vat: x, name: "", street: "", number: "", postal_code: "", city: "", doy: "", activity: "" }); }
+    setBusy(false);
+  }
+  const set = (k, val) => { const nf = { ...f, [k]: val }; setF(nf); onChange(nf.name && nf.vat ? nf : null); };
+  const inp = { padding: "9px 10px", borderRadius: 9, border: "1px solid #cbd5e1", fontSize: 15, width: "100%", boxSizing: "border-box" };
+  if (!open) return <button className="pos-btn ghost" style={{ width: "100%", margin: "6px 0" }} onClick={() => setOpen(true)}>📄 Τιμολόγιο αντί για απόδειξη</button>;
+  return (
+    <div style={{ border: "2px solid #1f2937", borderRadius: 12, padding: 10, margin: "6px 0", display: "grid", gap: 6, textAlign: "left" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}><b style={{ flex: 1 }}>📄 Τιμολόγιο πώλησης</b><button className="pos-btn ghost" style={{ padding: "4px 10px" }} onClick={() => { setOpen(false); setF(null); onChange(null); }}>✕ Απόδειξη</button></div>
+      <div style={{ display: "flex", gap: 6 }}>
+        <input style={inp} inputMode="numeric" placeholder="ΑΦΜ πελάτη (9 ψηφία)" value={vat} onChange={(e) => setVat(e.target.value.replace(/\D/g, "").slice(0, 9))} onKeyDown={(e) => e.key === "Enter" && find()} />
+        <button className="pos-btn" disabled={busy || vat.length !== 9} onClick={() => find()}>{busy ? "…" : "Αναζήτηση"}</button>
+      </div>
+      {!f && recent.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{recent.slice(0, 6).map((c) => <button key={c.vat} className="pos-btn ghost" style={{ padding: "5px 9px", fontSize: 13 }} onClick={() => { setVat(c.vat); const nf = { vat: c.vat, name: c.name, street: c.street || "", number: c.number || "", postal_code: c.postal_code || "", city: c.city || "", doy: c.doy || "", activity: c.activity || "" }; setF(nf); onChange(nf); }}>{c.name}</button>)}</div>}
+      {f && <>
+        <input style={inp} placeholder="Επωνυμία *" value={f.name} onChange={(e) => set("name", e.target.value)} />
+        <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 6 }}><input style={inp} placeholder="Οδός" value={f.street} onChange={(e) => set("street", e.target.value)} /><input style={inp} placeholder="Αριθμός" value={f.number} onChange={(e) => set("number", e.target.value)} /></div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 6 }}><input style={inp} placeholder="ΤΚ" value={f.postal_code} onChange={(e) => set("postal_code", e.target.value)} /><input style={inp} placeholder="Πόλη" value={f.city} onChange={(e) => set("city", e.target.value)} /></div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 6 }}><input style={inp} placeholder="ΔΟΥ" value={f.doy} onChange={(e) => set("doy", e.target.value)} /><input style={inp} placeholder="Δραστηριότητα" value={f.activity} onChange={(e) => set("activity", e.target.value)} /></div>
+        {!f.name && <div style={{ color: "#b91c1c", fontSize: 13 }}>Συμπλήρωσε επωνυμία για να βγει τιμολόγιο.</div>}
+      </>}
     </div>
   );
 }
@@ -1152,7 +1191,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       const id = curRef.current;
       if (!id) throw new Error("Δεν υπάρχουν είδη.");
       setPayFor(null);
-      const r = await payApi("checkout", { ticket_id: id, service, payment });
+      const r = await payApi("checkout", { ticket_id: id, service, payment, invoice: (payFor && payFor.invoice) || null });
       setPane("menu");
       if (kind === "deliv") { if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment }); setCurId(null); loadFloor(); setBusy(false); return; }
       if (!r.nothing && rcOnly) { try { await api("print-receipt", { ticket_id: r.ticket_no }); say("Πληρώθηκε ✓ · τυπώνεται μόνο η απόδειξη 🧾"); } catch (e) { onErr(e); } }
@@ -1184,7 +1223,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     try {
       const id = curRef.current;
       setPayFor(null);
-      const r = await payApi("pay", { ticket_id: id, payment, sel });
+      const r = await payApi("pay", { ticket_id: id, payment, sel, invoice: (payFor && payFor.invoice) || null });
       if (r.verified === false) say("⚠ Η απόδειξη βγήκε αλλά δεν επιβεβαιώθηκε το κλείσιμο δελτίων — ενημέρωσε τον διαχειριστή.", true);
       if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
       if (r.closed) { dropTab(id); setCurId(null); say("Το τραπέζι εξοφλήθηκε και έκλεισε ✓"); } else if (r.view) setV(r.view); else reload();
@@ -1209,7 +1248,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     try {
       if (curRef.current === t.id) await flush();
       setDisp(null);
-      const r = await payApi("dispatch", { ticket_id: t.id, payment, noPrint: !!rcOnly });
+      const r = await payApi("dispatch", { ticket_id: t.id, payment, noPrint: !!rcOnly, invoice: (disp && disp.invoice) || null });
       setDisp(null);
       if (r.receipt && rcOnly) { try { await api("print-receipt", { ticket_id: r.ticket_no }); say("Τυπώνεται μόνο η απόδειξη 🧾"); } catch (e) { onErr(e); } }
       else if (r.receipt) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
@@ -1607,6 +1646,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                     {!open.length && <div className="pos-sub">Δεν υπάρχουν είδη για πληρωμή.</div>}
                   </div>
                   <div className="mt">{eur(amount)} <small style={{ fontSize: 15, opacity: 0.6 }}>από {eur(v.due || 0)}</small></div>
+                  {can(user, "invoice") && <InvoicePicker value={payFor.invoice} onChange={(inv) => setPayFor((p) => p && { ...p, invoice: inv })} onErr={onErr} />}
                   <div className="rg-paygrid">
                     {PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy || amount <= 0} onClick={() => partialPay(k)}>{busy ? "…" : l}</button>)}
                   </div>
@@ -1615,6 +1655,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             })() : (
               <>
                 <div className="mt">{eur(total)}</div>
+                {can(user, "invoice") && <InvoicePicker value={payFor.invoice} onChange={(inv) => setPayFor((p) => p && { ...p, invoice: inv })} onErr={onErr} />}
                 <div className="rg-paygrid">
                   {PAY_OPTS.filter(([k]) => !payFor.only || payFor.only.includes(k)).map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => checkout(k)}>{busy ? "…" : l}</button>)}
                 </div>
@@ -1747,6 +1788,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             {disp.t.due > 0 ? <>
               <div className="mt" style={{ fontSize: 26 }}>{disp.settle ? "Τρόπος πληρωμής" : "Κοπή απόδειξης τώρα;"} · {eur(disp.t.due)}</div>
               <div className="rg-paygrid">{PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => doDispatch(k, disp.rcOnly)}>{busy ? "…" : l}</button>)}</div>
+              {can(user, "invoice") && <InvoicePicker value={disp.invoice} onChange={(inv) => setDisp((d) => d && { ...d, invoice: inv })} onErr={onErr} />}
               {!disp.settle && <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "8px 0", fontWeight: 700, fontSize: 15 }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={!!disp.rcOnly} onChange={(e) => setDisp({ ...disp, rcOnly: e.target.checked })} /> 🧾 Μόνο απόδειξη (χωρίς χαρτί παραγγελίας)</label>}
               {!disp.settle && <button className="pos-btn big ghost" disabled={busy} onClick={() => doDispatch(null)}>Όχι τώρα — απόδειξη αργότερα</button>}
             </> : <>
