@@ -66,6 +66,17 @@ function useCartLock(id, mode) {
   useWake(() => beat.current());
   return { by, take: () => { force.current = true; beat.current(); } };
 }
+// Ειδοποίηση όταν οι εκτυπώσεις δεν βγαίνουν (εκτυπωτής χωρίς χαρτί/εκτός, ή κανένα PapaPrint σε λειτουργία)
+function PrintAlert({ p }) {
+  if (!p || (!p.errors.length && !p.waiting)) return null;
+  return (
+    <div className="printalert">
+      ⚠ {p.errors.length ? <>Δεν τυπώνει: <b>{p.errors.map((e) => e.name).join(", ")}</b> ({p.errors[0].error}). </> : null}
+      {p.waiting ? <><b>{p.waiting}</b> χαρτιά περιμένουν — έλεγξε ότι τρέχει το PapaPrint (πράσινο εικονίδιο). </> : null}
+      Αν χρειαστεί, επανεκτύπωση από την παραγγελία.
+    </div>
+  );
+}
 function LockBar({ lk }) {
   if (!lk.by) return null;
   return (
@@ -377,6 +388,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
           <button className="pos-ghost" onClick={onOut}>Έξοδος</button>
         </div>
       </header>
+      <PrintAlert p={f.print} />
       {dp && (
         <div className="pos-kpw" onClick={() => setDp(false)}>
           <div className="rg-modal" onClick={(e) => e.stopPropagation()} style={{ textAlign: "left" }}>
@@ -1326,6 +1338,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
 
   return (
     <div className={"rg pane-" + pane}>
+      <PrintAlert p={f && f.print} />
       <div className="rg-left">
         <div className="rg-modes">
           {[["deliv", "🛵 DELIVERY"], ["take", "🛍 TAKE AWAY"], ["tables", "🍽 ΤΡΑΠΕΖΙΑ"]].map(([k, l]) => (
@@ -1981,6 +1994,7 @@ const CSS = `
 .dm-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:4px 0}
 .dm-line button{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:5px 10px;font-weight:700;font-size:13px;color:#1f2937}
 .dm-ok{color:#15803d;font-weight:700} .dm-err{color:#b91c1c;font-weight:700} .dm-no{color:#6b7280}
+.printalert{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:80;max-width:min(720px,94vw);background:#b91c1c;color:#fff;padding:10px 14px;border-radius:12px;font-size:14.5px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
 .tlock{display:block;font-size:11.5px;font-weight:800;color:#b45309;margin-top:2px}
 .lockbar{position:sticky;top:0;z-index:30;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:8px 12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .lockbar button{margin-left:auto;border:0;background:#78350f;color:#fff;border-radius:8px;padding:6px 12px;font-weight:800}

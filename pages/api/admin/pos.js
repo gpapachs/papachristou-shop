@@ -197,6 +197,11 @@ export default async function handler(req, res) {
       }
       if (b.action === "save_pos") {
         const cfg = await getOrderSettings();
+        if (b.pos && b.pos.fiscal && b.pos.fiscal !== ((cfg.pos || {}).fiscal || "wrapp")) {
+          const { data: cs } = await s.from("pos_carts").select("items").eq("kind", "table");
+          const n = (cs || []).filter((c) => (c.items || []).some((l) => l.status === "sent")).length;
+          if (n) return res.status(400).json({ error: `Υπάρχουν ${n} ανοιχτά τραπέζια με ΔΕΠΑ στον τωρινό πάροχο — κλείσ' τα (ή κάνε Ζ) πριν αλλάξεις πάροχο.` });
+        }
         const pos = { ...(cfg.pos || {}), ...(b.pos || {}) };
         await saveOrderSettings({ ...cfg, pos });
         return res.json({ ok: true, pos });
