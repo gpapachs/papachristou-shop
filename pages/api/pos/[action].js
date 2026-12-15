@@ -63,7 +63,7 @@ export default async function handler(req, res) {
       case "day": return res.json(await DAY.dayView());
       case "posts": return res.json({ list: await POS.postList() });
       case "reprint": return res.json(await POS.reprintOrder(CID(b.ticket_id), b.printer_id || null, who));
-      case "bill": return res.json(await POS.printBill(CID(b.ticket_id), who));
+      case "bill": return res.json(await POS.printBill(CID(b.ticket_id), who, { parked: !!b.parked }));
       case "day-x": return res.json(await DAY.printX(who));
       case "day-z": return res.json(await DAY.closeZ(who, { force: !!b.force }));
       case "day-reprint": return res.json(await DAY.reprintZ(b.n, who));

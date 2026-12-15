@@ -158,9 +158,9 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
           </tbody></table>
           <hr />
           <div className="big">ΣΥΝΟΛΟ: {eur(o.total_cents)}</div>
-          <div className="blk">{o.payment === "card" ? (o.paid ? "ΠΛΗΡΩΜΕΝΗ ΜΕ ΚΑΡΤΑ" : "ΚΑΡΤΑ — ΑΠΛΗΡΩΤΗ") : "ΠΛΗΡΩΜΗ: ΜΕΤΡΗΤΑ"}</div>
           {o.notes && (<><hr /><div style={{ fontSize: 15, fontWeight: 800, border: "2px solid #000", padding: "4px 6px" }}>ΣΧΟΛΙΟ: {o.notes}</div></>)}
           <hr />
+          <div className="blk">{o.payment === "card" ? (o.paid ? "ΠΛΗΡΩΜΕΝΗ ΜΕ ΚΑΡΤΑ" : "ΚΑΡΤΑ — ΑΠΛΗΡΩΤΗ") : "ΠΛΗΡΩΜΗ: ΜΕΤΡΗΤΑ"}</div>
           <div className="c" style={{ fontSize: 11 }}>{rc ? `Απόδειξη: ${rc.series} ${rc.num}` : "Δελτίο παραγγελίας — δεν αποτελεί απόδειξη"}</div>
         </div>
       )}

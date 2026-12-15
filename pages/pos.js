@@ -1156,13 +1156,14 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     } catch (e) { onErr(e); }
     setBusy(false);
   }
-  async function doHold() {
+  async function doHold(print) {
     const note = (hold && hold.note) || "";
     setBusy(true);
     try {
       await flush();
       const id = curRef.current;
       if (id && (note || (tk && tk.note))) await api("note", { ticket_id: id, note });
+      if (id && print === true) { try { await api("bill", { ticket_id: id, parked: true }); } catch (e) { onErr(e); } }
       setHold(null); setPane("menu");
       if (id) dropTab(id);
       pick(null);
@@ -1562,7 +1563,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               <input autoFocus inputMode="none" value={hold.note} onChange={(e) => setHold({ note: e.target.value })} onKeyDown={(e) => e.key === "Enter" && doHold()} placeholder="προαιρετικό" /></label>
             <div className="rg-acts">
               <button className="pos-btn big x-cancel" disabled={busy} onClick={() => setHold(null)}>Άκυρο</button>
-              <button className="pos-btn big rg-hold" disabled={busy} onClick={doHold}>{busy ? "…" : "⏸ Σε αναμονή"}</button>
+              <button className="pos-btn big rg-hold" disabled={busy} onClick={() => doHold()}>{busy ? "…" : "⏸ Σε αναμονή"}</button>
+              <button className="pos-btn big ghost" disabled={busy} onClick={() => doHold(true)}>{busy ? "…" : "⏸ + 🖨 Εκτύπωση"}</button>
             </div>
           </div>
           <div onClick={(e) => e.stopPropagation()} className="osk-wrap">
@@ -1644,6 +1646,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                   <b className="pl-tot">{eur(t.total + (t.dsum || 0))}</b>
                   <div className="pl-acts">
                     <button className="pos-btn ghost" disabled={busy} onClick={() => { setPendList(false); pick(t.id, "take"); }}>↩ Επαναφορά</button>
+                    <button className="pos-btn ghost" disabled={busy || !(t.items || []).length} onClick={async () => { try { await api("bill", { ticket_id: t.id, parked: true }); say("Τυπώνεται 🖨"); } catch (e) { onErr(e); } }}>🖨 Εκτύπωση</button>
                     {PAY_OPTS.map(([k, l]) => <button key={k} className={"pos-btn pay-" + k} disabled={busy || !(t.items || []).length} onClick={() => setPayConf({ t, payment: k })}>{l}</button>)}
                   </div>
                 </div>
