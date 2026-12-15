@@ -439,7 +439,8 @@ export default function PosSettings() {
                 <div style={{ display: "grid", gap: 6 }}>
                   <div style={{ fontSize: 15 }}>Κατάσταση: {any ? <b style={{ color: "#15803d" }}>● οι εκτυπώσεις τρέχουν</b> : <b style={{ color: "#b91c1c" }}>● ΔΕΝ τρέχει πουθενά — τα χαρτιά μένουν στην ουρά</b>}</div>
                   {pcs.map(([pc, x]) => (
-                    <div key={pc} style={{ fontSize: 13.5 }}>{on(x) ? "🟢" : "🔴"} <b>{pc}</b>{x.exe ? "" : " (PowerShell)"} · {on(x) ? "σε λειτουργία" : "τελευταία " + new Date(x.seen).toLocaleString("el-GR")}</div>
+                    <div key={pc} style={{ fontSize: 13.5 }}>{on(x) ? "🟢" : "🔴"} <b>{pc}</b>{x.exe ? (x.v ? " · έκδοση " + x.v : " · παλιά έκδοση — ξανακατέβασε την εγκατάσταση") : " (PowerShell)"} · {on(x) ? "σε λειτουργία" : "τελευταία " + new Date(x.seen).toLocaleString("el-GR")}
+                      {x.cid ? <div style={{ marginLeft: 22, color: /^OK/.test(x.cid) ? "#15803d" : "#b45309" }}>📞 Αναγνώριση κλήσης: {x.cid}</div> : null}</div>
                   ))}
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
                     <a className="adm-btn" href="papaprint://start" title="Ανοίγει το πρόγραμμα εκτυπώσεων σε ΑΥΤΟΝ τον υπολογιστή (αν έχει εγκατασταθεί)">▶ Εκκίνηση εκτυπώσεων σε αυτόν τον υπολογιστή</a>
@@ -458,8 +459,10 @@ export default function PosSettings() {
             })()}
             <div style={{ marginTop: 6, paddingTop: 10, borderTop: "1px solid var(--a-line, #e5e7eb)" }}>
               <b>📞 Αναγνώριση κλήσεων (modem)</b>
-              <div style={{ color: "var(--a-mute)", margin: "4px 0 8px" }}>Στον υπολογιστή όπου είναι συνδεδεμένο το modem (US Robotics): κατέβασε και τρέξε το πρόγραμμα. Σε κάθε κλήση, στο ταμείο του POS εμφανίζεται ο αριθμός και τα στοιχεία του πελάτη.</div>
-              <a className="adm-btn sm" href={"/api/pos-agent?script=cid&key=" + encodeURIComponent(d.agent.key)}>⬇ Πρόγραμμα αναγνώρισης κλήσεων</a>
+              <div style={{ color: "var(--a-mute)", margin: "4px 0 8px" }}>Είναι πλέον μέσα στο PapaPrint (έκδοση 2.0): στον υπολογιστή με το modem, εγκατέστησε το PapaPrint και βρίσκει μόνο του τη θύρα. Η κατάσταση φαίνεται παραπάνω, κάτω από κάθε υπολογιστή. Αν η θύρα είναι πιασμένη από το FastOrder, ξαναδοκιμάζει κάθε 30″.</div>
+              <details style={{ fontSize: 13 }}><summary style={{ cursor: "pointer", color: "var(--a-mute)" }}>Παλιό πρόγραμμα PowerShell</summary>
+                <a className="adm-btn ghost sm" style={{ marginTop: 6 }} href={"/api/pos-agent?script=cid&key=" + encodeURIComponent(d.agent.key)}>⬇ Πρόγραμμα αναγνώρισης κλήσεων</a>
+              </details>
             </div>
             <div style={{ borderTop: "1px solid var(--a-line, #e5e7eb)", paddingTop: 10, display: "grid", gap: 6 }}>
               <b>🖨 Εικονικός εκτυπωτής (δοκιμή efood / box / Wolt)</b>

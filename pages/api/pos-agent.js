@@ -72,10 +72,12 @@ export default async function handler(req, res) {
       const { data: prev } = await s.from("menu").select("data").eq("id", "pos_agent").maybeSingle();
       const pcs = { ...(((prev && prev.data) || {}).pcs || {}) };
       const now = new Date().toISOString();
-      pcs[pc] = { seen: now, ua: String(req.headers["user-agent"] || "").slice(0, 80), exe: /PapaPrint/.test(String(req.headers["user-agent"] || "")) };
+      pcs[pc] = { seen: now, ua: String(req.headers["user-agent"] || "").slice(0, 80), exe: /PapaPrint/.test(String(req.headers["user-agent"] || "")), v: String(req.query.v || "").slice(0, 8) || null, cid: String(req.query.cid || "").slice(0, 80) || null };
       for (const k of Object.keys(pcs)) if (Date.now() - new Date(pcs[k].seen).getTime() > 30 * 864e5) delete pcs[k];
       await s.from("menu").upsert({ id: "pos_agent", data: { seen: now, ua: pcs[pc].ua, pcs }, updated_at: now });
     }
+    // ρυθμός ελέγχου για το PapaPrint 2: πιο συχνά όταν υπάρχουν ανοιχτές παραγγελίες
+    try { const { count } = await s.from("pos_carts").select("id", { count: "exact", head: true }); res.setHeader("X-Poll", String(count ? 2000 : 8000)); } catch {}
     return res.json(out);
   }
 
