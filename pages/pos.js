@@ -540,7 +540,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   }, [id]);
   useLivePoll(() => reload(), [id]);
   useWake(reload);
-  const lk = useCartLock(id, sheet === "pay" ? "pay" : "edit");
+  const lk = useCartLock(id, sheet && sheet.k === "pay" ? "pay" : "edit");
 
   const drafts = v ? v.lines.filter((l) => l.status === "draft") : [];
   const sent = v ? v.lines.filter((l) => l.status === "sent") : [];
@@ -743,7 +743,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
           )}
           <div className="pos-bar">
             {v.due > 0
-              ? <button className="pos-btn big pay" onClick={() => setSheet({ k: "pay", sel: {}, payment: "cash" })}>Πληρωμή · {eur(v.due)}</button>
+              ? <button className="pos-btn big pay" disabled={v.ticket.kind === "table" && sent.some((l) => l.nf)} onClick={() => setSheet({ k: "pay", sel: {}, payment: "cash" })}>{v.ticket.kind === "table" && sent.some((l) => l.nf) ? "Εκδίδεται ΔΕΠΑ…" : "Πληρωμή · " + eur(v.due)}</button>
               : !sent.length && !drafts.length
                 ? <button className="pos-btn big ghost" onClick={() => run(async () => { await api("void", { ticket_id: id }); onBack(); })}>Άδειο τραπέζι — κλείσιμο</button>
                 : <button className="pos-btn big ghost" disabled>Εξοφλημένο</button>}
@@ -1501,7 +1501,11 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           {kind === "tables" && cur ? (
             <div className="rg-acts">
               <button className="pos-btn big ghost" disabled={busy || !drafts.length} onClick={sendOnly}>ΑΠΟΣΤΟΛΗ</button>
-              <button className="pos-btn big pay" disabled={busy || !total} onClick={() => setPayFor({ service: null, label: "Κλείσιμο " + (tk ? tk.table_name : ""), table: true, mode: "all", sel: {} })}>ΠΛΗΡΩΜΗ / ΚΛΕΙΣΙΜΟ</button>
+              {(() => {
+                const nfp = sent.some((l) => l.nf);
+                const block = !sent.length ? "Πρώτα ΑΠΟΣΤΟΛΗ (ΔΕΠΑ)" : drafts.length ? "Στείλε πρώτα τα νέα" : nfp ? "Εκδίδεται ΔΕΠΑ…" : null;
+                return <button className="pos-btn big pay" disabled={busy || !total || !!block} title={block || ""} onClick={() => setPayFor({ service: null, label: "Κλείσιμο " + (tk ? tk.table_name : ""), table: true, mode: "all", sel: {} })}>{block || "ΠΛΗΡΩΜΗ / ΚΛΕΙΣΙΜΟ"}</button>;
+              })()}
             </div>
           ) : kind === "deliv" && cur ? (
             <>
