@@ -52,7 +52,7 @@ export default function App({ Component, pageProps }) {
   useEffect(() => {
     // Συσκευές προσωπικού (διαχειριστικό / ταμείο / online): σημάδι ώστε οι επισκέψεις τους στο site να ξεχωρίζουν
     if (/^\/(admin|pos|tameio|online)/.test(router.pathname)) {
-      try { document.cookie = "papa_staff=1; domain=.psitopoleiopapachristou.gr; path=/; max-age=31536000; SameSite=Lax; Secure"; } catch (e) {}
+      fetch("/api/staff-mark", { credentials: "include" }).catch(() => {});
       return;
     }
     let sameOriginRef = false;

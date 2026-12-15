@@ -68,6 +68,9 @@ function Sessions({ d }) {
         <button onClick={() => setOnlyNew(!onlyNew)} style={{ ...chip, ...(onlyNew ? chipOn : {}) }}>Μόνο με πλήρη στοιχεία συσκευής</button>
         <span style={{ fontSize: 12, opacity: 0.6 }}>{list.length} επισκέψεις · οι πιο πρόσφατες πρώτα</span>
       </div>
+      <p style={{ fontSize: 12.5, opacity: 0.75, margin: "0 0 10px" }}>
+        Οι συσκευές που ανοίγουν διαχειριστικό, ταμείο ή online παραγγελίες εξαιρούνται αυτόματα. Για άλλο κινητό (π.χ. συνεργάτη), άνοιξε σε αυτό μία φορά: <b>psitopoleiopapachristou.gr/api/staff-mark?go=1</b>
+      </p>
       <div style={{ overflowX: "auto", maxHeight: 520, overflowY: "auto" }}>
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
           <thead><tr style={{ textAlign: "left", position: "sticky", top: 0, background: "var(--a-card, #fff)" }}>
