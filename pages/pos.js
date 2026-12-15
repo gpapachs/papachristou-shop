@@ -97,8 +97,9 @@ const THEMES = [
   ["taverna", "Ψητοπωλείο", "#f6f2ea", "#b5502a"],
   ["black", "Μαύρο παστέλ", "#000000", "#F0997B"],
   ["cards", "Κάρτες", "#eef1f6", "#f28c18"],
+  ["pro", "Επίσημο", "#e9ecef", "#1f2937"],
 ];
-const LIGHT = { cream: 1, light: 1, black: 1, taverna: 1, cards: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
+const LIGHT = { cream: 1, light: 1, black: 1, taverna: 1, cards: 1, pro: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
 const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
 // κεφαλαία χωρίς τόνους (τα διαλυτικά μένουν), για το θέμα «Κάρτες»
 const upEl = (t) => String(t || "").normalize("NFD").replace(/[\u0301\u0384]/g, "").normalize("NFC").toLocaleUpperCase("el-GR");
@@ -111,15 +112,15 @@ function tileStyle(catalog, it) {
   if (!m) return st;
   const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return { ...st, background: it.color, borderColor: "rgba(0,0,0,.18)", "--tx": lum > 0.6 ? "#14181f" : "#ffffff" };
+  return { ...st, background: it.color, borderColor: "rgba(0,0,0,.18)", "--tx": lum > 0.6 ? "#14181f" : "#ffffff", "--pc": it.color };
 }
 function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
   const key = MODE === "counter" ? "pos_ui_c3" : "pos_ui_m4";
-  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "cards" } : { ...UI_DEFAULT, theme: "cards", catColor: true };
+  const def = MODE === "counter" ? { ...UI_DEFAULT, theme: "pro" } : { ...UI_DEFAULT, theme: "pro", catColor: true };
   const [ui, setUi] = useState(def);
-  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); if (v) setUi({ ...def, ...v }); } catch (e) {} }, []);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(key) || "null"); if (v) { if (!v.pro1) { if (v.theme === "cards") v.theme = "pro"; v.pro1 = 1; localStorage.setItem(key, JSON.stringify(v)); } setUi({ ...def, ...v }); } } catch (e) {} }, []);
   const set = (patch) => setUi((u) => { const n = { ...u, ...patch }; try { localStorage.setItem(key, JSON.stringify(n)); } catch (e) {} return n; });
   return [ui, set];
 }
@@ -219,7 +220,7 @@ function Pos() {
   const onErr = (e) => { if (e.auth) setUser(null); say(e.message, true); };
 
   return (
-    <div lang="el" className={"pos th-" + ui.theme + (LIGHT[ui.theme] ? " light" : "")}>
+    <div lang="el" className={"pos th-" + ui.theme + (ui.theme === "pro" ? " th-cards" : "") + (LIGHT[ui.theme] ? " light" : "")}>
       <Head>
         <title>{MODE === "counter" ? "Ταμείο — Παπαχρήστου" : "POS — Παπαχρήστου"}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
@@ -1904,6 +1905,24 @@ const CSS = `
 .pos.th-cards .pos-items.list .pos-tile{min-height:0} .pos.th-cards .pos-items.list .tcat{display:none} .pos.th-cards .pos-items.list .pos-tile .tmain{padding:12px} .pos.th-cards .pos-items.list .tpr{width:auto;margin:0 0 0 auto;gap:6px}
 @media (max-width:900px){.pos-items.tiles.cols5,.pos-items.tiles.cols6,.pos-items.tiles.cols7,.pos-items.tiles.cols8{grid-template-columns:repeat(auto-fill,minmax(var(--tile,150px),1fr))} .pos.th-cards .pos-items.tiles{--tile:150px;gap:10px;padding:10px} .pos.th-cards .rg-cats{flex-wrap:nowrap;overflow-x:auto}}
 @media (max-width:420px){.pos.th-cards .pos-items.tiles{grid-template-columns:1fr 1fr}}
+
+/* ---- θέμα «Επίσημο»: πάνω στις «Κάρτες», ουδέτερα γκρι, λευκές κάρτες με λεπτή χρωματιστή λωρίδα, σκούρος τόνος ---- */
+.pos.th-pro{--bg:#e9ecef;--card:#ffffff;--line:#d3d8de;--txt:#111827;--mute:#5f6875;--acc:#1f2937;--x:#334155;--sheet:#ffffff;--press:#eef1f4;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+.pos.th-pro .pos-cats button,.pos.th-pro .rg-cats button{border-radius:6px;border:1px solid var(--line);background:#f8f9fa;color:#1f2937;font-weight:600;letter-spacing:.01em;box-shadow:none;min-height:40px}
+.pos.th-pro .pos-cats button::before,.pos.th-pro .rg-cats button::before{width:4px;height:16px;border-radius:2px;background:#94a3b8}
+.pos.th-pro .pos-cats button.on,.pos.th-pro .rg-cats button.on{background:#1f2937;border-color:#1f2937;color:#fff;box-shadow:none}
+.pos.th-pro .pos-cats button.on::before,.pos.th-pro .rg-cats button.on::before{background:#cbd5e1}
+.pos.th-pro .pos-items.tiles{gap:8px;padding:10px}
+.pos.th-pro .pos-tile,.pos.th-pro .pos-items.catc .pos-tile,.pos.th-pro .pos-items .pos-tile.pc{background:#fff!important;border:1px solid var(--line)!important;border-left:6px solid var(--pc,#94a3b8)!important;border-radius:6px;box-shadow:0 1px 2px rgba(17,24,39,.06);min-height:96px}
+.pos.th-pro .pos-tile .in,.pos.th-pro .pos-items.catc .pos-tile .in,.pos.th-pro .pos-items .pos-tile.pc .in{color:#111827!important;font-weight:650;font-size:13.5px;text-transform:none;letter-spacing:0;min-height:2.5em}
+.pos.th-pro .tl{display:none!important}
+.pos.th-pro .tpr{justify-content:flex-end}
+.pos.th-pro .pos-tile .ip,.pos.th-pro .pos-items.catc .pos-tile .ip,.pos.th-pro .pos-items .pos-tile.pc .ip{color:#111827!important;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.pos.th-pro .pos-tile .tplus,.pos.th-pro .pos-items .pos-tile.pc .tplus{width:24px;height:24px;border-radius:4px;background:#f1f3f5;border:1px solid var(--line);color:#334155!important;font-size:15px;line-height:22px}
+.pos.th-pro .pos-tile:has(.badge){border-color:#1f2937!important}
+.pos.th-pro .pos-tile .badge{background:#1f2937;border-radius:4px}
+.pos.th-pro .pos-tile .tmain:active,.pos.th-pro .pos-tile:active{background:#f1f3f5}
+.pos.th-pro .pos-tile.open{border-color:#334155!important;box-shadow:0 0 0 2px rgba(51,65,85,.25)}
 `;
 
 export default function MobilePos() { return <PosApp mode="mobile" />; }
