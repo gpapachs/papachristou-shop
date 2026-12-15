@@ -2,6 +2,7 @@ import { staffLogin, setPosCookie, clearPosCookie, posUser } from "../../../lib/
 import * as POS from "../../../lib/pos";
 import * as DAY from "../../../lib/posDay";
 import { allow } from "../../../lib/ratelimit";
+import { permsFor, ACTION_PERM, PERM_LABEL } from "../../../lib/posRoles";
 
 // API του POS (σερβιτόροι). Όλες οι κινήσεις περνούν από εδώ με τον χρήστη του cookie pos_auth.
 const PAYS = ["cash", "card", "iris"];
@@ -24,9 +25,18 @@ export default async function handler(req, res) {
 
     const who0 = await posUser(req);
     if (!who0) return res.status(401).json({ error: "Σύνδεση ξανά." });
-    const who = { ...who0, devPrinter: Number(req.headers["x-pos-printer"]) || null, devPrinterDepa: Number(req.headers["x-pos-printer-depa"]) || null, dev: String(req.headers["x-pos-dev"] || "").slice(0, 40) || null };
+    const pr = await permsFor(who0);
+    const who = { ...who0, posRole: pr.role, perms: pr.perms, devPrinter: Number(req.headers["x-pos-printer"]) || null, devPrinterDepa: Number(req.headers["x-pos-printer-depa"]) || null, dev: String(req.headers["x-pos-dev"] || "").slice(0, 40) || null };
     const b = req.body || {};
     const q = req.query;
+    // δικαιώματα ρόλου
+    {
+      let need = ACTION_PERM[action];
+      if (action === "print-receipt" && b.copy) need = "reprint_receipt";
+      if ((action === "pay" || action === "checkout" || action === "dispatch") && b.invoice) need = "invoice";
+      if (action === "dispatch" && b.payment && !b.invoice) need = "pay";
+      if (need && !who.perms.includes(need)) return res.status(403).json({ error: `Δεν έχεις δικαίωμα: ${PERM_LABEL[need] || need}. Ζήτα από τον διαχειριστή.` });
+    }
     // αλλαγές σε παραγγελία που κρατά άλλη συσκευή → απορρίπτονται
     if (req.method === "POST" && b.ticket_id && /^[0-9a-f-]{36}$/i.test(String(b.ticket_id)) && MUT.has(action)) {
       try { await POS.assertUnlocked(String(b.ticket_id), who); } catch (e) { if (e.locked) return res.status(423).json({ error: e.message, locked: true }); throw e; }

@@ -7,6 +7,8 @@ const eur = (c) => (Number(c || 0) / 100).toFixed(2).replace(".", ",") + " €";
 const mins = (iso) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 const REASONS = ["Λάθος καταχώρηση", "Άλλαξε γνώμη ο πελάτης", "Δεν υπάρχει το είδος", "Καθυστέρηση"];
 
+// δικαίωμα του χρήστη (ο server το ελέγχει ούτως ή άλλως)
+const can = (user, p) => !user || !user.perms || user.perms.includes(p);
 // Εκτυπωτής ΔΕΠΑ/αποδείξεων για ΑΥΤΗ τη συσκευή (αν οριστεί υπερισχύει του καναλιού)
 const devPrinter = () => { try { return localStorage.getItem("pos_dev_printer") || ""; } catch { return ""; } };
 const devPrinterDepa = () => { try { return localStorage.getItem("pos_dev_printer_depa") || ""; } catch { return ""; } };
@@ -1292,8 +1294,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               {l}{opens[k].length ? <i>{opens[k].length}</i> : null}
             </button>
           ))}
-          <button className="rg-out" onClick={() => setDay(true)} title="Ταμείο ημέρας · Χ / Ζ" aria-label="Ταμείο ημέρας">📊</button>
-          <button className="rg-out" onClick={() => setRcp(true)} title="Επανεκτύπωση απόδειξης" aria-label="Επανεκτύπωση απόδειξης">🧾</button>
+          {can(user, "x") && <button className="rg-out" onClick={() => setDay(true)} title="Ταμείο ημέρας · Χ / Ζ" aria-label="Ταμείο ημέρας">📊</button>}
+          {can(user, "reprint_receipt") && <button className="rg-out" onClick={() => setRcp(true)} title="Επανεκτύπωση απόδειξης" aria-label="Επανεκτύπωση απόδειξης">🧾</button>}
           <button className="rg-out" onClick={() => setThm(true)} title="Θέμα εμφάνισης" aria-label="Θέμα εμφάνισης">🎨</button>
           <button className="rg-out" onClick={onOut} title={user.name}>⏻</button>
         </div>
@@ -1573,7 +1575,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               <div className="mh" style={{ margin: 0 }}>📊 Ταμείο ημέρας</div>
               <button className="pos-btn x-cancel" style={{ width: "auto", padding: "8px 16px" }} onClick={() => { setDay(false); loadFloor(); }}>Κλείσιμο</button>
             </div>
-            <DayReport call={async (a, b) => (a === "view" ? api("day", null, "GET") : api("day-" + (a === "reprint" ? "reprint" : a), b || {}))} />
+            <DayReport canZ={can(user, "z")} call={async (a, b) => (a === "view" ? api("day", null, "GET") : api("day-" + (a === "reprint" ? "reprint" : a), b || {}))} />
           </div>
         </div>
       )}

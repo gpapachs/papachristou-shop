@@ -6,7 +6,7 @@ const eur = (c) => ((c || 0) / 100).toLocaleString("el-GR", { minimumFractionDig
 const tm = (iso) => (iso ? new Date(iso).toLocaleString("el-GR", { timeZone: "Europe/Athens", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 const KIND = { table: "Τραπέζι", counter: "Πακέτο", phone: "Τηλεφωνική" };
 
-export default function DayReport({ call, compact }) {
+export default function DayReport({ call, compact, canZ = true }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
@@ -48,7 +48,7 @@ export default function DayReport({ call, compact }) {
           <div style={{ fontSize: 13, color: "#6b7280" }}>Ημέρα από {tm(d.from)} (μετά το Ζ #{d.z_n || 0}) · ζωντανά, ανανέωση κάθε 15″</div>
         </div>
         <button style={btn(false)} disabled={!!busy} onClick={() => setXOpen(true)}>📋 Χ ημέρας</button>
-        <button style={btn(true)} disabled={!!busy} onClick={() => setZOpen(true)}>🔒 Ζ — Κλείσιμο ημέρας</button>
+        {canZ && <button style={btn(true)} disabled={!!busy} onClick={() => setZOpen(true)}>🔒 Ζ — Κλείσιμο ημέρας</button>}
       </div>
       {msg && <div style={{ ...box, borderColor: "#fecaca", background: "#fef2f2", color: "#991b1b", fontWeight: 700 }}>{msg}</div>}
 
