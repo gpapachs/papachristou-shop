@@ -560,7 +560,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                   <button className="tmain" onClick={() => add(it)}>
                     <span className="in">{nameFor(ui, it.name)}</span>
                     {ui.prices && <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>}
-                    <span className="tcat">{nameFor(ui, catNameOf(catalog, it.cat))}</span>
+                    
                     {inDraft > 0 && <span className="badge">{inDraft}</span>}
                   </button>
                   {gs.length > 0 && <button className="tplus" onClick={() => toggleX(it)} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
@@ -1153,7 +1153,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                     <button className="tmain" onClick={() => tapItem(it)}>
                       <span className="in">{nameFor(ui, it.name)}</span>
                       <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>
-                      <span className="tcat">{nameFor(ui, catNameOf(catalog, it.cat))}</span>
+                      
                       {inDraft > 0 && <span className="badge">{inDraft}</span>}
                     </button>
                     {gs.length > 0 && <button className="tplus" onClick={() => setOpenX((o) => (o && o.id === it.id ? null : { id: it.id, pick: {} }))} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
