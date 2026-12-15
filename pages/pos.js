@@ -1615,7 +1615,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             <div className="rg-acts">
               <button className="pos-btn big x-cancel" disabled={busy} onClick={() => setHold(null)}>Άκυρο</button>
               <button className="pos-btn big rg-hold" disabled={busy} onClick={() => doHold()}>{busy ? "…" : "⏸ Σε αναμονή"}</button>
-              <button className="pos-btn big ghost" disabled={busy} onClick={() => doHold(true)}>{busy ? "…" : "⏸ + 🖨 Εκτύπωση"}</button>
+              <button className="pos-btn big pl-print" disabled={busy} onClick={() => doHold(true)}>{busy ? "…" : "Αναμονή + Εκτύπωση"}</button>
             </div>
           </div>
           <div onClick={(e) => e.stopPropagation()} className="osk-wrap">
@@ -1698,7 +1698,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                   <b className="pl-tot">{eur(t.total + (t.dsum || 0))}</b>
                   <div className="pl-acts">
                     <button className="pos-btn ghost" disabled={busy} onClick={() => { setPendList(false); pick(t.id, "take"); }}>↩ Επαναφορά</button>
-                    <button className="pos-btn ghost" disabled={busy || !(t.items || []).length} onClick={async () => { try { await api("bill", { ticket_id: t.id, parked: true }); say("Τυπώνεται 🖨"); } catch (e) { onErr(e); } }}>🖨 Εκτύπωση</button>
+                    <button className="pos-btn pl-print" disabled={busy || !(t.items || []).length} onClick={async () => { try { await api("bill", { ticket_id: t.id, parked: true }); say("Τυπώνεται 🖨"); } catch (e) { onErr(e); } }}>Εκτύπωση</button>
                     {PAY_OPTS.map(([k, l]) => <button key={k} className={"pos-btn pay-" + k} disabled={busy || !(t.items || []).length} onClick={() => setPayConf({ t, payment: k })}>{l}</button>)}
                   </div>
                 </div>
@@ -1909,6 +1909,7 @@ const CSS = `
 .tlock{display:block;font-size:11.5px;font-weight:800;color:#b45309;margin-top:2px}
 .lockbar{position:sticky;top:0;z-index:30;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:8px 12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .lockbar button{margin-left:auto;border:0;background:#78350f;color:#fff;border-radius:8px;padding:6px 12px;font-weight:800}
+.pos-btn.pl-print{background:#1f2937 !important;color:#fff !important;font-weight:800;border:0}
 .pos-topacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .pos-topacts .pos-btn{background:#1f2937!important;color:#fff!important;padding:9px 12px;font-size:14px;border-radius:10px;white-space:nowrap}
 .pos-topacts .pos-ghost{padding:8px 10px;font-size:14px;white-space:nowrap;color:var(--txt,#1f2937)}
