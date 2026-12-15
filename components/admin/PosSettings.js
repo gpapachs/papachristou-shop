@@ -57,6 +57,22 @@ function ChannelCard({ d, load }) {
                   </select>
                 </label>
               )}
+              {km.mode === "summary" && (
+                <div style={{ gridColumn: "1/-1", fontSize: 13 }}>
+                  <div style={{ marginBottom: 4 }}>Εκτός από το συγκεντρωτικό, τύπωσε και στα πόστα:</div>
+                  <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+                    {prs.filter((p) => !(p.categories || []).includes("__all__")).map((p) => {
+                      const on = (km.posts || []).map(Number).includes(p.id);
+                      return (
+                        <label key={p.id} style={{ display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
+                          <input type="checkbox" checked={on} onChange={() => setKb({ ...kb, [k]: { ...km, posts: on ? (km.posts || []).map(Number).filter((x) => x !== p.id) : [...(km.posts || []).map(Number), p.id] } })} />
+                          {p.name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           );
         })}
