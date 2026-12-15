@@ -148,7 +148,7 @@ export default async function handler(req, res) {
           const url = "https://nominatim.openstreetmap.org/search?" + new URLSearchParams({ q, format: "json", limit: "1", countrycodes: "gr", "accept-language": "el" });
           try { const r = await fetch(url, { headers: { "User-Agent": "psitopoleiopapachristou.gr orders (info@psitopoleiopapachristou.gr)" } }); const j = r.ok ? await r.json() : null; tries.push({ status: r.status, hit: j && j[0] ? { lat: j[0].lat, lon: j[0].lon, name: String(j[0].display_name).slice(0, 80) } : null }); } catch (e) { tries.push({ err: e.message }); }
         }
-        return res.json({ len: addr.length, upper: addr === addr.toUpperCase(), tries });
+        return res.json({ addr: b.show ? addr : undefined, len: addr.length, upper: addr === addr.toUpperCase(), tries });
       }
       if (b.action === "diag_deliv") { // διάγνωση διανομών: DeliveryMan
         const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
