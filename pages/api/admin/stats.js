@@ -7,6 +7,9 @@ const LABELS = {
   "/paraggelia": "Παραγγελία", "/demo": "Demo εμφάνισης",
 };
 
+// Πηγή επίσκεψης: site που έστειλε τον επισκέπτη, αλλιώς QR (το QR στα σουπλά ανοίγει το /menu) ή απευθείας
+const SRC_QR = "📷 QR (σουπλά)", SRC_DIRECT = "Απευθείας (πληκτρολόγησε / σελιδοδείκτης)";
+const srcOf = (r) => r.ref || (r.path.split("?")[0] === "/menu" ? SRC_QR : SRC_DIRECT);
 function athensDay(d) {
   return new Date(d).toLocaleDateString("en-CA", { timeZone: "Europe/Athens" });
 }
@@ -37,7 +40,7 @@ export default async function handler(req, res) {
     const key = r.d.sid ? "s:" + r.d.sid : null;
     let v = key ? bySid[key] : (r.entry ? null : cur);
     if (!v || (new Date(r.ts) - new Date(v.last)) > 2 * 3600e3) {
-      v = { at: r.ts, last: r.ts, ref: r.ref || "", type: r.d.type, os: r.d.os, br: r.d.br, model: r.d.model, w: r.d.w, staff: r.d.staff, lang: r.lang, pages: [] };
+      v = { at: r.ts, last: r.ts, ref: r.ref || "", src: srcOf(r), type: r.d.type, os: r.d.os, br: r.d.br, model: r.d.model, w: r.d.w, staff: r.d.staff, lang: r.lang, pages: [] };
       sess.push(v); if (key) bySid[key] = v;
     }
     if (!key) cur = v;
@@ -64,7 +67,7 @@ export default async function handler(req, res) {
     if (!isNaN(h)) hours[h % 24]++;
     if (r.entry) {
       totals.period.visits++;
-      refs[r.ref || "Απευθείας / QR"] = (refs[r.ref || "Απευθείας / QR"] || 0) + 1;
+      refs[srcOf(r)] = (refs[srcOf(r)] || 0) + 1;
     }
     if (d === today) { totals.today.views++; if (r.entry) totals.today.visits++; }
     if (new Date(r.ts).getTime() >= weekAgo) { totals.week.views++; if (r.entry) totals.week.visits++; }

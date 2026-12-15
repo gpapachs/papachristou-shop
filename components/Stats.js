@@ -81,7 +81,7 @@ function Sessions({ d }) {
                   {TYPE[v.type] || v.type}{v.staff ? " · δική μας" : ""}
                   {v.os && <div style={{ fontSize: 12, opacity: 0.7 }}>{[v.model, v.os, v.br].filter(Boolean).join(" · ")}{v.w ? ` · ${v.w}px` : ""}{v.lang === "en" ? " · EN" : ""}</div>}
                 </td>
-                <td style={td}>{v.ref || "Απευθείας / QR"}</td>
+                <td style={td}>{v.src || v.ref || "Απευθείας"}</td>
                 <td style={{ ...td, maxWidth: 320 }}>{v.pages.join(" → ")}</td>
                 <td style={td}>{v.pages.length > 1 || v.dur_s ? dur(v.dur_s) : "—"}</td>
               </tr>
