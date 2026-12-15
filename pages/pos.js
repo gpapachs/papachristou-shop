@@ -1151,6 +1151,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       setDisp(null);
       if (r.receipt) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
       else say(t.customer && t.customer.type === "pickup" ? "Παραδόθηκε ✓" : "Στάλθηκε στον διανομέα 🛵");
+      if (r.dm && r.dm.ok) setTimeout(() => say("DeliveryMan ✓ στα πρόχειρα"), 1800);
+      if (r.dm && r.dm.error) onErr(new Error("DeliveryMan: " + r.dm.error));
       if (curRef.current === t.id) setCurId(null);
       loadFloor();
     } catch (e) { onErr(e); }
@@ -1325,6 +1327,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                       ? <button className="ob-b green" disabled={busy || !(t.items || []).length} onClick={() => setDisp({ t: { ...t, due: t.due + (t.dsum || 0) } })}>{pickup ? "🛍 Παράδοση" : "🛵 Σε διανομέα"}</button>
                       : t.due > 0 ? <button className="ob-b teal" disabled={busy} onClick={() => setDisp({ t, settle: true })}>💶 Εξόφληση</button> : null}
                     <button className="ob-b slate" onClick={() => pick(t.id)}>✎ Άνοιγμα παραγγελίας</button>
+                    {t.ticket_no && <button className="ob-b slate" onClick={() => setRp(t.id)}>🖨 Επανεκτύπωση</button>}
                   </div>
                 </div>
               );
@@ -1480,7 +1483,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="pos-kpw" onClick={() => setRp(false)}>
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
             <div className="mh">🖨 Επανεκτύπωση · {tk ? tk.table_name : ""}</div>
-            <ReprintChooser ticketId={cur} onDone={() => setRp(false)} say={say} onErr={onErr} />
+            <ReprintChooser ticketId={rp === true ? cur : rp} onDone={() => setRp(false)} say={say} onErr={onErr} />
             <button className="pos-btn x-cancel" onClick={() => setRp(false)}>Άκυρο</button>
           </div>
         </div>
