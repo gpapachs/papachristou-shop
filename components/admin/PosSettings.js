@@ -21,7 +21,8 @@ function RoutingCard({ d, load }) {
   const [paper, setPaper] = useState(() => ({ ...(d.pos.paper_of || {}) }));
   const [open, setOpen] = useState({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setM(init()); setPaper({ ...(d.pos.paper_of || {}) }); }, [d]);
+  const sig = JSON.stringify([d.printers, d.pos.paper_of || {}]);   // μόνο όταν αλλάξουν πραγματικά (όχι στην αυτόματη ανανέωση της ουράς)
+  useEffect(() => { setM(init()); setPaper({ ...(d.pos.paper_of || {}) }); }, [sig]);
   const def = prs.find((p) => p.is_default) || prs[0];
   const nm = (id) => (prs.find((p) => p.id === id) || {}).name || "—";
   const effCat = (c) => m.cat[c] || (def && def.id);
@@ -375,18 +376,36 @@ export default function PosSettings() {
         )}
       </Card>
 
-      <Card title="Τελευταίες εκτυπώσεις (ουρά)" right={<button className="adm-btn ghost sm" onClick={load}>Ανανέωση</button>}>
-        {d.jobs.length ? d.jobs.map((j) => (
-          <div key={j.id} style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center", padding: "3px 0" }}>
-            <span>#{j.id} · {j.kind} · {j.title} · <b style={{ color: j.status === "done" ? "#15803d" : j.status === "error" ? "#b91c1c" : "inherit" }}>{{ queued: "σε αναμονή", printing: "τυπώνεται", done: "τυπώθηκε", error: "σφάλμα" }[j.status] || j.status}</b>{j.error ? " — " + j.error : ""} · {new Date(j.created_at).toLocaleString("el-GR")}</span>
-            {j.status === "error" && <button className="adm-btn ghost sm" onClick={async () => { await api({ action: "retry_job", id: j.id }); load(); }}>Ξανά</button>}
-          </div>)) : <div style={{ color: "var(--a-mute)" }}>Καμία.</div>}
+      <Card title="Ουρά εκτυπώσεων" sub="Ό,τι περιμένει ή απέτυχε μπορείς να το ξαναστείλεις ή να το σβήσεις. Αυτόματη ανανέωση κάθε 10″."
+        right={<div style={{ display: "flex", gap: 6 }}>
+          <button className="adm-btn ghost sm" onClick={load}>Ανανέωση</button>
+          <button className="adm-btn ghost sm" style={{ color: "#b91c1c" }} onClick={async () => { if (!confirm("Να σβηστούν ΟΛΑ όσα περιμένουν ή απέτυχαν; Δεν θα τυπωθούν.")) return; try { await api({ action: "clear_queue" }); toast("Η ουρά καθάρισε"); load(); } catch (e) { toast(e.message, "bad"); } }}>🗑 Καθαρισμός ουράς</button>
+        </div>}>
+        <QueueAuto load={load} />
+        {(() => {
+          const pname = (id) => (d.printers.find((p) => p.id === id) || {}).name || "—";
+          const waiting = d.jobs.filter((j) => j.status === "queued" || j.status === "error").length;
+          return (<>
+            <div style={{ fontSize: 13, marginBottom: 8, color: waiting ? "#b45309" : "var(--a-mute)" }}>{waiting ? `${waiting} σε αναμονή / με σφάλμα` : "Δεν περιμένει τίποτα."}</div>
+            {d.jobs.length ? d.jobs.map((j) => (
+              <div key={j.id} style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center", padding: "5px 0", borderTop: "1px solid var(--a-line, #eee)", flexWrap: "wrap" }}>
+                <span style={{ flex: 1, minWidth: 220 }}>#{j.id} · <b>{pname(j.printer_id)}</b> · {j.kind} · {j.title} · <b style={{ color: j.status === "done" ? "#15803d" : j.status === "error" ? "#b91c1c" : j.status === "queued" ? "#b45309" : "inherit" }}>{{ queued: "σε αναμονή", printing: "τυπώνεται", done: "τυπώθηκε", error: "σφάλμα" }[j.status] || j.status}</b>{j.error ? " — " + j.error : ""} · {new Date(j.created_at).toLocaleString("el-GR")}</span>
+                {j.status === "error" && <button className="adm-btn ghost sm" onClick={async () => { await api({ action: "retry_job", id: j.id }); load(); }}>Ξανά</button>}
+                {(j.status === "queued" || j.status === "error") && <button className="adm-btn ghost sm" style={{ color: "#b91c1c" }} onClick={async () => { try { await api({ action: "delete_job", id: j.id }); load(); } catch (e) { toast(e.message, "bad"); } }}>Διαγραφή</button>}
+              </div>)) : <div style={{ color: "var(--a-mute)" }}>Καμία.</div>}
+          </>);
+        })()}
       </Card>
       </>)}
     </div>
   );
 }
 
+
+function QueueAuto({ load }) {
+  useEffect(() => { const t = setInterval(load, 10000); return () => clearInterval(t); }, []);
+  return null;
+}
 
 // Τερματικά καρτών (Viva κ.ά.) συνδεδεμένα μέσω Wrapp: η πληρωμή με κάρτα στέλνει το ποσό στο τερματικό
 function TerminalsCard({ d, load, toast }) {

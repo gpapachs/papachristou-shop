@@ -63,7 +63,7 @@ export default async function handler(req, res) {
         s.from("pos_printers").select("*").order("sort").order("id"),
         getMenu(),
         getOrderSettings(),
-        s.from("pos_print_jobs").select("id,printer_id,kind,title,status,error,created_at").order("id", { ascending: false }).limit(15),
+        s.from("pos_print_jobs").select("id,printer_id,kind,title,status,error,created_at").order("id", { ascending: false }).limit(40),
       ]);
       const { data: ag } = await s.from("menu").select("data").eq("id", "pos_agent").maybeSingle();
       const { data: caps } = await s.from("pos_captures").select("id,at,src,listen,label,size,preview,raster,codepage").order("id", { ascending: false }).limit(10);
@@ -132,6 +132,15 @@ export default async function handler(req, res) {
         const cfg = await getOrderSettings();
         const pos = { ...(cfg.pos || {}), agent_key: crypto.randomBytes(24).toString("base64url") };
         await saveOrderSettings({ ...cfg, pos });
+        return res.json({ ok: true });
+      }
+      if (b.action === "delete_job") {
+        await s.from("pos_print_jobs").delete().eq("id", b.id).neq("status", "printing");
+        return res.json({ ok: true });
+      }
+      if (b.action === "clear_queue") { // σβήνει όσα περιμένουν ή απέτυχαν (όχι όσα τυπώνονται τώρα)
+        const { error } = await s.from("pos_print_jobs").delete().in("status", b.errorsOnly ? ["error"] : ["queued", "error"]);
+        if (error) throw new Error(error.message);
         return res.json({ ok: true });
       }
       if (b.action === "retry_job") {
