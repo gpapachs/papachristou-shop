@@ -15,13 +15,18 @@ function readCookie(name) {
 
 // Προβολή σελίδας για τα στατιστικά (χωρίς cookies / προσωπικά στοιχεία)
 function track(path, entry) {
-  if (/^\/(admin|api|success)/.test(path)) return;
+  if (/^\/(admin|api|success|pos|tameio|online)/.test(path)) return;
   try {
+    // αριθμός «επίσκεψης» μόνο για αυτή την καρτέλα (σβήνει όταν κλείσει) — ομαδοποιεί τις σελίδες μίας επίσκεψης
+    let sid = "";
+    try { sid = sessionStorage.getItem("pv_sid") || ""; if (!sid) { sid = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("pv_sid", sid); } } catch (e) {}
     const body = JSON.stringify({
       p: path,
       r: entry ? document.referrer : "",
       e: entry,
       l: document.documentElement.lang || "el",
+      s: sid,
+      w: Math.round(window.screen && window.screen.width) || 0,
     });
     if (navigator.sendBeacon) navigator.sendBeacon("/api/track", new Blob([body], { type: "application/json" }));
     else fetch("/api/track", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true });
@@ -45,6 +50,11 @@ export default function App({ Component, pageProps }) {
   }, [router.asPath]);
 
   useEffect(() => {
+    // Συσκευές προσωπικού (διαχειριστικό / ταμείο / online): σημάδι ώστε οι επισκέψεις τους στο site να ξεχωρίζουν
+    if (/^\/(admin|pos|tameio|online)/.test(router.pathname)) {
+      try { document.cookie = "papa_staff=1; domain=.psitopoleiopapachristou.gr; path=/; max-age=31536000; SameSite=Lax; Secure"; } catch (e) {}
+      return;
+    }
     let sameOriginRef = false;
     try { sameOriginRef = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
     track(router.asPath.split("#")[0].split("?")[0], !sameOriginRef);

@@ -43,15 +43,59 @@ export default function Stats() {
               <Bars data={d.hours.map((v, h) => ({ label: String(h).padStart(2, "0"), v }))} small />
             </Box>
           </div>
+          <Sessions d={d} />
           {d.totals.period.views === 0 && (
             <p style={{ fontSize: 13, opacity: 0.6 }}>Δεν υπάρχουν ακόμα επισκέψεις. Η καταγραφή ξεκίνησε με αυτή την έκδοση — δες ξανά σε λίγες ώρες.</p>
           )}
-          <p style={{ fontSize: 12, opacity: 0.5 }}>Δεν καταγράφονται cookies ούτε προσωπικά στοιχεία· μόνο ποια σελίδα άνοιξε, πότε, από ποια συσκευή και από ποιο site ήρθε ο επισκέπτης. Οι δικές σου επισκέψεις στο διαχειριστικό δεν μετράνε.</p>
+          <p style={{ fontSize: 12, opacity: 0.5 }}>Δεν καταγράφονται cookies ούτε προσωπικά στοιχεία· μόνο ποια σελίδα άνοιξε, πότε, από ποια συσκευή και από ποιο site ήρθε ο επισκέπτης. Οι δικές σου επισκέψεις στο διαχειριστικό δεν μετράνε, ούτε (από 15/12) οι επισκέψεις στο site από συσκευές όπου έχει ανοίξει το διαχειριστικό, το ταμείο ή οι online παραγγελίες.</p>
         </>
       )}
     </div>
   );
 }
+
+const TYPE = { mobile: "📱 Κινητό", desktop: "💻 Υπολογιστής", tablet: "📲 Tablet" };
+const hm = (iso) => new Date(iso).toLocaleString("el-GR", { timeZone: "Europe/Athens", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const dur = (s) => (s < 60 ? `${s}″` : `${Math.floor(s / 60)}′ ${s % 60}″`);
+function Sessions({ d }) {
+  const [staff, setStaff] = useState(false);
+  const [onlyNew, setOnlyNew] = useState(false);
+  const list = (d.sessions || []).filter((v) => (staff || !v.staff) && (!onlyNew || v.os));
+  return (
+    <Box title="Αναλυτικά: ποιος μπήκε (ώρα & συσκευή)">
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10, alignItems: "center" }}>
+        <button onClick={() => setStaff(!staff)} style={{ ...chip, ...(staff ? chipOn : {}) }}>Εμφάνιση και των δικών μας συσκευών{d.staff_views ? ` (${d.staff_views})` : ""}</button>
+        <button onClick={() => setOnlyNew(!onlyNew)} style={{ ...chip, ...(onlyNew ? chipOn : {}) }}>Μόνο με πλήρη στοιχεία συσκευής</button>
+        <span style={{ fontSize: 12, opacity: 0.6 }}>{list.length} επισκέψεις · οι πιο πρόσφατες πρώτα</span>
+      </div>
+      <div style={{ overflowX: "auto", maxHeight: 520, overflowY: "auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+          <thead><tr style={{ textAlign: "left", position: "sticky", top: 0, background: "var(--a-card, #fff)" }}>
+            <th style={th}>Ώρα</th><th style={th}>Συσκευή</th><th style={th}>Από</th><th style={th}>Σελίδες</th><th style={th}>Διάρκεια</th>
+          </tr></thead>
+          <tbody>
+            {list.map((v, i) => (
+              <tr key={i} style={{ borderTop: "1px solid rgba(127,127,127,.2)", opacity: v.staff ? 0.55 : 1 }}>
+                <td style={td}><b>{hm(v.at)}</b></td>
+                <td style={td}>
+                  {TYPE[v.type] || v.type}{v.staff ? " · δική μας" : ""}
+                  {v.os && <div style={{ fontSize: 12, opacity: 0.7 }}>{[v.model, v.os, v.br].filter(Boolean).join(" · ")}{v.w ? ` · ${v.w}px` : ""}{v.lang === "en" ? " · EN" : ""}</div>}
+                </td>
+                <td style={td}>{v.ref || "Απευθείας / QR"}</td>
+                <td style={{ ...td, maxWidth: 320 }}>{v.pages.join(" → ")}</td>
+                <td style={td}>{v.pages.length > 1 || v.dur_s ? dur(v.dur_s) : "—"}</td>
+              </tr>
+            ))}
+            {!list.length && <tr><td colSpan={5} style={{ ...td, opacity: 0.6 }}>Καμία επίσκεψη.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ fontSize: 12, opacity: 0.55, margin: "8px 0 0" }}>Συσκευή, λειτουργικό και browser καταγράφονται από 15/12· οι παλιότερες επισκέψεις έχουν μόνο τον τύπο συσκευής. Η «διάρκεια» είναι από την πρώτη ως την τελευταία σελίδα που άνοιξε.</p>
+    </Box>
+  );
+}
+const th = { padding: "6px 8px", fontSize: 12, opacity: 0.7, fontWeight: 600 };
+const td = { padding: "7px 8px", verticalAlign: "top" };
 
 function Tile({ label, a, b }) {
   return (

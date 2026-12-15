@@ -55,6 +55,10 @@ export default function ProductCard({ p, cats, cfg, onEdit, onClose, onPickImage
           <Switch checked={p.available !== false} onChange={(v) => onEdit({ available: v, ...(v ? {} : {}) }, true)} label="Διαθέσιμο" />
           <Switch checked={p.available !== false && !p.orderOff && p.only !== "table" && !p.posOnly} disabled={p.only === "table" || p.available === false || !!p.posOnly} onChange={(v) => onEdit({ orderOff: !v }, true)} label="Online παραγγελίες" />
           <Switch checked={!!p.posOnly} onChange={(v) => onEdit({ posOnly: v || undefined }, true)} label="Μόνο στο ταμείο (κρυφό στο site)" />
+          <label className="adm-row" style={{ gap: 8, alignItems: "center", fontSize: 13.5 }}>Χρώμα στο ταμείο
+            <input type="color" value={p.color || "#ffffff"} onChange={(e) => onEdit({ color: e.target.value }, true)} style={{ width: 40, height: 28, border: 0, background: "none", padding: 0 }} />
+            {p.color && <button type="button" className="adm-btn ghost sm" onClick={() => onEdit({ color: undefined }, true)}>Χωρίς</button>}
+          </label>
         </div>
 
         <h4>ΦΠΑ</h4>
