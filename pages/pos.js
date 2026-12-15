@@ -104,6 +104,15 @@ const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
 const upEl = (t) => String(t || "").normalize("NFD").replace(/[\u0301\u0384]/g, "").normalize("NFC").toLocaleUpperCase("el-GR");
 const nameFor = (ui, t) => (ui && ui.theme === "cards" ? upEl(t) : t);
 function catNameOf(catalog, id) { const c = catalog && catalog.cats.find((x) => x.id === id); return c ? c.name : ""; }
+// Χρώμα πλακιδίου από το προϊόν (όπως στο FastOrder) με αναγνώσιμο κείμενο
+function tileStyle(catalog, it) {
+  const st = { "--h": catHue(catalog, it.cat) };
+  const m = /^#([0-9a-f]{6})$/i.exec(it.color || "");
+  if (!m) return st;
+  const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return { ...st, background: it.color, borderColor: "rgba(0,0,0,.18)", "--tx": lum > 0.6 ? "#14181f" : "#ffffff" };
+}
 function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
@@ -547,7 +556,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               const gs = catalog ? groupsOf(it) : [];
               const isOpen = openX && openX.id === it.id;
               const tile = (
-                <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "")} style={{ "--h": catHue(catalog, it.cat) }}>
+                <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "") + (it.color ? " pc" : "")} style={tileStyle(catalog, it)}>
                   <button className="tmain" onClick={() => add(it)}>
                     <span className="in">{nameFor(ui, it.name)}</span>
                     {ui.prices && <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>}
@@ -1134,13 +1143,13 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               {catalog.cats.map((c) => <button key={c.id} style={{ "--h": catHue(catalog, c.id) }} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}
               <input className="rg-search" placeholder="🔍 Αναζήτηση / κωδικός" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
-            <div className="pos-items tiles sz-m catc">
+            <div className={"pos-items tiles sz-m catc cols" + (ui.cols || 7)}>
               {items.map((it) => {
                 const inDraft = drafts.filter((l) => l.item_id === it.id).reduce((a, l) => a + l.qty, 0);
                 const gs = groupsOf(it);
                 const isOpen = openX && openX.id === it.id;
                 const tile = (
-                  <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "")} style={{ "--h": catHue(catalog, it.cat) }}>
+                  <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "") + (it.color ? " pc" : "")} style={tileStyle(catalog, it)}>
                     <button className="tmain" onClick={() => tapItem(it)}>
                       <span className="in">{nameFor(ui, it.name)}</span>
                       <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>
@@ -1249,6 +1258,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       {thm && (
         <div className="pos-kpw" onClick={() => setThm(false)}>
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="mh">Στήλες προϊόντων</div>
+            <div className="rg-themes">
+              {[5, 6, 7, 8].map((n) => <button key={n} className={(ui.cols || 7) === n ? "on" : ""} onClick={() => setUi({ cols: n })}>{n} στήλες</button>)}
+            </div>
             <div className="mh">Θέμα εμφάνισης · αυτό το ταμείο</div>
             <div className="rg-themes">
               {THEMES.map(([k, l, bg, ac]) => (
@@ -1659,6 +1672,8 @@ const CSS = `
 .pos.th-light{--x:#1e6fd0;--sheet:#fbfcfb;--press:#e9efeb}
 .pos.light .pos-toast{color:#fff;background:#2a1f17}
 .pos-items.catc .pos-tile{background:hsl(var(--h) 38% 15%);border-color:hsl(var(--h) 45% 28%)}
+.pos-items .pos-tile.pc .in,.pos-items .pos-tile.pc .ip,.pos-items .pos-tile.pc .tl,.pos-items .pos-tile.pc .tcat,.pos.light .pos-items.catc .pos-tile.pc .in{color:var(--tx)!important} .pos-items .pos-tile.pc .tcat,.pos-items .pos-tile.pc .tl{opacity:.75} .pos-items .pos-tile.pc .tplus{color:var(--tx);border-left-color:rgba(0,0,0,.2);background:rgba(0,0,0,.08)}
+.pos-items.tiles.cols5{grid-template-columns:repeat(5,minmax(0,1fr))} .pos-items.tiles.cols6{grid-template-columns:repeat(6,minmax(0,1fr))} .pos-items.tiles.cols7{grid-template-columns:repeat(7,minmax(0,1fr))} .pos-items.tiles.cols8{grid-template-columns:repeat(8,minmax(0,1fr))}
 .pos-items.catc .pos-tile .ip{color:hsl(var(--h) 60% 78%)}
 .pos.light .pos-items.catc .pos-tile{background:hsl(var(--h) 70% 93%);border-color:hsl(var(--h) 55% 80%)} .pos.light .pos-items.catc .pos-tile .in{color:hsl(var(--h) 45% 22%)}
 .pos.light .pos-items.catc .pos-tile .ip{color:hsl(var(--h) 55% 32%)}
@@ -1887,7 +1902,7 @@ const CSS = `
 .pos.th-cards .pos-tile .badge{top:6px;left:auto;right:34px;min-width:22px;height:22px;font-size:12px} .pos.th-cards .pos-tile:not(.hasx) .badge{right:6px} .pos.th-cards .pos-tile:has(.badge){border-color:var(--acc)}
 .pos.th-cards .pos-tile.open{border-color:var(--x);box-shadow:0 0 0 2px rgba(124,58,237,.25)}
 .pos.th-cards .pos-items.list .pos-tile{min-height:0} .pos.th-cards .pos-items.list .tcat{display:none} .pos.th-cards .pos-items.list .pos-tile .tmain{padding:12px} .pos.th-cards .pos-items.list .tpr{width:auto;margin:0 0 0 auto;gap:6px}
-@media (max-width:900px){.pos.th-cards .pos-items.tiles{--tile:150px;gap:10px;padding:10px} .pos.th-cards .rg-cats{flex-wrap:nowrap;overflow-x:auto}}
+@media (max-width:900px){.pos-items.tiles.cols5,.pos-items.tiles.cols6,.pos-items.tiles.cols7,.pos-items.tiles.cols8{grid-template-columns:repeat(auto-fill,minmax(var(--tile,150px),1fr))} .pos.th-cards .pos-items.tiles{--tile:150px;gap:10px;padding:10px} .pos.th-cards .rg-cats{flex-wrap:nowrap;overflow-x:auto}}
 @media (max-width:420px){.pos.th-cards .pos-items.tiles{grid-template-columns:1fr 1fr}}
 `;
 
