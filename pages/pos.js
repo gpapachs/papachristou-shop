@@ -9,10 +9,54 @@ const REASONS = ["Λάθος καταχώρηση", "Άλλαξε γνώμη ο 
 
 // Εκτυπωτής ΔΕΠΑ/αποδείξεων για ΑΥΤΗ τη συσκευή (αν οριστεί υπερισχύει του καναλιού)
 const devPrinter = () => { try { return localStorage.getItem("pos_dev_printer") || ""; } catch { return ""; } };
+let DEV_ID = "";
+const devId = () => {
+  if (DEV_ID) return DEV_ID;
+  try { DEV_ID = localStorage.getItem("pos_dev_id") || ""; if (!DEV_ID) { DEV_ID = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("pos_dev_id", DEV_ID); } } catch { DEV_ID = DEV_ID || Math.random().toString(36).slice(2); }
+  return DEV_ID;
+};
+// Ανανέωση όταν η συσκευή «ξυπνά» / ξαναγίνεται ορατή (οι χρονομετρητές παγώνουν στο παρασκήνιο)
+function useWake(fn) {
+  const ref = useRef(fn); ref.current = fn;
+  useEffect(() => {
+    const go = () => { if (document.visibilityState === "visible") ref.current(); };
+    document.addEventListener("visibilitychange", go); window.addEventListener("focus", go); window.addEventListener("online", go);
+    return () => { document.removeEventListener("visibilitychange", go); window.removeEventListener("focus", go); window.removeEventListener("online", go); };
+  }, []);
+}
+// Κλείδωμα της ανοιχτής παραγγελίας σε αυτή τη συσκευή (heartbeat κάθε 7″)
+function useCartLock(id, mode) {
+  const [by, setBy] = useState(null);
+  const modeRef = useRef(mode); modeRef.current = mode;
+  const force = useRef(false);
+  const beat = useRef(null);
+  beat.current = async () => {
+    if (!id || String(id).startsWith("tmp")) return;
+    try { const r = await api("lock", { ticket_id: id, mode: modeRef.current, force: force.current }); force.current = false; setBy(r.ok ? null : r.by); } catch (e) {}
+  };
+  useEffect(() => {
+    setBy(null);
+    if (!id) return;
+    beat.current();
+    const t = setInterval(() => beat.current(), 7000);
+    return () => { clearInterval(t); try { fetch("/api/pos/unlock", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "x-pos-dev": devId() }, body: JSON.stringify({ ticket_id: id }) }); } catch (e) {} };
+  }, [id]);
+  useEffect(() => { if (id) beat.current(); }, [mode]);
+  useWake(() => beat.current());
+  return { by, take: () => { force.current = true; beat.current(); } };
+}
+function LockBar({ lk }) {
+  if (!lk.by) return null;
+  return (
+    <div className="lockbar">🔒 Το {lk.by.mode === "pay" ? "πληρώνει" : "έχει ανοιχτό"} ο/η <b>{lk.by.name}</b> σε άλλη συσκευή — μόνο προβολή
+      {lk.by.mode !== "pay" && <button onClick={lk.take}>Πάρ' το</button>}
+    </div>
+  );
+}
 async function api(action, body, method) {
   const r = await fetch(`/api/pos/${action}${method === "GET" && body ? "?" + new URLSearchParams(body) : ""}`, {
     method: method || "POST",
-    headers: { "Content-Type": "application/json", "x-pos-printer": devPrinter() },
+    headers: { "Content-Type": "application/json", "x-pos-printer": devPrinter(), "x-pos-dev": devId() },
     body: method === "GET" ? undefined : JSON.stringify(body || {}),
   });
   const j = await r.json().catch(() => ({}));
@@ -278,7 +322,8 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
   const boxRef = useRef(null);
   const [boxW, setBoxW] = useState(800);
   async function load() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
-  useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 6000); return () => clearInterval(t); }, []);
+  useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 3000); return () => clearInterval(t); }, []);
+  useWake(load);
   useEffect(() => { const m = () => boxRef.current && setBoxW(boxRef.current.clientWidth); m(); window.addEventListener("resize", m); return () => window.removeEventListener("resize", m); }, [f, area, view, wide]);
   if (!f) return <div className="pos-center">Φόρτωση τραπεζιών…</div>;
   const mode = view || (wide ? "map" : "grid");
@@ -330,7 +375,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
             return (
               <button key={t.id} className={"pos-mt" + (o ? " busy st-" + (o.drafts ? "draft" : o.due > 0 ? "busy" : "paid") : "") + (t.shape === "round" ? " round" : "")} onClick={() => open(t)}
                 style={{ left: t.x * scale, top: t.y * scale, width: (t.w || 70) * scale, height: (t.h || 70) * scale, transform: t.rot ? `rotate(${t.rot}deg)` : undefined }}>
-                <span className="tn">{t.name}</span>
+                <span className="tn">{t.name}</span>{o && o.lock && <span className="tlock">🔒 {o.lock.name}{o.lock.mode === "pay" ? " · πληρώνει" : ""}</span>}
                 {o ? <span className="tt">{eur(o.due)} · {mins(o.opened_at)}′</span> : <span className="tm">{t.seats}</span>}
               </button>
             );
@@ -342,7 +387,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
             const o = openBy.get(t.id);
             return (
               <button key={t.id} className={"pos-table" + (o ? " busy st-" + (o.drafts ? "draft" : o.due > 0 ? "busy" : "paid") : "")} onClick={() => open(t)}>
-                <span className="tn">{t.name}</span>
+                <span className="tn">{t.name}</span>{o && o.lock && <span className="tlock">🔒 {o.lock.name}{o.lock.mode === "pay" ? " · πληρώνει" : ""}</span>}
                 {o ? <><span className="tt">{eur(o.due)}</span><span className="tm">{mins(o.opened_at)}′{o.drafts ? ` · ${o.drafts} πρόχ.` : ""}</span></>
                    : <span className="tm">{t.seats} θέσεις</span>}
               </button>
@@ -360,7 +405,8 @@ function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
   const [tab, setTab] = useState(null); // area id | "pack" | "phone"
   const [, tick] = useState(0);
   async function load() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setTab((a) => a || (j.areas[0] ? j.areas[0].id : "pack")); } catch (e) { onErr(e); } }
-  useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 5000); return () => clearInterval(t); }, []);
+  useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 3000); return () => clearInterval(t); }, []);
+  useWake(load);
   if (!f) return <div className="pos-center">Φόρτωση…</div>;
   const tableOpen = f.open.filter((t) => t.table_id);
   const openBy = new Map(tableOpen.map((t) => [t.table_id, t]));
@@ -402,7 +448,7 @@ function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
           const o = openBy.get(t.id);
           return (
             <button key={t.id} className={"cf-t " + st(o)} onClick={() => open(t)}>
-              <span className="n">{t.name}</span>
+              <span className="n">{t.name}</span>{o && o.lock && <span className="tlock">🔒 {o.lock.name}{o.lock.mode === "pay" ? " · πληρώνει" : ""}</span>}
               <span className="v">{o ? lbl(o) : t.seats + " θέσεις"}</span>
               {o && <span className="m">{mins(o.opened_at)}′{o.waiter ? " · " + o.waiter : ""}</span>}
             </button>
@@ -466,13 +512,15 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
     await flushing.current; flushing.current = null;
   }
   useEffect(() => () => { if (pend.current.size) flush(); }, []);
-  async function reload() { if (pend.current.size || pq.current.size || flushing.current) return; try { setV(await api("ticket", { id }, "GET")); } catch (e) { if (e.gone) onBack(); else onErr(e); } }
+  async function reload() { if (pend.current.size || pq.current.size || flushing.current) return; try { const nv = await api("ticket", { id }, "GET"); if (nv.ticket && nv.ticket.status && nv.ticket.status !== "open") { say("Η παραγγελία έκλεισε από άλλη συσκευή"); onBack(); return; } setV(nv); } catch (e) { if (e.gone) { say("Η παραγγελία έκλεισε από άλλη συσκευή"); onBack(); } else onErr(e); } }
   useEffect(() => {
     reload();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
-    const t = setInterval(reload, 10000);
+    const t = setInterval(reload, 3000);
     return () => clearInterval(t);
   }, [id]);
+  useWake(reload);
+  const lk = useCartLock(id, sheet === "pay" ? "pay" : "edit");
 
   const drafts = v ? v.lines.filter((l) => l.status === "draft") : [];
   const sent = v ? v.lines.filter((l) => l.status === "sent") : [];
@@ -535,6 +583,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         <button className="pos-ghost" onClick={onBack}>‹ Τραπέζια</button>
         <div style={{ textAlign: "right" }}><b>{v.ticket.table_name}</b><div className="pos-sub">Υπόλοιπο {eur(v.due)}</div></div>
       </header>
+      <LockBar lk={lk} />
       {v.ticket.customer && (
         <div className="pos-cust">{v.ticket.customer.type === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"} · <b>{v.ticket.customer.name}</b> {v.ticket.customer.phone && <a href={"tel:" + v.ticket.customer.phone}>{v.ticket.customer.phone}</a>}{v.ticket.customer.address ? " · " + v.ticket.customer.address : ""}{v.ticket.customer.notes ? " · " + v.ticket.customer.notes : ""}
           {v.ticket.customer.type === "delivery" && v.ticket.kind === "phone" && <DmLine t={{ id: v.ticket.id, customer: v.ticket.customer, ticket_no: v.ticket.ticket_no }} onErr={onErr} />}</div>
@@ -926,9 +975,11 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   useEffect(() => {
     loadFloor();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
-    const t = setInterval(() => { loadFloor(); reload(); tick((x) => x + 1); }, 6000);
+    const t = setInterval(() => { loadFloor(); reload(); tick((x) => x + 1); }, 3000);
     return () => clearInterval(t);
   }, []);
+  useWake(() => { loadFloor(); reload(); });
+  const lk = useCartLock(cur, payFor || payConf ? "pay" : "edit");
   // εξωτερικό άνοιγμα (π.χ. από τηλεφωνική φόρμα / κλήση)
   useEffect(() => { if (ext) { pick(ext.id, ext.tab || "deliv"); setExt(null); } }, [ext]);
 
@@ -1192,7 +1243,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               const o = openBy.get(t.id);
               return (
                 <button key={t.id} className={"cf-t " + st(o)} onClick={async () => { try { const j = await api("open", { table_id: t.id }); pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } }}>
-                  <span className="n">{t.name}</span>
+                  <span className="n">{t.name}</span>{o && o.lock && <span className="tlock">🔒 {o.lock.name}{o.lock.mode === "pay" ? " · πληρώνει" : ""}</span>}
                   <span className="v">{o ? (o.drafts ? `${o.drafts} πρόχειρα` : o.due > 0 ? eur(o.due) : "εξοφλήθηκε") : t.seats + " θέσεις"}</span>
                   {o && <span className="m">{mins(o.opened_at)}′{o.waiter ? " · " + o.waiter : ""}</span>}
                 </button>
@@ -1323,6 +1374,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         </button>
       )}
       <div className="rg-right">
+        <LockBar lk={lk} />
         <button className="rg-back" onClick={() => setPane("menu")}>‹ Κατάλογος</button>
         <div className="rg-oh">
           <b>{tk ? tk.table_name : tab === "deliv" ? "Διάλεξε παραγγελία" : tab === "tables" ? "Διάλεξε τραπέζι" : "Νέα παραγγελία"}</b>
@@ -1781,6 +1833,9 @@ const CSS = `
 .dm-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:4px 0}
 .dm-line button{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:5px 10px;font-weight:700;font-size:13px;color:#1f2937}
 .dm-ok{color:#15803d;font-weight:700} .dm-err{color:#b91c1c;font-weight:700} .dm-no{color:#6b7280}
+.tlock{display:block;font-size:11.5px;font-weight:800;color:#b45309;margin-top:2px}
+.lockbar{position:sticky;top:0;z-index:30;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:8px 12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lockbar button{margin-left:auto;border:0;background:#78350f;color:#fff;border-radius:8px;padding:6px 12px;font-weight:800}
 .pos-topacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .pos-topacts .pos-btn{background:#1f2937!important;color:#fff!important;padding:9px 12px;font-size:14px;border-radius:10px;white-space:nowrap}
 .pos-topacts .pos-ghost{padding:8px 10px;font-size:14px;white-space:nowrap;color:var(--txt,#1f2937)}

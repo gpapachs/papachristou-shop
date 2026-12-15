@@ -135,7 +135,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
               <div>{o.address.street} {o.address.number}</div>
               {o.address.area && <div>{o.address.area}</div>}
             </>}
-            <div>☎ {o.phone}</div>
+            <div>ΤΗΛ {o.phone}</div>
           </div>
           {o.method === "delivery" && o.address && (o.address.floor || o.address.bell || o.address.notes) && (
             <div className="kv" style={{ marginTop: 4 }}>

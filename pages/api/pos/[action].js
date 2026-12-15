@@ -5,6 +5,7 @@ import { allow } from "../../../lib/ratelimit";
 
 // API του POS (σερβιτόροι). Όλες οι κινήσεις περνούν από εδώ με τον χρήστη του cookie pos_auth.
 const PAYS = ["cash", "card", "iris"];
+const MUT = new Set(["add", "clear", "draft", "send", "cancel", "pay", "checkout", "dispatch", "note", "void", "close", "cancel-order", "customer", "reopen"]);
 const CID = (x) => { const v = String(x || ""); if (!/^[0-9a-f-]{36}$/i.test(v)) throw Object.assign(new Error("Η παραγγελία δεν είναι πια ανοιχτή."), { gone: true }); return v; };
 
 export default async function handler(req, res) {
@@ -23,14 +24,20 @@ export default async function handler(req, res) {
 
     const who0 = await posUser(req);
     if (!who0) return res.status(401).json({ error: "Σύνδεση ξανά." });
-    const who = { ...who0, devPrinter: Number(req.headers["x-pos-printer"]) || null };
+    const who = { ...who0, devPrinter: Number(req.headers["x-pos-printer"]) || null, dev: String(req.headers["x-pos-dev"] || "").slice(0, 40) || null };
     const b = req.body || {};
     const q = req.query;
+    // αλλαγές σε παραγγελία που κρατά άλλη συσκευή → απορρίπτονται
+    if (req.method === "POST" && b.ticket_id && /^[0-9a-f-]{36}$/i.test(String(b.ticket_id)) && MUT.has(action)) {
+      try { await POS.assertUnlocked(String(b.ticket_id), who); } catch (e) { if (e.locked) return res.status(423).json({ error: e.message, locked: true }); throw e; }
+    }
 
     switch (action) {
       case "me": return res.json({ user: who });
       case "catalog": return res.json(await POS.catalog());
-      case "floor": return res.json(await POS.floor());
+      case "floor": return res.json(await POS.floor(who));
+      case "lock": return res.json(await POS.lockCart(CID(b.ticket_id), who, b.mode, !!b.force));
+      case "unlock": return res.json(await POS.unlockCart(CID(b.ticket_id), who));
       case "open": return res.json({ ticket_id: await POS.openTicket(Number(b.table_id), who) });
       case "counter": {
         const id = await POS.openCounter(b.kind, b.customer, who);
