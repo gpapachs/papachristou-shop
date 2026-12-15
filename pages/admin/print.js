@@ -82,6 +82,9 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
         .tk .reprint { border: 2px solid #000; text-align: center; font: 800 15px/1.3 Arial, Helvetica, sans-serif; padding: 4px 2px; margin: 0 0 8px; letter-spacing: .5px; }
         .tk h1 { font-size: 22px; margin: 2px 0; text-align: center; }
         .tk .big { font-size: 17px; font-weight: 800; }
+        .tk .blk { background: #000 !important; color: #fff !important; text-align: center; font: 900 18px/1.25 Arial, Helvetica, sans-serif; padding: 6px 4px; margin: 6px 0; letter-spacing: .5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .tk .blk * { color: #fff !important; }
+        .tk .cust div { font: 900 21px/1.25 Arial, Helvetica, sans-serif; overflow-wrap: anywhere; }
         .tk hr { border: none; border-top: 1px dashed #000; margin: 6px 0; }
         .tk table { width: 100%; border-collapse: collapse; }
         .tk td { vertical-align: top; padding: 3px 0; }
@@ -121,22 +124,26 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
       {showOrder && (
         <div className="tk">
           {copy && <div className="reprint">*** {copy} ***</div>}
+          <div className="blk">{o.method === "delivery" ? "ΔΙΑΝΟΜΗ · DELIVERY" : "ΠΑΡΑΛΑΒΗ"}</div>
           <h1>ONLINE #{o.code}</h1>
-          <div className="c" style={{ fontWeight: 800 }}>— {o.method === "delivery" ? "DELIVERY" : "ΠΑΡΑΛΑΒΗ"} —</div>
           <div className="c">Ημ/νία &amp; Ώρα: {when}</div>
           {o.wanted_at && <div className="c big">ΓΙΑ ΤΙΣ {o.wanted_at}</div>}
           <hr />
-          <div className="kv">
-            <span>ΟΝΟΜΑ:</span><b>{o.name}</b>
-            <span>ΤΗΛ.:</span><b>{o.phone}</b>
+          <div className="cust">
+            <div>{o.name}</div>
             {o.method === "delivery" && o.address && <>
-              <span>ΔΙΕΥΘΥΝΣΗ:</span><b>{o.address.street} {o.address.number}</b>
-              {o.address.area && <><span>ΠΕΡΙΟΧΗ:</span><b>{o.address.area}</b></>}
+              <div>{o.address.street} {o.address.number}</div>
+              {o.address.area && <div>{o.address.area}</div>}
+            </>}
+            <div>☎ {o.phone}</div>
+          </div>
+          {o.method === "delivery" && o.address && (o.address.floor || o.address.bell || o.address.notes) && (
+            <div className="kv" style={{ marginTop: 4 }}>
               {o.address.floor && <><span>ΟΡΟΦΟΣ:</span><b>{o.address.floor}</b></>}
               {o.address.bell && <><span>ΚΟΥΔΟΥΝΙ:</span><b>{o.address.bell}</b></>}
               {o.address.notes && <><span>ΟΔΗΓΙΕΣ:</span><b>{o.address.notes}</b></>}
-            </>}
-          </div>
+            </div>
+          )}
           <hr />
           <table><tbody>
             {(groups || [{ name: null, idx: o.items.map((_, i) => i) }]).map((g, gi) => (
@@ -151,7 +158,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
           </tbody></table>
           <hr />
           <div className="big">ΣΥΝΟΛΟ: {eur(o.total_cents)}</div>
-          <div className="big">{o.payment === "card" ? (o.paid ? "ΠΛΗΡΩΜΕΝΗ ΜΕ ΚΑΡΤΑ" : "ΚΑΡΤΑ — ΑΠΛΗΡΩΤΗ") : "ΜΕ ΜΕΤΡΗΤΑ"}</div>
+          <div className="blk">{o.payment === "card" ? (o.paid ? "ΠΛΗΡΩΜΕΝΗ ΜΕ ΚΑΡΤΑ" : "ΚΑΡΤΑ — ΑΠΛΗΡΩΤΗ") : "ΠΛΗΡΩΜΗ: ΜΕΤΡΗΤΑ"}</div>
           {o.notes && (<><hr /><div style={{ fontSize: 15, fontWeight: 800, border: "2px solid #000", padding: "4px 6px" }}>ΣΧΟΛΙΟ: {o.notes}</div></>)}
           <hr />
           <div className="c" style={{ fontSize: 11 }}>{rc ? `Απόδειξη: ${rc.series} ${rc.num}` : "Δελτίο παραγγελίας — δεν αποτελεί απόδειξη"}</div>
@@ -174,6 +181,7 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
             {copy && <div className="reprint">*** {copy} ***</div>}
             <div className="c"><img className="logo" src="/katalogos/logo-dark.svg" alt="" /></div>
             {/* το λογότυπο περιέχει ήδη «ΠΑΠΑΧΡΗΣΤΟΥ — ΠΑΡΑΔΟΣΙΑΚΟ ΨΗΤΟΠΩΛΕΙΟ» */}
+            <div className="blk">{o.method === "delivery" ? "ΔΙΑΝΟΜΗ · DELIVERY" : "ΠΑΡΑΛΑΒΗ"}</div>
             <div className="c tt" style={{ marginTop: 6 }}>ΦΟΡΟΛΟΓΙΚΗ ΑΠΟΔΕΙΞΗ</div>
             <div className="c tt">{biz.name}</div>
             <div className="c">{biz.activity}</div>
@@ -207,7 +215,8 @@ export default function Print({ o, lines, biz, auto, copy, only, demo, pdf, grou
             </table>
             <hr />
             <div className="row tot"><span>ΣΥΝΟΛΟ:</span><span>{num(T.tot)}€</span></div>
-            <div className="row tot"><span>{o.payment === "card" ? "ΜΕ ΚΑΡΤΑ:" : "ΜΕΤΡΗΤΑ:"}</span><span>{num(T.tot)}€</span></div>
+            <div className="row tot"><span>ΣΥΝΟΛΟ:</span><span>{num(T.tot)}€</span></div>
+            <div className="blk">ΠΛΗΡΩΜΗ: {o.payment === "card" ? "ΚΑΡΤΑ" : "ΜΕΤΡΗΤΑ"}</div>
             {o.payment === "card" && (rc.pay || o.viva_tx_id) && (() => {
               const p = rc.pay || { tx: o.viva_tx_id };
               const at = p.at ? new Date(new Date(p.at).toLocaleString("en-US", { timeZone: "Europe/Athens" })) : null;

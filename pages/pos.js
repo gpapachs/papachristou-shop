@@ -1237,7 +1237,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                   {c.name && <div className="ob-name">{c.name}</div>}
                   <div className="ob-meta">
                     {c.phone && <div>📞 <a href={"tel:" + c.phone}>{c.phone}</a></div>}
-                    {!pickup && (c.address || c.floor) && <div>📍 {[c.address, c.floor && "Όρ. " + c.floor].filter(Boolean).join(" · ")}</div>}
+                    {!pickup && (c.address || c.floor) && <div>📍 {[c.address, c.area, c.floor && "Όρ. " + c.floor].filter(Boolean).join(" · ")}</div>}
                     <div>{paid ? "✅ Πληρωμένη" : <span className="ob-warn">💶 Απλήρωτη</span>}</div>
                   </div>
                   {c.notes && <div className="ob-notes">📝 {c.notes}</div>}
@@ -1689,7 +1689,7 @@ function CustomerForm({ init, onCancel, onOpen, onSaved, onErr }) {
   const [hist, setHist] = useState(null);
   const [busy, setBusy] = useState(false);
   const refs = useRef({});
-  const FIELDS = [["phone", "📞 Τηλέφωνο", true], ["name", "🙂 Όνομα"], ["address", "📍 Διεύθυνση"], ["floor", "🏢 Όροφος / κουδούνι"], ["notes", "📝 Σημειώσεις"]];
+  const FIELDS = [["phone", "📞 Τηλέφωνο", true], ["name", "🙂 Όνομα"], ["address", "📍 Διεύθυνση"], ["area", "🗺 Περιοχή"], ["floor", "🏢 Όροφος / κουδούνι"], ["notes", "📝 Σημειώσεις"]];
   useEffect(() => {
     const d = String(f.phone || "").replace(/\D/g, "");
     if (d.length < 10) { setHist(null); return; }
@@ -1724,6 +1724,10 @@ function CustomerForm({ init, onCancel, onOpen, onSaved, onErr }) {
         <div className="cfm-type">
           <button className={f.type === "delivery" ? "on" : ""} onClick={() => setF({ ...f, type: "delivery" })}>🛵 Διανομή</button>
           <button className={f.type === "pickup" ? "on" : ""} onClick={() => setF({ ...f, type: "pickup" })}>🛍 Παραλαβή</button>
+        </div>
+        <div className="cfm-type">
+          <button className={(f.pay || "cash") === "cash" ? "on" : ""} onClick={() => setF({ ...f, pay: "cash" })}>💶 Μετρητά</button>
+          <button className={f.pay === "card" ? "on" : ""} onClick={() => setF({ ...f, pay: "card" })}>💳 Κάρτα</button>
         </div>
         <div className="cfm-grid">
           {FIELDS.map(([k, l, num]) => (
