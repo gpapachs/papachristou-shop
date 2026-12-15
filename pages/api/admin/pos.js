@@ -134,6 +134,16 @@ export default async function handler(req, res) {
         await saveOrderSettings({ ...cfg, pos });
         return res.json({ ok: true });
       }
+      if (b.action === "diag_open") { // διάγνωση: ανοιχτά καλάθια τραπεζιών με γύρους/δελτία
+        const { data: carts } = await s.from("pos_carts").select("*").eq("kind", "table");
+        const out = [];
+        for (const c of carts || []) {
+          const { data: rs } = c.ticket_id ? await s.from("pos_rounds").select("*").eq("ticket_id", c.ticket_id) : { data: [] };
+          const { data: ev } = c.ticket_id ? await s.from("pos_events").select("kind,data,at,created_at").eq("ticket_id", c.ticket_id).order("id", { ascending: false }).limit(8) : { data: [] };
+          out.push({ id: c.id, label: c.label, ticket_id: c.ticket_id, pending: c.pending, items: (c.items || []).map((l) => ({ k: l.k, n: l.name, st: l.status, q: l.qty, r: l.round_id, nf: l.nf, paid: l.paid_qty })), rounds: rs, events: ev });
+        }
+        return res.json({ out });
+      }
       if (b.action === "delete_job") {
         await s.from("pos_print_jobs").delete().eq("id", b.id).neq("status", "printing");
         return res.json({ ok: true });
