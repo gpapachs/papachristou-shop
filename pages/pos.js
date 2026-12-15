@@ -40,7 +40,12 @@ function waitTerminal(cartId, total, payment) {
 }
 // κλήση πληρωμής: αν η Wrapp στείλει το ποσό στο τερματικό, περιμένουμε την ολοκλήρωση
 async function payApi(action, body) {
-  const r = await api(action, body);
+  // Αν μόλις στάλθηκε στην κουζίνα, το δελτίο 8.6 εκδίδεται ακόμα — περιμένουμε αυτόματα (έως ~25″) αντί για μήνυμα λάθους
+  let r;
+  for (let i = 0; ; i++) {
+    try { r = await api(action, body); break; }
+    catch (e) { if (i < 12 && /Εκδίδεται ακόμα δελτίο/.test(e.message || "")) { await new Promise((ok) => setTimeout(ok, 2000)); continue; } throw e; }
+  }
   if (!r.pending) return r;
   const fr = await waitTerminal(body.ticket_id, r.total, body.payment);
   if (fr.state === "done") return { ...fr, receipt: true, view: null };
@@ -1986,6 +1991,8 @@ const CSS = `
 .pos.th-pro .pos-tile .in,.pos.th-pro .pos-items.catc .pos-tile .in,.pos.th-pro .pos-items .pos-tile.pc .in{color:#111827!important;font-weight:650;font-size:13.5px;text-transform:none;letter-spacing:0;min-height:2.5em}
 .pos.th-pro .pos-tile.pc{--tx:#111827!important}
 .pos.th-pro .tl{display:none!important}
+.pos.th-pro .pos-xbox .xa .pos-btn:not(.x-close),.pos.th-pro .pos-btn.pay,.pos.th-pro .pos-btn.big:not(.ghost):not(.x-cancel){background:#1f2937;color:#fff!important}
+.pos.th-pro .pos-xbox .xa .pos-btn:disabled{opacity:.5}
 .pos.th-pro .tpr{justify-content:flex-end}
 .pos.th-pro .pos-tile .ip,.pos.th-pro .pos-items.catc .pos-tile .ip,.pos.th-pro .pos-items .pos-tile.pc .ip{color:#111827!important;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
 .pos.th-pro .pos-tile .tplus,.pos.th-pro .pos-items .pos-tile.pc .tplus{width:24px;height:24px;border-radius:4px;background:#f1f3f5;border:1px solid var(--line);color:#334155!important;font-size:15px;line-height:22px}
