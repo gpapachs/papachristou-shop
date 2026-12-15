@@ -340,19 +340,36 @@ export default function PosSettings() {
 
       </>)}
       {tab === "printers" && (<>
-      <Card title="Πράκτορας εκτυπώσεων (υπολογιστής Windows στο μαγαζί)" sub="Παίρνει τα δελτία από το cloud και τα στέλνει στους εκτυπωτές μέσω δικτύου. Δεν χρειάζεται εγκατάσταση.">
+      <Card title="Πράκτορας εκτυπώσεων (υπολογιστής Windows στο μαγαζί)" sub="Παίρνει τα δελτία από το cloud και τα στέλνει στους εκτυπωτές του δικτύου. Αρκεί ένας υπολογιστής· αν τρέχει σε δύο, τυπώνει όποιος προλάβει (χωρίς διπλά) — αν κλείσει ο ένας, συνεχίζει ο άλλος.">
         {!d.agent.key ? (
           <button className="adm-btn" onClick={async () => { try { await api({ action: "agent_key" }); load(); } catch (e) { toast(e.message, "bad"); } }}>Δημιουργία πράκτορα</button>
         ) : (
           <div style={{ display: "grid", gap: 8, fontSize: 14 }}>
-            <div>Κατάσταση: {d.agent.seen && Date.now() - new Date(d.agent.seen).getTime() < 30000
-              ? <b style={{ color: "#15803d" }}>● σε λειτουργία</b>
-              : <b style={{ color: "#b91c1c" }}>● εκτός{d.agent.seen ? " (τελευταία " + new Date(d.agent.seen).toLocaleString("el-GR") + ")" : ""}</b>}</div>
-            <ol style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
-              <li>Στον υπολογιστή του μαγαζιού κατέβασε: <a className="adm-btn sm" href={"/api/pos-agent?script=1&key=" + encodeURIComponent(d.agent.key)}>⬇ Πρόγραμμα εκτυπώσεων</a></li>
-              <li>Δεξί κλικ στο αρχείο → <b>«Run with PowerShell»</b>. Μένει ανοιχτό ένα παράθυρο — μην το κλείνεις.</li>
-              <li>Βάλε την <b>IP του εκτυπωτή</b> παραπάνω (Επεξεργασία). Τη βρίσκεις τυπώνοντας «self-test»: κλειστός εκτυπωτής, κράτα πατημένο το FEED και άναψέ τον.</li>
-            </ol>
+            {(() => {
+              const pcs = Object.entries(d.agent.pcs || {}).sort((a, b) => (a[1].seen < b[1].seen ? 1 : -1));
+              const on = (x) => x && Date.now() - new Date(x.seen).getTime() < 20000;
+              const any = pcs.some(([, x]) => on(x));
+              return (
+                <div style={{ display: "grid", gap: 6 }}>
+                  <div style={{ fontSize: 15 }}>Κατάσταση: {any ? <b style={{ color: "#15803d" }}>● οι εκτυπώσεις τρέχουν</b> : <b style={{ color: "#b91c1c" }}>● ΔΕΝ τρέχει πουθενά — τα χαρτιά μένουν στην ουρά</b>}</div>
+                  {pcs.map(([pc, x]) => (
+                    <div key={pc} style={{ fontSize: 13.5 }}>{on(x) ? "🟢" : "🔴"} <b>{pc}</b>{x.exe ? "" : " (PowerShell)"} · {on(x) ? "σε λειτουργία" : "τελευταία " + new Date(x.seen).toLocaleString("el-GR")}</div>
+                  ))}
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
+                    <a className="adm-btn" href="papaprint://start" title="Ανοίγει το πρόγραμμα εκτυπώσεων σε ΑΥΤΟΝ τον υπολογιστή (αν έχει εγκατασταθεί)">▶ Εκκίνηση εκτυπώσεων σε αυτόν τον υπολογιστή</a>
+                    <a className="adm-btn ghost" href={"/api/pos-agent?script=exe&key=" + encodeURIComponent(d.agent.key)}>⬇ Εγκατάσταση (PapaPrint.exe)</a>
+                  </div>
+                  <ol style={{ margin: "4px 0 0", paddingLeft: 18, lineHeight: 1.6, fontSize: 13.5 }}>
+                    <li>Κατέβασε το <b>PapaPrint-egkatastasi.bat</b> στον υπολογιστή και κάνε διπλό κλικ (αν βγει μπλε παράθυρο: «Περισσότερες πληροφορίες» → «Εκτέλεση οπωσδήποτε»).</li>
+                    <li>Φτιάχνεται το πρόγραμμα, μπαίνει στην <b>Εκκίνηση των Windows</b> και ανοίγει με <b>πράσινο εικονίδιο</b> δίπλα στο ρολόι (κόκκινο = χωρίς σύνδεση).</li>
+                    <li>Αν σταματήσει, πάτα εδώ «▶ Εκκίνηση» από τον ίδιο υπολογιστή (ο browser θα ρωτήσει «Άνοιγμα PapaPrint;» → Άνοιγμα).</li>
+                  </ol>
+                  <details style={{ fontSize: 13 }}><summary style={{ cursor: "pointer", color: "var(--a-mute)" }}>Παλιό πρόγραμμα PowerShell</summary>
+                    <a className="adm-btn ghost sm" style={{ marginTop: 6 }} href={"/api/pos-agent?script=1&key=" + encodeURIComponent(d.agent.key)}>⬇ papachristou-print-agent.ps1</a>
+                  </details>
+                </div>
+              );
+            })()}
             <div style={{ marginTop: 6, paddingTop: 10, borderTop: "1px solid var(--a-line, #e5e7eb)" }}>
               <b>📞 Αναγνώριση κλήσεων (modem)</b>
               <div style={{ color: "var(--a-mute)", margin: "4px 0 8px" }}>Στον υπολογιστή όπου είναι συνδεδεμένο το modem (US Robotics): κατέβασε και τρέξε το πρόγραμμα. Σε κάθε κλήση, στο ταμείο του POS εμφανίζεται ο αριθμός και τα στοιχεία του πελάτη.</div>

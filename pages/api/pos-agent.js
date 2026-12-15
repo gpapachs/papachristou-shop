@@ -3,6 +3,7 @@ import { db, getOrderSettings } from "../../lib/orders";
 import { renderJob } from "../../lib/escpos";
 import { ticketEscPos } from "../../lib/ticketRender";
 import { decodeEscPos } from "../../lib/escposDecode";
+import { agentInstaller } from "../../lib/agentExe";
 
 export const config = { api: { bodyParser: { sizeLimit: "4mb" } } };
 
@@ -29,6 +30,11 @@ export default async function handler(req, res) {
     res.setHeader("Content-Disposition", 'attachment; filename="papachristou-capture.ps1"');
     return res.send("\uFEFF" + captureScript(`https://${req.headers.host}/api/pos-agent`, key).replace(/\n/g, "\r\n"));
   }
+  if (req.method === "GET" && req.query.script === "exe") {
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Content-Disposition", 'attachment; filename="PapaPrint-egkatastasi.bat"');
+    return res.send(Buffer.from(agentInstaller(`https://${req.headers.host}/api/pos-agent`, key), "utf8"));
+  }
   if (req.method === "GET" && req.query.script === "1") {
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="papachristou-print-agent.ps1"');
@@ -37,7 +43,8 @@ export default async function handler(req, res) {
 
   if (req.method === "GET") {
     // ξανά στην ουρά όσα «κόλλησαν» σε printing πάνω από 60"
-    await s.from("pos_print_jobs").update({ status: "queued" }).eq("status", "printing").lt("created_at", new Date(Date.now() - 60000).toISOString());
+    // (ο χρόνος «δέσμευσης» κρατιέται στο printed_at όσο είναι printing)
+    await s.from("pos_print_jobs").update({ status: "queued", printed_at: null }).eq("status", "printing").lt("printed_at", new Date(Date.now() - 60000).toISOString());
     const [{ data: jobs }, { data: printers }] = await Promise.all([
       s.from("pos_print_jobs").select("*").eq("status", "queued").order("id").limit(10),
       s.from("pos_printers").select("*"),
@@ -48,15 +55,24 @@ export default async function handler(req, res) {
     for (const j of jobs || []) {
       const p = byId.get(j.printer_id) || def;
       if (!p || !p.host) { await s.from("pos_print_jobs").update({ status: "error", error: "Ο εκτυπωτής δεν έχει IP (Διαχειριστικό → POS)" }).eq("id", j.id); continue; }
-      const { error } = await s.from("pos_print_jobs").update({ status: "printing" }).eq("id", j.id).eq("status", "queued");
-      if (error) continue;
+      // ατομική δέσμευση: αν τρέχουν δύο υπολογιστές, μόνο ένας παίρνει κάθε χαρτί
+      const { data: got, error } = await s.from("pos_print_jobs").update({ status: "printing", printed_at: new Date().toISOString() }).eq("id", j.id).eq("status", "queued").select("id");
+      if (error || !got || !got.length) continue;
       const tpl = (cfg.pos && cfg.pos.print) || {};
       let data;
       try { data = tpl.font === "printer" && j.kind !== "receipt" && j.kind !== "depa" ? renderJob(j, p, tpl) : await ticketEscPos(j, tpl); }
       catch (e) { console.error("render", e.message); data = renderJob(j, p, tpl); } // αν αποτύχει η εικόνα → απλό κείμενο
       out.push({ id: j.id, host: p.host, port: p.port || 9100, data: data.toString("base64") });
     }
-    await s.from("menu").upsert({ id: "pos_agent", data: { seen: new Date().toISOString(), ua: String(req.headers["user-agent"] || "").slice(0, 80) }, updated_at: new Date().toISOString() });
+    {
+      const pc = String(req.query.pc || "").replace(/[^\w\-. ]/g, "").slice(0, 40) || "PowerShell";
+      const { data: prev } = await s.from("menu").select("data").eq("id", "pos_agent").maybeSingle();
+      const pcs = { ...(((prev && prev.data) || {}).pcs || {}) };
+      const now = new Date().toISOString();
+      pcs[pc] = { seen: now, ua: String(req.headers["user-agent"] || "").slice(0, 80), exe: /PapaPrint/.test(String(req.headers["user-agent"] || "")) };
+      for (const k of Object.keys(pcs)) if (Date.now() - new Date(pcs[k].seen).getTime() > 30 * 864e5) delete pcs[k];
+      await s.from("menu").upsert({ id: "pos_agent", data: { seen: now, ua: pcs[pc].ua, pcs }, updated_at: now });
+    }
     return res.json(out);
   }
 

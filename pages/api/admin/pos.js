@@ -79,7 +79,7 @@ export default async function handler(req, res) {
         jobs: jobs.data || [],
         extras: await extrasGroups(),
         print: { ...PRINT_DEFAULTS, ...((cfg.pos || {}).print || {}) },
-        agent: { key: (cfg.pos || {}).agent_key || null, seen: ag && ag.data && ag.data.seen },
+        agent: { key: (cfg.pos || {}).agent_key || null, seen: ag && ag.data && ag.data.seen, pcs: (ag && ag.data && ag.data.pcs) || {} },
         captures: caps || [],
         notes, notesErr,
       });
