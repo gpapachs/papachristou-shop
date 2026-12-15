@@ -536,7 +536,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         <div style={{ textAlign: "right" }}><b>{v.ticket.table_name}</b><div className="pos-sub">Υπόλοιπο {eur(v.due)}</div></div>
       </header>
       {v.ticket.customer && (
-        <div className="pos-cust">{v.ticket.customer.type === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"} · <b>{v.ticket.customer.name}</b> {v.ticket.customer.phone && <a href={"tel:" + v.ticket.customer.phone}>{v.ticket.customer.phone}</a>}{v.ticket.customer.address ? " · " + v.ticket.customer.address : ""}{v.ticket.customer.notes ? " · " + v.ticket.customer.notes : ""}</div>
+        <div className="pos-cust">{v.ticket.customer.type === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"} · <b>{v.ticket.customer.name}</b> {v.ticket.customer.phone && <a href={"tel:" + v.ticket.customer.phone}>{v.ticket.customer.phone}</a>}{v.ticket.customer.address ? " · " + v.ticket.customer.address : ""}{v.ticket.customer.notes ? " · " + v.ticket.customer.notes : ""}
+          {v.ticket.customer.type === "delivery" && v.ticket.kind === "phone" && <DmLine t={{ id: v.ticket.id, customer: v.ticket.customer, ticket_no: v.ticket.ticket_no }} onErr={onErr} />}</div>
       )}
       {!wide && <div className="pos-tabs two">
         <button className={view === "menu" ? "on" : ""} onClick={() => setView("menu")}>Παραγγελία</button>
@@ -817,6 +818,29 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
           </Sheet>
         );
       })()}
+    </div>
+  );
+}
+
+// DeliveryMan: κατάσταση + αποστολή ως πρόχειρο (draft)
+function DmLine({ t, onErr }) {
+  const dm0 = (t.customer && t.customer.dm) || null;
+  const [dm, setDm] = useState(dm0);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setDm(dm0); }, [JSON.stringify(dm0)]);
+  async function go() {
+    setBusy(true);
+    try { await api("deliveryman", { ticket_id: t.id }); setDm({ sent_at: new Date().toISOString(), draft: true }); }
+    catch (e) { setDm({ error: e.message }); onErr && onErr(e); }
+    setBusy(false);
+  }
+  const sent = dm && dm.sent_at;
+  return (
+    <div className="dm-line" onClick={(e) => e.stopPropagation()}>
+      {sent ? <span className="dm-ok">✓ DeliveryMan · στα πρόχειρα {new Date(dm.sent_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}</span>
+        : dm && dm.error ? <span className="dm-err">⚠ DeliveryMan: {dm.error}</span>
+        : <span className="dm-no">DeliveryMan: δεν έχει σταλεί</span>}
+      <button className="ob-mini" disabled={busy} onClick={go}>{busy ? "…" : sent ? "↻ Ξανά" : "🛵 Στείλε στο DeliveryMan"}</button>
     </div>
   );
 }
@@ -1217,6 +1241,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                     <div>{paid ? "✅ Πληρωμένη" : <span className="ob-warn">💶 Απλήρωτη</span>}</div>
                   </div>
                   {c.notes && <div className="ob-notes">📝 {c.notes}</div>}
+                  {!pickup && <DmLine t={t} onErr={onErr} />}
                   <div className={"ob-items" + (many && !exp ? " clip" : "")} onClick={() => many && setOpenCards((o) => ({ ...o, [t.id]: !o[t.id] }))}>
                     {(t.items || []).map((it, i) => (
                       <div key={i} className={it.draft ? "draft" : ""}><b>{it.qty}×</b> {it.name}{it.extras && it.extras.length ? <i> + {it.extras.join(", ")}</i> : null}{it.notes ? <i> » {it.notes}</i> : null}</div>
@@ -1749,6 +1774,9 @@ const CSS = `
 .pos-btn.pay{background:#1f7ae0} .pos-btn.danger{background:var(--bad)} .pos-btn.ghost{background:var(--card);color:var(--mute)}
 .pos-ghost{background:transparent;border:1px solid var(--line);border-radius:10px;padding:8px 12px;color:var(--mute)}
 .pos-page{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+.dm-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;margin:4px 0}
+.dm-line button{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:5px 10px;font-weight:700;font-size:13px;color:#1f2937}
+.dm-ok{color:#15803d;font-weight:700} .dm-err{color:#b91c1c;font-weight:700} .dm-no{color:#6b7280}
 .pos-topacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .pos-topacts .pos-btn{background:#1f2937!important;color:#fff!important;padding:9px 12px;font-size:14px;border-radius:10px;white-space:nowrap}
 .pos-topacts .pos-ghost{padding:8px 10px;font-size:14px;white-space:nowrap;color:var(--txt,#1f2937)}

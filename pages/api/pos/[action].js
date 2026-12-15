@@ -49,6 +49,7 @@ export default async function handler(req, res) {
       case "cancel": await POS.cancelQty(CID(b.ticket_id), String(b.line_id), Number(b.qty) || 1, b.reason, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "pay": { const r = await POS.pay(CID(b.ticket_id), { sel: b.sel, all: !!b.all, payment: PAYS.includes(b.payment) ? b.payment : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(CID(b.ticket_id)) }); }
       case "checkout": { const r = await POS.checkout(CID(b.ticket_id), { service: b.service === "hand" ? "ΣΤΟ ΧΕΡΙ" : b.service === "pack" ? "ΠΑΚΕΤΟ" : null, payment: PAYS.includes(b.payment) ? b.payment : "cash" }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(CID(b.ticket_id)) }); }
+      case "deliveryman": return res.json(await POS.sendDeliveryman(CID(b.ticket_id), who));
       case "dispatch": { const r = await POS.dispatch(CID(b.ticket_id), { payment: PAYS.includes(b.payment) ? b.payment : null }, who); return res.json(r); }
       case "note": { await POS.setNote(CID(b.ticket_id), b.note, who); return res.json(await POS.ticketView(CID(b.ticket_id))); }
       case "history": return res.json({ list: await POS.counterHistory() });
