@@ -140,6 +140,16 @@ export default async function handler(req, res) {
         const { cancelStaleNotes } = await import("../../../lib/pos");
         return res.json(await cancelStaleNotes({ name: "Διαχειριστής" }));
       }
+      if (b.action === "diag_geo") { // δοκιμή εύρεσης διεύθυνσης διανομής
+        const { data: t } = await s.from("pos_tickets").select("customer").eq("id", Number(b.id)).maybeSingle();
+        const addr = String(b.q || (t && t.customer && t.customer.address) || "");
+        const tries = [];
+        for (const q of [addr + ", Τρίκαλα", addr]) {
+          const url = "https://nominatim.openstreetmap.org/search?" + new URLSearchParams({ q, format: "json", limit: "1", countrycodes: "gr", "accept-language": "el" });
+          try { const r = await fetch(url, { headers: { "User-Agent": "psitopoleiopapachristou.gr orders (info@psitopoleiopapachristou.gr)" } }); const j = r.ok ? await r.json() : null; tries.push({ status: r.status, hit: j && j[0] ? { lat: j[0].lat, lon: j[0].lon, name: String(j[0].display_name).slice(0, 80) } : null }); } catch (e) { tries.push({ err: e.message }); }
+        }
+        return res.json({ len: addr.length, upper: addr === addr.toUpperCase(), tries });
+      }
       if (b.action === "diag_deliv") { // διάγνωση διανομών: DeliveryMan
         const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
         const [{ data: carts }, { data: ts }] = await Promise.all([
