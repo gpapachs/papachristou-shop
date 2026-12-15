@@ -140,6 +140,15 @@ export default async function handler(req, res) {
         const { cancelStaleNotes } = await import("../../../lib/pos");
         return res.json(await cancelStaleNotes({ name: "Διαχειριστής" }));
       }
+      if (b.action === "diag_deliv") { // διάγνωση διανομών: DeliveryMan
+        const since = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+        const [{ data: carts }, { data: ts }] = await Promise.all([
+          s.from("pos_carts").select("id,kind,ticket_id,customer,opened_at").neq("kind", "table"),
+          s.from("pos_tickets").select("id,kind,customer,opened_at,status").neq("kind", "table").gte("opened_at", since).order("id", { ascending: false }).limit(20),
+        ]);
+        const strip = (cu) => cu && { type: cu.type, hasAddr: !!cu.address, area: !!cu.area, pay: cu.pay, dm: cu.dm };
+        return res.json({ carts: (carts || []).map((c) => ({ id: c.id, kind: c.kind, t: c.ticket_id, at: c.opened_at, cu: strip(c.customer) })), tickets: (ts || []).map((t) => ({ id: t.id, kind: t.kind, st: t.status, at: t.opened_at, cu: strip(t.customer) })) });
+      }
       if (b.action === "diag_open") { // διάγνωση: ανοιχτά καλάθια τραπεζιών με γύρους/δελτία
         const { data: carts } = await s.from("pos_carts").select("*").eq("kind", "table");
         const out = [];

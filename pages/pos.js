@@ -586,7 +586,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
       <LockBar lk={lk} />
       {v.ticket.customer && (
         <div className="pos-cust">{v.ticket.customer.type === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"} · <b>{v.ticket.customer.name}</b> {v.ticket.customer.phone && <a href={"tel:" + v.ticket.customer.phone}>{v.ticket.customer.phone}</a>}{v.ticket.customer.address ? " · " + v.ticket.customer.address : ""}{v.ticket.customer.notes ? " · " + v.ticket.customer.notes : ""}
-          {v.ticket.customer.type === "delivery" && v.ticket.kind === "phone" && <DmLine t={{ id: v.ticket.id, customer: v.ticket.customer, ticket_no: v.ticket.ticket_no }} onErr={onErr} />}</div>
+          {v.ticket.customer.type === "delivery" && v.ticket.kind !== "table" && <DmLine t={{ id: v.ticket.id, customer: v.ticket.customer, ticket_no: v.ticket.ticket_no }} onErr={onErr} />}</div>
       )}
       {!wide && <div className="pos-tabs two">
         <button className={view === "menu" ? "on" : ""} onClick={() => setView("menu")}>Παραγγελία</button>
