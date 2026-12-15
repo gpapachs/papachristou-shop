@@ -15,6 +15,24 @@ const devId = () => {
   try { DEV_ID = localStorage.getItem("pos_dev_id") || ""; if (!DEV_ID) { DEV_ID = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("pos_dev_id", DEV_ID); } } catch { DEV_ID = DEV_ID || Math.random().toString(36).slice(2); }
   return DEV_ID;
 };
+// Ζωντανή ανανέωση με έξυπνο ρυθμό: κάθε 3″ όσο κάποιος χρησιμοποιεί τη συσκευή (2′ από το τελευταίο άγγιγμα),
+// κάθε 12″ όταν είναι αδρανής, καθόλου όταν η οθόνη είναι κρυφή — για να μη «καίμε» αιτήματα του server/βάσης.
+let LAST_ACT = Date.now();
+if (typeof window !== "undefined") ["pointerdown", "keydown", "touchstart"].forEach((ev) => window.addEventListener(ev, () => { LAST_ACT = Date.now(); }, { passive: true, capture: true }));
+function useLivePoll(fn, deps = []) {
+  const ref = useRef(fn); ref.current = fn;
+  useEffect(() => {
+    let alive = true, t = null;
+    const loop = () => {
+      if (!alive) return;
+      const hidden = typeof document !== "undefined" && document.visibilityState === "hidden";
+      if (!hidden) { try { ref.current(); } catch (e) {} }
+      t = setTimeout(loop, Date.now() - LAST_ACT < 120000 ? 3000 : 12000);
+    };
+    t = setTimeout(loop, 3000);
+    return () => { alive = false; clearTimeout(t); };
+  }, deps);
+}
 // Ανανέωση όταν η συσκευή «ξυπνά» / ξαναγίνεται ορατή (οι χρονομετρητές παγώνουν στο παρασκήνιο)
 function useWake(fn) {
   const ref = useRef(fn); ref.current = fn;
@@ -38,7 +56,7 @@ function useCartLock(id, mode) {
     setBy(null);
     if (!id) return;
     beat.current();
-    const t = setInterval(() => beat.current(), 7000);
+    const t = setInterval(() => { if (document.visibilityState !== "hidden") beat.current(); }, 10000);
     return () => { clearInterval(t); try { fetch("/api/pos/unlock", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "x-pos-dev": devId() }, body: JSON.stringify({ ticket_id: id }) }); } catch (e) {} };
   }, [id]);
   useEffect(() => { if (id) beat.current(); }, [mode]);
@@ -322,7 +340,8 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
   const boxRef = useRef(null);
   const [boxW, setBoxW] = useState(800);
   async function load() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
-  useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 3000); return () => clearInterval(t); }, []);
+  useEffect(() => { load(); }, []);
+  useLivePoll(() => { load(); tick((x) => x + 1); });
   useWake(load);
   useEffect(() => { const m = () => boxRef.current && setBoxW(boxRef.current.clientWidth); m(); window.addEventListener("resize", m); return () => window.removeEventListener("resize", m); }, [f, area, view, wide]);
   if (!f) return <div className="pos-center">Φόρτωση τραπεζιών…</div>;
@@ -405,7 +424,8 @@ function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
   const [tab, setTab] = useState(null); // area id | "pack" | "phone"
   const [, tick] = useState(0);
   async function load() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setTab((a) => a || (j.areas[0] ? j.areas[0].id : "pack")); } catch (e) { onErr(e); } }
-  useEffect(() => { load(); const t = setInterval(() => { load(); tick((x) => x + 1); }, 3000); return () => clearInterval(t); }, []);
+  useEffect(() => { load(); }, []);
+  useLivePoll(() => { load(); tick((x) => x + 1); });
   useWake(load);
   if (!f) return <div className="pos-center">Φόρτωση…</div>;
   const tableOpen = f.open.filter((t) => t.table_id);
@@ -516,9 +536,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   useEffect(() => {
     reload();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
-    const t = setInterval(reload, 3000);
-    return () => clearInterval(t);
   }, [id]);
+  useLivePoll(() => reload(), [id]);
   useWake(reload);
   const lk = useCartLock(id, sheet === "pay" ? "pay" : "edit");
 
@@ -975,9 +994,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   useEffect(() => {
     loadFloor();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
-    const t = setInterval(() => { loadFloor(); reload(); tick((x) => x + 1); }, 3000);
-    return () => clearInterval(t);
   }, []);
+  useLivePoll(() => { loadFloor(); reload(); tick((x) => x + 1); });
   useWake(() => { loadFloor(); reload(); });
   const lk = useCartLock(cur, payFor || payConf ? "pay" : "edit");
   // εξωτερικό άνοιγμα (π.χ. από τηλεφωνική φόρμα / κλήση)
