@@ -1133,6 +1133,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   }
   async function checkout(payment, svcOverride) {
     const service = svcOverride !== undefined ? svcOverride : payFor && payFor.service;
+    const rcOnly = !!(payFor && payFor.rcOnly);
     setBusy(true);
     try {
       await flush();
@@ -1142,7 +1143,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       const r = await payApi("checkout", { ticket_id: id, service, payment });
       setPane("menu");
       if (kind === "deliv") { if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment }); setCurId(null); loadFloor(); setBusy(false); return; }
-      if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
+      if (!r.nothing && rcOnly) { try { await api("print-receipt", { ticket_id: r.ticket_no }); say("Πληρώθηκε ✓ · τυπώνεται μόνο η απόδειξη 🧾"); } catch (e) { onErr(e); } }
+      else if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
       if (r.closed) { dropTab(id); setCurId(null); if (tab === "tables") setTab("tables"); } else if (r.view) setV(r.view); else reload();
       loadFloor();
     } catch (e) {
@@ -1189,15 +1191,16 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     catch (e) { onErr(e); }
     setBusy(false);
   }
-  async function doDispatch(payment) {
+  async function doDispatch(payment, rcOnly) {
     const t = disp && disp.t; if (!t) return;
     setBusy(true);
     try {
       if (curRef.current === t.id) await flush();
       setDisp(null);
-      const r = await payApi("dispatch", { ticket_id: t.id, payment });
+      const r = await payApi("dispatch", { ticket_id: t.id, payment, noPrint: !!rcOnly });
       setDisp(null);
-      if (r.receipt) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
+      if (r.receipt && rcOnly) { try { await api("print-receipt", { ticket_id: r.ticket_no }); say("Τυπώνεται μόνο η απόδειξη 🧾"); } catch (e) { onErr(e); } }
+      else if (r.receipt) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
       else say(t.customer && t.customer.type === "pickup" ? "Παραδόθηκε ✓" : "Στάλθηκε στον διανομέα 🛵");
       if (r.dm && r.dm.ok) setTimeout(() => say("DeliveryMan ✓ στα πρόχειρα"), 1800);
       if (r.dm && r.dm.error) onErr(new Error("DeliveryMan: " + r.dm.error));
@@ -1514,6 +1517,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               <button className="pos-btn big rg-pack" disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ · τυπώνεται παραγγελία" })}>🛍 ΠΑΚΕΤΟ</button>
               <button className="pos-btn big rg-hand" disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ · χωρίς χαρτί" })}>🤲 ΣΤΟ ΧΕΡΙ</button>
             </div>
+            <button className="pos-btn big pl-print" style={{ width: "100%", marginTop: 8 }} disabled={busy || !total} onClick={() => setPayFor({ service: "hand", rcOnly: true, label: "ΜΟΝΟ ΑΠΟΔΕΙΞΗ · χωρίς χαρτί παραγγελίας" })}>🧾 ΜΟΝΟ ΑΠΟΔΕΙΞΗ</button>
             </>
           )}
         </div>
@@ -1726,7 +1730,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             <div className="mh">{disp.settle ? "Εξόφληση" : disp.t.customer && disp.t.customer.type === "pickup" ? "Παράδοση" : "Αποστολή σε διανομέα"} · {(disp.t.customer && (disp.t.customer.name || disp.t.customer.phone)) || "#" + disp.t.id}</div>
             {disp.t.due > 0 ? <>
               <div className="mt" style={{ fontSize: 26 }}>{disp.settle ? "Τρόπος πληρωμής" : "Κοπή απόδειξης τώρα;"} · {eur(disp.t.due)}</div>
-              <div className="rg-paygrid">{PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => doDispatch(k)}>{busy ? "…" : l}</button>)}</div>
+              <div className="rg-paygrid">{PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => doDispatch(k, disp.rcOnly)}>{busy ? "…" : l}</button>)}</div>
+              {!disp.settle && <label style={{ display: "flex", gap: 8, alignItems: "center", margin: "8px 0", fontWeight: 700, fontSize: 15 }}><input type="checkbox" style={{ width: 22, height: 22 }} checked={!!disp.rcOnly} onChange={(e) => setDisp({ ...disp, rcOnly: e.target.checked })} /> 🧾 Μόνο απόδειξη (χωρίς χαρτί παραγγελίας)</label>}
               {!disp.settle && <button className="pos-btn big ghost" disabled={busy} onClick={() => doDispatch(null)}>Όχι τώρα — απόδειξη αργότερα</button>}
             </> : <>
               <div className="mt" style={{ fontSize: 24 }}>Έχει πληρωθεί ✓</div>
