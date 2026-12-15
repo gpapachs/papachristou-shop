@@ -1,5 +1,6 @@
 import { staffLogin, setPosCookie, clearPosCookie, posUser } from "../../../lib/posAuth";
 import * as POS from "../../../lib/pos";
+import * as DAY from "../../../lib/posDay";
 import { allow } from "../../../lib/ratelimit";
 
 // API του POS (σερβιτόροι). Όλες οι κινήσεις περνούν από εδώ με τον χρήστη του cookie pos_auth.
@@ -50,6 +51,11 @@ export default async function handler(req, res) {
       case "dispatch": { const r = await POS.dispatch(CID(b.ticket_id), { payment: PAYS.includes(b.payment) ? b.payment : null }, who); return res.json(r); }
       case "note": { await POS.setNote(CID(b.ticket_id), b.note, who); return res.json(await POS.ticketView(CID(b.ticket_id))); }
       case "history": return res.json({ list: await POS.counterHistory() });
+      case "day": return res.json(await DAY.dayView());
+      case "day-x": return res.json(await DAY.printX(who));
+      case "day-z": return res.json(await DAY.closeZ(who, { force: !!b.force }));
+      case "day-reprint": return res.json(await DAY.reprintZ(b.n, who));
+      case "day-settle": return res.json(await DAY.settleOpen(String(b.cart_id || ""), b.mode, who, b.reason));
       case "cancel-order": return res.json(await POS.cancelCounterOrder(Number(b.ticket_id), b.reason, who));
       case "reopen": return res.json(await POS.reopenCounter(Number(b.ticket_id), who));
       case "pay-status": { const r = await POS.payStatus(CID(b.ticket_id), who); return res.json(r); }

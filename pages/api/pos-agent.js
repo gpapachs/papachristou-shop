@@ -60,7 +60,7 @@ export default async function handler(req, res) {
       if (error || !got || !got.length) continue;
       const tpl = (cfg.pos && cfg.pos.print) || {};
       let data;
-      try { data = tpl.font === "printer" && j.kind !== "receipt" && j.kind !== "depa" ? renderJob(j, p, tpl) : await ticketEscPos(j, tpl); }
+      try { data = tpl.font === "printer" && j.kind !== "receipt" && j.kind !== "depa" && j.kind !== "report" ? renderJob(j, p, tpl) : await ticketEscPos(j, tpl); }
       catch (e) { console.error("render", e.message); data = renderJob(j, p, tpl); } // αν αποτύχει η εικόνα → απλό κείμενο
       out.push({ id: j.id, host: p.host, port: p.port || 9100, data: data.toString("base64") });
     }

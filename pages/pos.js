@@ -1,4 +1,5 @@
 import Head from "next/head";
+import DayReport from "../components/DayReport";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 // POS εστίασης — οθόνη σερβιτόρου (κινητό). Τραπέζια → παραγγελία (γύροι = δελτία 8.6) → πληρωμή (απόδειξη 11.1).
@@ -816,6 +817,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [payFor, setPayFor] = useState(null);   // { service } → παράθυρο πληρωμής
   const [askPrint, setAskPrint] = useState(null); // { ticket_id, total, payment }
   const [thm, setThm] = useState(false); // παράθυρο επιλογής θέματος
+  const [day, setDay] = useState(false); // ταμείο ημέρας (Χ / Ζ)
   const [disp, setDisp] = useState(null);         // διανομή: { t } → παράθυρο «κοπή απόδειξης;»
   const [openCards, setOpenCards] = useState({});
   const [pendList, setPendList] = useState(false); // λίστα παραγγελιών σε αναμονή
@@ -1073,6 +1075,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               {l}{opens[k].length ? <i>{opens[k].length}</i> : null}
             </button>
           ))}
+          <button className="rg-out" onClick={() => setDay(true)} title="Ταμείο ημέρας · Χ / Ζ" aria-label="Ταμείο ημέρας">📊</button>
           <button className="rg-out" onClick={() => setThm(true)} title="Θέμα εμφάνισης" aria-label="Θέμα εμφάνισης">🎨</button>
           <button className="rg-out" onClick={onOut} title={user.name}>⏻</button>
         </div>
@@ -1307,6 +1310,17 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               ))}
             </div>
             <button className="pos-btn x-cancel" onClick={() => setThm(false)}>Κλείσιμο</button>
+          </div>
+        </div>
+      )}
+      {day && (
+        <div className="pos-kpw" onClick={() => setDay(false)}>
+          <div className="rg-modal" style={{ width: "min(1100px,96vw)", maxHeight: "92vh", overflow: "auto", textAlign: "left", background: "#f3f4f6", color: "#111827" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+              <div className="mh" style={{ margin: 0 }}>📊 Ταμείο ημέρας</div>
+              <button className="pos-btn x-cancel" style={{ width: "auto", padding: "8px 16px" }} onClick={() => { setDay(false); loadFloor(); }}>Κλείσιμο</button>
+            </div>
+            <DayReport call={async (a, b) => (a === "view" ? api("day", null, "GET") : api("day-" + (a === "reprint" ? "reprint" : a), b || {}))} />
           </div>
         </div>
       )}

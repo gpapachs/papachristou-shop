@@ -17,6 +17,13 @@ import Receipts from "../components/admin/Receipts";
 import ProductCard from "../components/admin/ProductCard";
 import { Icon, Switch, Toasts, toast } from "../components/admin/ui";
 import VersionTag from "../components/VersionTag";
+import DayReport from "../components/DayReport";
+async function dayCall(action, body) {
+  const r = action === "view" ? await fetch("/api/admin/pos-day") : await fetch("/api/admin/pos-day", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...(body || {}) }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Σφάλμα");
+  return j;
+}
 import { defaultEnglish } from "../lib/i18n";
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -77,6 +84,7 @@ const TABS = [
   ["menu", "Μενού & τιμές", "menu", "Προϊόντα, τιμές, διαθεσιμότητα και φωτογραφίες. Οι αλλαγές αποθηκεύονται αυτόματα.", "shop"],
   ["res", "Κρατήσεις", "res", "Online κρατήσεις, ωράριο, κλειστές μέρες. Κοινές ρυθμίσεις με την εφαρμογή Κρατήσεων.", "shop"],
   ["site", "Ιστοσελίδα", "site", "Κείμενα, ανακοίνωση, φωτογραφίες, κριτικές και εικονίδια.", "shop"],
+  ["day", "Ταμείο ημέρας", "stats", "Ζωντανά: ανά είδος παραγγελίας & πληρωμής · Χ και Ζ ημέρας", "rep"],
   ["stats", "Στατιστικά", "stats", "Πωλήσεις, κανάλια & προϊόντα", "rep"],
   ["receipts", "Αποδείξεις", "receipt", "Αποδείξεις λιανικής των online παραγγελιών", "rep"],
   ["pos", "POS τραπεζιών", "receipt", "Ασύρματη παραγγελιοληψία: εκτυπωτές, δρομολόγηση ανά κατηγορία/κωδικό, έλεγχος δελτίων.", "tools"],
@@ -439,6 +447,7 @@ export default function Admin() {
         {tab === "res" && <ResSettings />}
         {tab === "stats" && <Sales />}
         {tab === "receipts" && <Receipts />}
+        {tab === "day" && <DayReport call={dayCall} />}
         {tab === "apps" && <><PhoneApp /><Apps /></>}
         {tab === "pos" && <PosSettings />}
 
