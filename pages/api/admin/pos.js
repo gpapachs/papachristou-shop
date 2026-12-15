@@ -55,6 +55,7 @@ export default async function handler(req, res) {
           { qty: 1, name: "Πράσινη σαλάτα με σύκο", price_cents: 900 },
         ] } };
       if (req.body.sample === "delivery") Object.assign(job.body, { table: "ΤΗΛ #12", otype: "ΔΙΑΝΟΜΗ · DELIVERY", round: null, customer: { type: "delivery", name: "Γιάννης Παπαδόπουλος", address: "Ασκληπιού 25", area: "Κέντρο", floor: "2ος · Παπαδόπουλος", phone: "6912345678", notes: "χωρίς σακούλα", pay: "cash" } });
+      else if (req.body.sample === "parked") Object.assign(job.body, { table: "ΠΑΚΕΤΟ #7", otype: "ΣΕ ΑΝΑΜΟΝΗ · ΠΑΚΕΤΟ", note: "Κώστας 21:30", round: null, prices: true, total_cents: 3860, footnote: "Δεν αποτελεί απόδειξη" });
       else if (!req.body.sample) job.body.otype = "ΤΡΑΠΕΖΙ";
       const png = await ticketPng(job, tpl);
       res.setHeader("Content-Type", "image/png");
