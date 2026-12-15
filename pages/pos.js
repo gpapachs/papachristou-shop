@@ -976,19 +976,20 @@ function ReceiptReprint({ onClose, say, onErr }) {
 }
 
 // Επανεκτύπωση παραγγελίας: ο χρήστης διαλέγει πόστο (εκτυπωτή) ή όλα
-function ReprintChooser({ ticketId, onDone, say, onErr }) {
+function ReprintChooser({ ticketId, onDone, say, onErr, deliv }) {
   const [posts, setPosts] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { api("posts", null, "GET").then((j) => setPosts(j.list || [])).catch((e) => { onErr(e); setPosts([]); }); }, []);
-  async function go(pid) {
+  async function go(pid, mode) {
     setBusy(true);
-    try { const r = await api("reprint", { ticket_id: ticketId, printer_id: pid || null }); say(`Επανεκτύπωση ✓ (${r.n} είδη)`); onDone(); } catch (e) { onErr(e); }
+    try { const r = await api("reprint", { ticket_id: ticketId, printer_id: pid || null, mode: mode || null }); say(`Επανεκτύπωση ✓ (${r.n} είδη)`); onDone(); } catch (e) { onErr(e); }
     setBusy(false);
   }
   if (!posts) return <div className="pos-sub">Φόρτωση…</div>;
   return (
     <div className="rp-grid">
-      <button className="pos-btn big" disabled={busy} onClick={() => go(null)}>🖨 Όλα τα πόστα</button>
+      <button className="pos-btn big" disabled={busy} onClick={() => go(null)}>{deliv ? "🖨 Συγκεντρωτικό + πόστα (όπως ορίζεται)" : "🖨 Όλα τα πόστα"}</button>
+      <button className="pos-btn big" disabled={busy} onClick={() => go(null, "summary")}>🧾 Μόνο συγκεντρωτικό</button>
       {posts.map((p) => <button key={p.id} className="pos-btn big ghost" disabled={busy} onClick={() => go(p.id)}>{p.name}{p.summary ? " (συγκεντρωτικός)" : ""}</button>)}
     </div>
   );
@@ -1547,7 +1548,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="pos-kpw" onClick={() => setRp(false)}>
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
             <div className="mh">🖨 Επανεκτύπωση · {tk ? tk.table_name : ""}</div>
-            <ReprintChooser ticketId={rp === true ? cur : rp} onDone={() => setRp(false)} say={say} onErr={onErr} />
+            <ReprintChooser deliv={rp !== true || (tk && tk.kind !== "table")} ticketId={rp === true ? cur : rp} onDone={() => setRp(false)} say={say} onErr={onErr} />
             <button className="pos-btn x-cancel" onClick={() => setRp(false)}>Άκυρο</button>
           </div>
         </div>
