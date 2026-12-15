@@ -52,6 +52,7 @@ export default function PosDocs() {
                   <td style={{ maxWidth: 320, fontSize: 12.5 }}>{(x.items || []).join(", ")}{x.reason ? <div style={{ color: "#b45309" }}>Λόγος: {x.reason}</div> : null}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
                     {x.url && <a className="adm-btn ghost sm" href={x.url} target="_blank" rel="noreferrer">Άνοιγμα</a>}
+                    {x.type === "11.1" && x.id && <button className="adm-btn ghost sm" onClick={async () => { const r = await fetch("/api/admin/pos-docs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "receipt", id: x.id }) }); const j = await r.json(); toast(j.error || "Στάλθηκε για εκτύπωση (ΑΝΤΙΓΡΑΦΟ)", j.error ? "bad" : undefined); }}>🖨 Απόδειξη</button>}
                     {x.type === "8.6" && x.ticket_id && <button className="adm-btn ghost sm" onClick={async () => { const r = await fetch("/api/admin/pos-docs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "depa", ticket_id: x.ticket_id }) }); const j = await r.json(); toast(j.error || "Στάλθηκε για εκτύπωση", j.error ? "bad" : undefined); }}>🖨 ΔΕΠΑ</button>}
                   </td>
                 </tr>

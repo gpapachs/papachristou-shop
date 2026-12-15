@@ -1,7 +1,7 @@
 // Αρχείο παραστατικών ταμείου: δελτία 8.6 (ΔΕΠΑ), ακυρώσεις δελτίων, αποδείξεις 11.1 και πιστωτικά 11.4
 import { isAuthed } from "../../../lib/auth";
 import { db } from "../../../lib/orders";
-import { printDepa } from "../../../lib/pos";
+import { printDepa, printReceipt } from "../../../lib/pos";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -10,6 +10,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === "POST") {
       const b = req.body || {};
+      if (b.action === "receipt") return res.json(await printReceipt(0, { name: "Διαχειριστής" }, { receiptId: Number(b.id), copy: true }).catch((e) => ({ error: e.message })));
       if (b.action === "depa") return res.json(await printDepa(Number(b.ticket_id), null, { name: "Διαχειριστής" }).catch((e) => ({ error: e.message })));
       return res.status(400).json({ error: "Άγνωστη ενέργεια." });
     }
@@ -33,7 +34,7 @@ export default async function handler(req, res) {
     }
     for (const r of rcs || []) {
       const t = tk.get(r.ticket_id) || {};
-      docs.push({ type: "11.1", label: "Απόδειξη λιανικής", at: r.created_at, ticket_id: r.ticket_id, table: t.table_name, who: r.waiter, mark: r.receipt_mark, num: r.receipt_num, url: r.receipt_url, total: r.total_cents, payment: r.payment, marks: r.marks || [], items: (r.lines || []).map((l) => `${l.qty}× ${l.name}`), provider: /^pos-r-/.test(String(r.receipt_id || "")) ? "Viva" : "Wrapp" });
+      docs.push({ type: "11.1", id: r.id, label: "Απόδειξη λιανικής", at: r.created_at, ticket_id: r.ticket_id, table: t.table_name, who: r.waiter, mark: r.receipt_mark, num: r.receipt_num, url: r.receipt_url, total: r.total_cents, payment: r.payment, marks: r.marks || [], items: (r.lines || []).map((l) => `${l.qty}× ${l.name}`), provider: /^pos-r-/.test(String(r.receipt_id || "")) ? "Viva" : "Wrapp" });
     }
     docs.sort((a, b) => (a.at < b.at ? 1 : -1));
     return res.json({ from, to, docs });

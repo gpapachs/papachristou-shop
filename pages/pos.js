@@ -9,6 +9,7 @@ const REASONS = ["Λάθος καταχώρηση", "Άλλαξε γνώμη ο 
 
 // Εκτυπωτής ΔΕΠΑ/αποδείξεων για ΑΥΤΗ τη συσκευή (αν οριστεί υπερισχύει του καναλιού)
 const devPrinter = () => { try { return localStorage.getItem("pos_dev_printer") || ""; } catch { return ""; } };
+const devPrinterDepa = () => { try { return localStorage.getItem("pos_dev_printer_depa") || ""; } catch { return ""; } };
 let DEV_ID = "";
 const devId = () => {
   if (DEV_ID) return DEV_ID;
@@ -74,7 +75,7 @@ function LockBar({ lk }) {
 async function api(action, body, method) {
   const r = await fetch(`/api/pos/${action}${method === "GET" && body ? "?" + new URLSearchParams(body) : ""}`, {
     method: method || "POST",
-    headers: { "Content-Type": "application/json", "x-pos-printer": devPrinter(), "x-pos-dev": devId() },
+    headers: { "Content-Type": "application/json", "x-pos-printer": devPrinter(), "x-pos-printer-depa": devPrinterDepa(), "x-pos-dev": devId() },
     body: method === "GET" ? undefined : JSON.stringify(body || {}),
   });
   const j = await r.json().catch(() => ({}));
@@ -917,15 +918,60 @@ function DmLine({ t, onErr }) {
 function DevicePrinter() {
   const [posts, setPosts] = useState(null);
   const [v, setV] = useState(devPrinter());
+  const [vd, setVd] = useState(devPrinterDepa());
   useEffect(() => { api("posts", null, "GET").then((j) => setPosts(j.list || [])).catch(() => setPosts([])); }, []);
+  const opts = (posts || []).filter((p) => !p.summary).map((p) => <option key={p.id} value={p.id}>{p.name}</option>);
+  const sel = { padding: 10, borderRadius: 10, fontSize: 15 };
   return (
-    <label style={{ display: "grid", gap: 6, fontSize: 14 }}>
-      <span style={{ fontWeight: 700 }}>🖨 ΔΕΠΑ / αποδείξεις / λογαριασμός από αυτή τη συσκευή</span>
-      <select value={v} onChange={(e) => { setV(e.target.value); try { localStorage.setItem("pos_dev_printer", e.target.value); } catch {} }} style={{ padding: 10, borderRadius: 10, fontSize: 15 }}>
-        <option value="">Όπως ορίζεται ανά κανάλι (διαχειριστικό)</option>
-        {(posts || []).filter((p) => !p.summary).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-      </select>
-    </label>
+    <div style={{ display: "grid", gap: 10, fontSize: 14 }}>
+      <label style={{ display: "grid", gap: 6 }}>
+        <span style={{ fontWeight: 700 }}>🧾 Αποδείξεις & λογαριασμοί από αυτή τη συσκευή</span>
+        <select style={sel} value={v} onChange={(e) => { setV(e.target.value); try { localStorage.setItem("pos_dev_printer", e.target.value); } catch {} }}>
+          <option value="">Όπως ορίζεται ανά κανάλι (διαχειριστικό)</option>{opts}
+        </select>
+      </label>
+      <label style={{ display: "grid", gap: 6 }}>
+        <span style={{ fontWeight: 700 }}>📄 ΔΕΠΑ από αυτή τη συσκευή</span>
+        <select style={sel} value={vd} onChange={(e) => { setVd(e.target.value); try { localStorage.setItem("pos_dev_printer_depa", e.target.value); } catch {} }}>
+          <option value="">Ίδιος με τις αποδείξεις</option>{opts}
+        </select>
+      </label>
+    </div>
+  );
+}
+
+// Επανεκτύπωση απόδειξης (ΑΝΤΙΓΡΑΦΟ) — π.χ. αν χάθηκε στον εκτυπωτή
+function ReceiptReprint({ onClose, say, onErr }) {
+  const [list, setList] = useState(null);
+  const [busy, setBusy] = useState(null);
+  useEffect(() => { api("receipts", null, "GET").then((j) => setList(j.list || [])).catch((e) => { onErr(e); setList([]); }); }, []);
+  const PN = { cash: "Μετρητά", card: "Κάρτα", iris: "IRIS" };
+  async function go(r) {
+    setBusy(r.id);
+    try { await api("print-receipt", { ticket_id: r.ticket_id, receipt_id: r.id, copy: true }); say("Τυπώνεται αντίγραφο απόδειξης 🧾"); onClose(); } catch (e) { onErr(e); }
+    setBusy(null);
+  }
+  return (
+    <div className="pos-kpw" onClick={onClose}>
+      <div className="rg-modal pl" onClick={(e) => e.stopPropagation()}>
+        <div className="mh">🧾 Επανεκτύπωση απόδειξης</div>
+        <div className="pl-list">
+          {list == null && <div className="pos-empty" style={{ padding: 20 }}>Φόρτωση…</div>}
+          {list && !list.length && <div className="pos-empty" style={{ padding: 20 }}>Δεν υπάρχουν αποδείξεις τις τελευταίες 36 ώρες.</div>}
+          {(list || []).map((r) => (
+            <div key={r.id} className="pl-row">
+              <div className="pl-info">
+                <div><b>{r.table || "#" + r.ticket_id}</b> <span className="pos-sub">· {new Date(r.at).toLocaleString("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} · {PN[r.payment] || r.payment}</span></div>
+                <div className="pl-items">{r.num ? "Αρ. " + r.num + " · " : ""}{r.mark ? "ΜΑΡΚ " + r.mark : "χωρίς ΜΑΡΚ"}</div>
+              </div>
+              <b className="pl-tot">{eur(r.total)}</b>
+              <div className="pl-acts"><button className="pos-btn" disabled={!!busy} onClick={() => go(r)}>{busy === r.id ? "…" : "🖨 Εκτύπωση"}</button></div>
+            </div>
+          ))}
+        </div>
+        <button className="pos-btn x-close" onClick={onClose}>✕ Κλείσιμο</button>
+      </div>
+    </div>
   );
 }
 
@@ -969,6 +1015,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [askPrint, setAskPrint] = useState(null); // { ticket_id, total, payment }
   const [thm, setThm] = useState(false); // παράθυρο επιλογής θέματος
   const [day, setDay] = useState(false); // ταμείο ημέρας (Χ / Ζ)
+  const [rcp, setRcp] = useState(false); // επανεκτύπωση απόδειξης
   const [rp, setRp] = useState(false);   // επανεκτύπωση: επιλογή πόστου
   const [disp, setDisp] = useState(null);         // διανομή: { t } → παράθυρο «κοπή απόδειξης;»
   const [openCards, setOpenCards] = useState({});
@@ -1179,7 +1226,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     try {
       if (act === "reopen") { const rr = await api("reopen", { ticket_id: t.id }); setHist(null); await pick(rr.cart_id, "take"); }
       else if (act === "cancel") { const r = await api("cancel-order", { ticket_id: t.id, reason: "Ακύρωση παραγγελίας" }); setCx(null); say(r.credits && r.credits.length ? "Ακυρώθηκε με πιστωτικό ✓" : "Ακυρώθηκε"); await openHist(); }
-      else if (act === "print") { await api("print-receipt", { ticket_id: t.id }); say("Τυπώνεται η απόδειξη 🧾"); }
+      else if (act === "print") { await api("print-receipt", { ticket_id: t.id, copy: true }); say("Τυπώνεται αντίγραφο απόδειξης 🧾"); }
       loadFloor();
     } catch (e) { onErr(e); }
     setBusy(false);
@@ -1232,6 +1279,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             </button>
           ))}
           <button className="rg-out" onClick={() => setDay(true)} title="Ταμείο ημέρας · Χ / Ζ" aria-label="Ταμείο ημέρας">📊</button>
+          <button className="rg-out" onClick={() => setRcp(true)} title="Επανεκτύπωση απόδειξης" aria-label="Επανεκτύπωση απόδειξης">🧾</button>
           <button className="rg-out" onClick={() => setThm(true)} title="Θέμα εμφάνισης" aria-label="Θέμα εμφάνισης">🎨</button>
           <button className="rg-out" onClick={onOut} title={user.name}>⏻</button>
         </div>
@@ -1634,6 +1682,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           </div>
         </div>
       )}
+      {rcp && <ReceiptReprint onClose={() => setRcp(false)} say={say} onErr={onErr} />}
       {pendList && (
         <div className="pos-kpw" onClick={() => !busy && setPendList(false)}>
           <div className="rg-modal pl" onClick={(e) => e.stopPropagation()}>

@@ -24,7 +24,7 @@ export default async function handler(req, res) {
 
     const who0 = await posUser(req);
     if (!who0) return res.status(401).json({ error: "Σύνδεση ξανά." });
-    const who = { ...who0, devPrinter: Number(req.headers["x-pos-printer"]) || null, dev: String(req.headers["x-pos-dev"] || "").slice(0, 40) || null };
+    const who = { ...who0, devPrinter: Number(req.headers["x-pos-printer"]) || null, devPrinterDepa: Number(req.headers["x-pos-printer-depa"]) || null, dev: String(req.headers["x-pos-dev"] || "").slice(0, 40) || null };
     const b = req.body || {};
     const q = req.query;
     // αλλαγές σε παραγγελία που κρατά άλλη συσκευή → απορρίπτονται
@@ -74,7 +74,8 @@ export default async function handler(req, res) {
       case "pay-abort": { const r = await POS.payAbort(CID(b.ticket_id), who); return res.json(r); }
       case "issue-note": return res.json(await POS.issueNotes(CID(b.ticket_id), who));
       case "print-depa": { const v = await POS.ticketView(CID(b.ticket_id)); if (!v.ticket.ticket_no) throw new Error("Δεν έχει σταλεί γύρος."); return res.json(await POS.printDepa(v.ticket.ticket_no, b.round_id ? Number(b.round_id) : null, who)); }
-      case "print-receipt": return res.json(await POS.printReceipt(Number(b.ticket_id), who));
+      case "print-receipt": return res.json(await POS.printReceipt(Number(b.ticket_id), who, { receiptId: b.receipt_id ? Number(b.receipt_id) : null, copy: !!b.copy }));
+      case "receipts": return res.json({ list: await POS.recentReceipts() });
       case "void": await POS.voidTicket(CID(b.ticket_id), who); return res.json({ ok: true });
       case "close": await POS.closeTicket(CID(b.ticket_id), who); return res.json({ ok: true });
       case "open-notes": if (who.role !== "admin") return res.status(403).json({ error: "Μόνο διαχειριστές." }); return res.json({ notes: await POS.openNotes() });
