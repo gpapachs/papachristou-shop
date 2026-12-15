@@ -9,6 +9,75 @@ async function api(body) {
   return j;
 }
 
+// Ποιο είδος τυπώνεται πού: εκτυπωτής ανά κατηγορία, με εξαίρεση ανά είδος
+function RoutingCard({ d, load }) {
+  const prs = d.printers.filter((p) => !(p.categories || []).includes("__all__"));
+  const init = () => {
+    const cat = {}, item = {};
+    for (const p of prs) { (p.categories || []).forEach((c) => { if (!cat[c]) cat[c] = p.id; }); (p.items || []).forEach((i) => { if (!item[i]) item[i] = p.id; }); }
+    return { cat, item };
+  };
+  const [m, setM] = useState(init);
+  const [open, setOpen] = useState({});
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { setM(init()); }, [d]);
+  const def = prs.find((p) => p.is_default) || prs[0];
+  const nm = (id) => (prs.find((p) => p.id === id) || {}).name || "—";
+  const effCat = (c) => m.cat[c] || (def && def.id);
+  async function save() {
+    setBusy(true);
+    try {
+      for (const p of prs) {
+        const categories = Object.keys(m.cat).filter((c) => m.cat[c] === p.id);
+        const items = Object.keys(m.item).filter((i) => m.item[i] === p.id);
+        const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+        if (same(categories, p.categories || []) && same(items, p.items || [])) continue;
+        await api({ action: "save_printer", printer: { ...p, categories, items } });
+      }
+      toast("Η δρομολόγηση αποθηκεύτηκε"); load();
+    } catch (e) { toast(e.message, "bad"); }
+    setBusy(false);
+  }
+  if (!prs.length) return null;
+  const sel = { padding: "6px 8px", borderRadius: 8, border: "1px solid var(--a-line, #d1d5db)", minWidth: 150 };
+  return (
+    <Card title="Ποιο είδος τυπώνει πού" sub={`Διάλεξε εκτυπωτή για κάθε κατηγορία· άνοιξε την κατηγορία για να αλλάξεις ένα συγκεκριμένο είδος. Ό,τι δεν έχει οριστεί πάει στον «${def ? def.name : "—"}».`}
+      right={<button className="adm-btn sm" disabled={busy} onClick={save}>{busy ? "…" : "Αποθήκευση"}</button>}>
+      <div style={{ display: "grid", gap: 6 }}>
+        {d.cats.map((c) => {
+          const its = d.items.filter((i) => i.cat === c.id);
+          const ov = its.filter((i) => m.item[i.id]).length;
+          return (
+            <div key={c.id} style={{ border: "1px solid var(--a-line, #e5e7eb)", borderRadius: 10, padding: "8px 10px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                <button type="button" className="adm-btn ghost sm" onClick={() => setOpen({ ...open, [c.id]: !open[c.id] })}>{open[c.id] ? "▾" : "▸"}</button>
+                <b style={{ flex: 1, minWidth: 140 }}>{c.name} <span style={{ fontWeight: 400, fontSize: 12.5, color: "var(--a-mute)" }}>{its.length} είδη{ov ? ` · ${ov} με δικό τους εκτυπωτή` : ""}</span></b>
+                <select style={sel} value={m.cat[c.id] || ""} onChange={(e) => setM({ ...m, cat: { ...m.cat, [c.id]: e.target.value ? Number(e.target.value) : undefined } })}>
+                  <option value="">Προεπιλογή ({def ? def.name : "—"})</option>
+                  {prs.map((p) => <option key={p.id} value={p.id}>{p.name}{p.active ? "" : " (ανενεργός)"}</option>)}
+                </select>
+              </div>
+              {open[c.id] && (
+                <div style={{ display: "grid", gap: 4, margin: "8px 0 2px 40px" }}>
+                  {its.map((i) => (
+                    <div key={i.id} style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", fontSize: 13.5 }}>
+                      <span style={{ flex: 1, minWidth: 160 }}>{i.name}</span>
+                      <select style={{ ...sel, fontWeight: m.item[i.id] ? 700 : 400 }} value={m.item[i.id] || ""} onChange={(e) => setM({ ...m, item: { ...m.item, [i.id]: e.target.value ? Number(e.target.value) : undefined } })}>
+                        <option value="">Όπως η κατηγορία ({nm(effCat(c.id))})</option>
+                        {prs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 export default function PosSettings() {
   const [d, setD] = useState(null);
   const [edit, setEdit] = useState(null);
@@ -28,7 +97,7 @@ export default function PosSettings() {
   const load = async () => { try { setD(await api()); } catch (e) { toast(e.message, "bad"); } };
   useEffect(() => { load(); }, []);
   if (!d) return <Card title="POS">Φόρτωση…</Card>;
-  const catName = (id) => (d.cats.find((c) => c.id === id) || { name: id }).name;
+  const catName = (id) => (id === "__all__" ? "ΟΛΑ (συγκεντρωτικός)" : (d.cats.find((c) => c.id === id) || { name: id }).name);
 
   async function save() {
     try { await api({ action: "save_printer", printer: edit }); setEdit(null); toast("Αποθηκεύτηκε"); load(); } catch (e) { toast(e.message, "bad"); }
@@ -56,6 +125,7 @@ export default function PosSettings() {
 
       <FiscalCard d={d} load={load} api={api} />
 
+      <RoutingCard d={d} load={load} />
       <Card title="Εκτυπωτές & δρομολόγηση" sub="Κάθε είδος πάει στον εκτυπωτή που έχει τον κωδικό του· αλλιώς σε αυτόν που έχει την κατηγορία του· αλλιώς στον προεπιλεγμένο."
         right={<button className="adm-btn sm" onClick={() => setEdit({ name: "", host: "", port: 9100, categories: [], items: [], is_default: false, active: true })}>+ Εκτυπωτής</button>}>
         <div style={{ display: "grid", gap: 10 }}>
@@ -102,6 +172,7 @@ export default function PosSettings() {
           </details>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 16, margin: "12px 0" }}>
             <Switch checked={!!edit.is_default} label="Προεπιλογή (ό,τι δεν ταιριάζει αλλού)" onChange={(v) => setEdit({ ...edit, is_default: v })} />
+            <Switch checked={(edit.categories || []).includes("__all__")} label="Συγκεντρωτικός (τυπώνει ΟΛΗ την παραγγελία, επιπλέον)" onChange={(v) => setEdit({ ...edit, categories: v ? [...(edit.categories || []).filter((x) => x !== "__all__"), "__all__"] : (edit.categories || []).filter((x) => x !== "__all__") })} />
             <Switch checked={edit.active !== false} label="Ενεργός" onChange={(v) => setEdit({ ...edit, active: v })} />
           </div>
           <div style={{ display: "flex", gap: 8 }}>
