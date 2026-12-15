@@ -11,6 +11,7 @@ export default function DayReport({ call, compact }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState("");
   const [zOpen, setZOpen] = useState(false);
+  const [xOpen, setXOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const load = async () => { try { setD(await call("view")); setErr(""); } catch (e) { setErr(e.message); } };
   useEffect(() => { load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, []);
@@ -46,7 +47,7 @@ export default function DayReport({ call, compact }) {
         <div style={{ flex: 1, minWidth: 220 }}>
           <div style={{ fontSize: 13, color: "#6b7280" }}>Ημέρα από {tm(d.from)} (μετά το Ζ #{d.z_n || 0}) · ζωντανά, ανανέωση κάθε 15″</div>
         </div>
-        <button style={btn(false)} disabled={!!busy} onClick={() => run("x", () => call("x"))}>{busy === "x" ? "…" : "🖨 Χ ημέρας"}</button>
+        <button style={btn(false)} disabled={!!busy} onClick={() => setXOpen(true)}>📋 Χ ημέρας</button>
         <button style={btn(true)} disabled={!!busy} onClick={() => setZOpen(true)}>🔒 Ζ — Κλείσιμο ημέρας</button>
       </div>
       {msg && <div style={{ ...box, borderColor: "#fecaca", background: "#fef2f2", color: "#991b1b", fontWeight: 700 }}>{msg}</div>}
@@ -78,25 +79,7 @@ export default function DayReport({ call, compact }) {
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit,minmax(300px,1fr))", gap: 12 }}>
-        <div style={box}>
-          <div style={{ fontWeight: 800, marginBottom: 8 }}>Ανοιχτά τώρα</div>
-          {d.open.length ? d.open.map((o) => (
-            <div key={o.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderTop: "1px solid #f0f0f0", fontSize: 14 }}>
-              <span>{o.depa ? "🧾 " : ""}<b>{o.label}</b> <span style={{ color: "#6b7280", fontSize: 12.5 }}>· {KIND[o.kind] || o.kind}{o.drafts ? ` · ${o.drafts} πρόχειρα` : ""}</span></span>
-              <b>{eur(o.due)}</b>
-            </div>
-          )) : <div style={{ color: "#15803d", fontWeight: 700 }}>✓ Τίποτα ανοιχτό</div>}
-        </div>
-        <div style={box}>
-          <div style={{ fontWeight: 800, marginBottom: 8 }}>Δημοφιλή προϊόντα</div>
-          {d.top.length ? d.top.slice(0, 10).map((p) => (
-            <div key={p.name} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "5px 0", borderTop: "1px solid #f0f0f0", fontSize: 14 }}>
-              <span><b>{p.qty}×</b> {p.name}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{eur(p.cents)}</span>
-            </div>
-          )) : <div style={{ color: "#6b7280" }}>—</div>}
-        </div>
-      </div>
+      <OpenBox d={d} box={box} />
 
       {d.waiters.length > 0 && <Table title="Ανά χρήστη (ταμείο)" rows={d.waiters.map((w) => ({ key: w.name, label: w.name, n: w.n, cents: w.cents }))} />}
 
@@ -112,6 +95,7 @@ export default function DayReport({ call, compact }) {
         </div>
       )}
 
+      {xOpen && <XDialog d={d} call={call} onClose={() => setXOpen(false)} reload={load} />}
       {zOpen && <ZDialog d={d} call={call} onClose={() => setZOpen(false)} reload={load} />}
     </div>
   );
@@ -171,6 +155,85 @@ function ZDialog({ d, call, onClose, reload }) {
             </div>
           </>
         )}
+      </div>
+    </div>
+  );
+}
+
+// Ανοιχτά τραπέζια με τα ΔΕΠΑ τους και τα ποσά (ανά τραπέζι και σύνολο)
+function OpenBox({ d, box }) {
+  const tables = d.open.filter((o) => o.depa), others = d.open.filter((o) => !o.depa);
+  const tt = tables.reduce((a, o) => a + o.due, 0);
+  const row = { display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid #f0f0f0", fontSize: 14.5 };
+  return (
+    <div style={box}>
+      <div style={{ fontWeight: 800, marginBottom: 8 }}>Ανοιχτά τραπέζια με ΔΕΠΑ ({tables.length})</div>
+      {tables.length ? tables.map((o) => (
+        <div key={o.id} style={{ ...row, alignItems: "flex-start" }}>
+          <span><b>{o.label}</b> <span style={{ color: "#6b7280", fontSize: 12.5 }}>· {Math.round((Date.now() - new Date(o.opened_at).getTime()) / 60000)}′</span>
+            <div style={{ fontSize: 12, color: "#6b7280", fontVariantNumeric: "tabular-nums" }}>{(o.marks || []).length ? (o.marks || []).map((m) => "ΔΕΠΑ " + m).join(" · ") : "ΔΕΠΑ σε έκδοση"}</div></span>
+          <b style={{ fontVariantNumeric: "tabular-nums" }}>{eur(o.due)}</b>
+        </div>
+      )) : <div style={{ color: "#15803d", fontWeight: 700 }}>✓ Κανένα ανοιχτό τραπέζι</div>}
+      {tables.length > 0 && <div style={{ ...row, fontWeight: 900, borderTop: "2px solid #111827" }}><span>Σύνολο ανοιχτών τραπεζιών</span><span>{eur(tt)}</span></div>}
+      {others.length > 0 && <>
+        <div style={{ fontWeight: 800, margin: "12px 0 4px" }}>Άλλα ανοιχτά (πακέτα / διανομές / πρόχειρα)</div>
+        {others.map((o) => <div key={o.id} style={row}><span>{o.label} <span style={{ color: "#6b7280", fontSize: 12.5 }}>· {KIND[o.kind] || o.kind}{o.drafts ? ` · ${o.drafts} πρόχειρα` : ""}</span></span><b>{eur(o.due)}</b></div>)}
+        <div style={{ ...row, fontWeight: 900 }}><span>Σύνολο όλων των ανοιχτών</span><span>{eur(d.open_total)}</span></div>
+      </>}
+    </div>
+  );
+}
+
+// Χ ημέρας: πρώτα οθόνη με όλες τις αναλύσεις, μετά εκτύπωση
+function XDialog({ d, call, onClose, reload }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const box = { background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 14 };
+  const R = ({ l, v, b, tone }) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderTop: "1px solid #f0f0f0", fontSize: 14.5, fontWeight: b ? 900 : 500, color: tone }}><span>{l}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{v}</span></div>;
+  const maxH = Math.max(1, ...Object.values(d.hours || {}));
+  async function print() { setBusy(true); setMsg(""); try { await call("x"); setMsg("✓ Το Χ στάλθηκε για εκτύπωση"); await reload(); } catch (e) { setMsg(e.message); } setBusy(false); }
+  return (
+    <div onClick={() => !busy && onClose()} style={{ position: "fixed", inset: 0, background: "rgba(17,24,39,.55)", zIndex: 90, display: "grid", placeItems: "center", padding: 12 }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: "#f8fafc", color: "#111827", borderRadius: 16, padding: 18, width: "min(900px,100%)", maxHeight: "92vh", overflow: "auto", display: "grid", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <div style={{ fontSize: 21, fontWeight: 900, flex: 1 }}>📋 Χ ημέρας <span style={{ fontSize: 13.5, color: "#6b7280", fontWeight: 600 }}>· {tm(d.from)} → τώρα</span></div>
+          <button onClick={print} disabled={busy} style={{ padding: "10px 16px", borderRadius: 10, border: 0, background: "#1f2937", color: "#fff", fontWeight: 800, fontSize: 15 }}>{busy ? "…" : "🖨 Εκτύπωση Χ"}</button>
+          <button onClick={onClose} disabled={busy} style={{ padding: "10px 14px", borderRadius: 10, border: "1px solid #d1d5db", background: "#fff", fontWeight: 800 }}>✕</button>
+        </div>
+        {msg && <div style={{ fontWeight: 800, color: msg.startsWith("✓") ? "#15803d" : "#991b1b" }}>{msg}</div>}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 12 }}>
+          <div style={box}>
+            <div style={{ fontWeight: 800 }}>Σύνολα</div>
+            <R l={`Πωλήσεις (${d.count} αποδείξεις)`} v={eur(d.gross)} />
+            <R l="Πιστωτικά" v={d.credits ? "−" + eur(d.credits) : eur(0)} tone={d.credits ? "#b91c1c" : undefined} />
+            <R l="ΚΑΘΑΡΑ" v={eur(d.net)} b />
+            <R l={`Ανοιχτά (${d.open.length})`} v={eur(d.open_total)} tone="#b45309" />
+          </div>
+          <div style={box}>
+            <div style={{ fontWeight: 800 }}>Ανά τρόπο πληρωμής</div>
+            {d.byPay.length ? d.byPay.map((x) => <R key={x.key} l={`${x.label} (${x.n})`} v={eur(x.cents - (x.cr || 0))} />) : <R l="—" v="" />}
+          </div>
+          <div style={box}>
+            <div style={{ fontWeight: 800 }}>Ανά είδος παραγγελίας</div>
+            {d.byType.length ? d.byType.map((x) => <R key={x.key} l={`${x.label} (${x.n})`} v={eur(x.cents - (x.cr || 0))} />) : <R l="—" v="" />}
+          </div>
+          {d.waiters.length > 0 && <div style={box}>
+            <div style={{ fontWeight: 800 }}>Ανά χρήστη</div>
+            {d.waiters.map((w) => <R key={w.name} l={`${w.name} (${w.n})`} v={eur(w.cents)} />)}
+          </div>}
+        </div>
+        <OpenBox d={d} box={box} />
+        <div style={box}>
+          <div style={{ fontWeight: 800, marginBottom: 8 }}>Ανά ώρα</div>
+          {Object.keys(d.hours || {}).length ? Object.keys(d.hours).map(Number).sort((a, b) => ((a + 18) % 24) - ((b + 18) % 24)).map((h) => (
+            <div key={h} style={{ display: "grid", gridTemplateColumns: "48px 1fr 90px", gap: 8, alignItems: "center", fontSize: 13.5, padding: "2px 0" }}>
+              <span>{String(h).padStart(2, "0")}:00</span>
+              <div style={{ height: 12, background: "#334155", borderRadius: 4, width: Math.max(2, (d.hours[h] / maxH) * 100) + "%" }} />
+              <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{eur(d.hours[h])}</span>
+            </div>
+          )) : <div style={{ color: "#6b7280" }}>—</div>}
+        </div>
       </div>
     </div>
   );
