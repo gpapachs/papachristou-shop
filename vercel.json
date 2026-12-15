@@ -1,4 +1,15 @@
 {
-  "regions": ["fra1"],
-  "crons": [{ "path": "/api/cron/res-summary", "schedule": "0 18 * * *" }]
+  "regions": [
+    "fra1"
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/res-summary",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cron/backup",
+      "schedule": "30 1 * * *"
+    }
+  ]
 }

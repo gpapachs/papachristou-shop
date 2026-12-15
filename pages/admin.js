@@ -18,6 +18,7 @@ import ProductCard from "../components/admin/ProductCard";
 import { Icon, Switch, Toasts, toast } from "../components/admin/ui";
 import VersionTag from "../components/VersionTag";
 import DayReport from "../components/DayReport";
+import Backups from "../components/admin/Backups";
 async function dayCall(action, body) {
   const r = action === "view" ? await fetch("/api/admin/pos-day") : await fetch("/api/admin/pos-day", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, ...(body || {}) }) });
   const j = await r.json().catch(() => ({}));
@@ -88,6 +89,7 @@ const TABS = [
   ["stats", "Στατιστικά", "stats", "Πωλήσεις, κανάλια & προϊόντα", "rep"],
   ["receipts", "Αποδείξεις", "receipt", "Αποδείξεις λιανικής των online παραγγελιών", "rep"],
   ["pos", "POS τραπεζιών", "receipt", "Ασύρματη παραγγελιοληψία: εκτυπωτές, δρομολόγηση ανά κατηγορία/κωδικό, έλεγχος δελτίων.", "tools"],
+  ["backup", "Αντίγραφα ασφαλείας", "apps", "Αυτόματο νυχτερινό αντίγραφο όλης της βάσης και λήψη στον υπολογιστή.", "tools"],
   ["apps", "Εφαρμογές", "apps", "Εφαρμογή στο κινητό, ειδοποιήσεις και οι υπόλοιπες εφαρμογές του καταστήματος.", "tools"],
 ];
 const SECTIONS = [["main", "Καθημερινή λειτουργία"], ["shop", "Διαχείριση καταστήματος"], ["rep", "Αναφορές"], ["tools", "Εργαλεία"]];
@@ -448,6 +450,7 @@ export default function Admin() {
         {tab === "stats" && <Sales />}
         {tab === "receipts" && <Receipts />}
         {tab === "day" && <DayReport call={dayCall} />}
+        {tab === "backup" && <Backups />}
         {tab === "apps" && <><PhoneApp /><Apps /></>}
         {tab === "pos" && <PosSettings />}
 
