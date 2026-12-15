@@ -134,6 +134,10 @@ export default async function handler(req, res) {
         await saveOrderSettings({ ...cfg, pos });
         return res.json({ ok: true });
       }
+      if (b.action === "cancel_stale_notes") {
+        const { cancelStaleNotes } = await import("../../../lib/pos");
+        return res.json(await cancelStaleNotes({ name: "Διαχειριστής" }));
+      }
       if (b.action === "diag_open") { // διάγνωση: ανοιχτά καλάθια τραπεζιών με γύρους/δελτία
         const { data: carts } = await s.from("pos_carts").select("*").eq("kind", "table");
         const out = [];

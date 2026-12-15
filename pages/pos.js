@@ -653,6 +653,12 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               </div>
             )}
           </div>
+          {sent.length > 0 && (
+            <div className="pos-mini-acts">
+              <button className="pos-btn ghost" onClick={() => setSheet({ k: "reprint" })}>🖨 Επανεκτύπωση</button>
+              <button className="pos-btn ghost" disabled={busy || v.due <= 0} onClick={() => run(async () => { const r = await api("bill", { ticket_id: id }); say(`Λογαριασμός ${eur(r.total)} → εκτύπωση ✓`); })}>🧾 Λογαριασμός</button>
+            </div>
+          )}
           <div className="pos-bar">
             {v.due > 0
               ? <button className="pos-btn big pay" onClick={() => setSheet({ k: "pay", sel: {}, payment: "cash" })}>Πληρωμή · {eur(v.due)}</button>
@@ -756,6 +762,12 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         );
       })()}
 
+      {sheet && sheet.k === "reprint" && (
+        <Sheet title="Επανεκτύπωση παραγγελίας" onClose={() => setSheet(null)}>
+          <div className="pos-sub" style={{ marginBottom: 8 }}>Σε ποιο πόστο; (τυπώνονται όλα τα σταλμένα είδη του πόστου με την ένδειξη ΕΠΑΝΕΚΤΥΠΩΣΗ)</div>
+          <ReprintChooser ticketId={id} onDone={() => setSheet(null)} say={say} onErr={onErr} />
+        </Sheet>
+      )}
       {sheet && sheet.k === "pay" && (() => {
         const open = sent.filter((l) => l.qty - l.paid_qty - l.comp_qty > 0);
         const partial = Object.values(sheet.sel).some((x) => x > 0);
@@ -797,6 +809,25 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   );
 }
 
+// Επανεκτύπωση παραγγελίας: ο χρήστης διαλέγει πόστο (εκτυπωτή) ή όλα
+function ReprintChooser({ ticketId, onDone, say, onErr }) {
+  const [posts, setPosts] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api("posts", null, "GET").then((j) => setPosts(j.list || [])).catch((e) => { onErr(e); setPosts([]); }); }, []);
+  async function go(pid) {
+    setBusy(true);
+    try { const r = await api("reprint", { ticket_id: ticketId, printer_id: pid || null }); say(`Επανεκτύπωση ✓ (${r.n} είδη)`); onDone(); } catch (e) { onErr(e); }
+    setBusy(false);
+  }
+  if (!posts) return <div className="pos-sub">Φόρτωση…</div>;
+  return (
+    <div className="rp-grid">
+      <button className="pos-btn big" disabled={busy} onClick={() => go(null)}>🖨 Όλα τα πόστα</button>
+      {posts.map((p) => <button key={p.id} className="pos-btn big ghost" disabled={busy} onClick={() => go(p.id)}>{p.name}{p.summary ? " (συγκεντρωτικός)" : ""}</button>)}
+    </div>
+  );
+}
+
 // ================= ΤΑΜΕΙΟ: μοιρασμένη οθόνη (αριστερά κατάλογος, δεξιά παραγγελία) =================
 const EMPTY_V = { ticket: null, lines: [], rounds: [], due: 0 };
 const PAY_OPTS = [["cash", "💶 Μετρητά"], ["card", "💳 Κάρτα"], ["iris", "📲 IRIS"]];
@@ -818,6 +849,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [askPrint, setAskPrint] = useState(null); // { ticket_id, total, payment }
   const [thm, setThm] = useState(false); // παράθυρο επιλογής θέματος
   const [day, setDay] = useState(false); // ταμείο ημέρας (Χ / Ζ)
+  const [rp, setRp] = useState(false);   // επανεκτύπωση: επιλογή πόστου
   const [disp, setDisp] = useState(null);         // διανομή: { t } → παράθυρο «κοπή απόδειξης;»
   const [openCards, setOpenCards] = useState({});
   const [pendList, setPendList] = useState(false); // λίστα παραγγελιών σε αναμονή
@@ -1269,6 +1301,12 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="rg-foot">
           {drafts.length > 0 && <button className={"rg-clear" + (sure ? " sure" : "")} onClick={() => { if (!sure) { setSure(true); setTimeout(() => setSure(false), 3000); } else { setSure(false); clearAll(); } }}>{sure ? "Πάτα ξανά για αφαίρεση όλων" : "🗑 Αφαίρεση όλων"}</button>}
           <div className="rg-total"><span>Σύνολο</span><b>{eur(total)}</b></div>
+          {cur && sent.length > 0 && (
+            <div className="rg-mini">
+              <button disabled={busy} onClick={() => setRp(true)}>🖨 Επανεκτύπωση</button>
+              <button disabled={busy || !(v.due > 0)} onClick={async () => { setBusy(true); try { await flush(); const r = await api("bill", { ticket_id: curRef.current }); say(`Λογαριασμός ${eur(r.total)} → εκτύπωση ✓`); } catch (e) { onErr(e); } setBusy(false); }}>🧾 Λογαριασμός</button>
+            </div>
+          )}
           {kind === "tables" && cur ? (
             <div className="rg-acts">
               <button className="pos-btn big ghost" disabled={busy || !drafts.length} onClick={sendOnly}>ΑΠΟΣΤΟΛΗ</button>
@@ -1310,6 +1348,15 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               ))}
             </div>
             <button className="pos-btn x-cancel" onClick={() => setThm(false)}>Κλείσιμο</button>
+          </div>
+        </div>
+      )}
+      {rp && cur && (
+        <div className="pos-kpw" onClick={() => setRp(false)}>
+          <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="mh">🖨 Επανεκτύπωση · {tk ? tk.table_name : ""}</div>
+            <ReprintChooser ticketId={cur} onDone={() => setRp(false)} say={say} onErr={onErr} />
+            <button className="pos-btn x-cancel" onClick={() => setRp(false)}>Άκυρο</button>
           </div>
         </div>
       )}
@@ -1994,6 +2041,9 @@ const CSS = `
 .rg-partlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px;margin-bottom:8px}
 .rg-pl{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)} .rg-pl:last-child{border-bottom:0} .rg-pl .pn{font-weight:700;min-width:0}
 .rg-pl .pall{width:auto!important;padding:0 10px;font-size:13px!important;font-weight:700!important}
+.rp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0}
+.pos-mini-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px 0}
+.rg-mini{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px} .rg-mini button{padding:9px 6px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-weight:800;font-size:14px}
 /* ---- θέμα «Επίσημο»: πάνω στις «Κάρτες», ουδέτερα γκρι, λευκές κάρτες με λεπτή χρωματιστή λωρίδα, σκούρος τόνος ---- */
 .pos.th-pro{--bg:#e9ecef;--card:#ffffff;--line:#d3d8de;--txt:#111827;--mute:#5f6875;--acc:#1f2937;--x:#334155;--sheet:#ffffff;--press:#eef1f4;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
 .pos.th-pro .pos-cats button,.pos.th-pro .rg-cats button{border-radius:6px;border:1px solid var(--line);background:#f8f9fa;color:#1f2937;font-weight:600;letter-spacing:.01em;box-shadow:none;min-height:40px}

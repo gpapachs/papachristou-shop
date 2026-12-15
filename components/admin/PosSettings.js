@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Card, Switch, toast } from "./ui";
+import PosDocs from "./PosDocs";
 
 // Back office POS: εκτυπωτές & δρομολόγηση ανά κατηγορία ή/και κωδικό είδους, έλεγχος ανοιχτών δελτίων.
 async function api(body) {
@@ -122,13 +123,14 @@ export default function PosSettings() {
   }
   const inp = { width: "100%" };
 
-  const TABS = [["general", "⚙️ Γενικά & πάροχος"], ["printers", "🖨️ Εκτυπωτές"], ["ticket", "🧾 Δελτίο κουζίνας"], ["extras", "➕ Έξτρα"]];
+  const TABS = [["general", "⚙️ Γενικά & πάροχος"], ["docs", "📄 Παραστατικά"], ["printers", "🖨️ Εκτυπωτές"], ["ticket", "🧾 Δελτίο κουζίνας"], ["extras", "➕ Έξτρα"]];
   const fiscal = d.pos.fiscal === "viva" ? "viva" : "wrapp";
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 5, background: "var(--a-bg, #f6f7f9)", padding: "4px 0" }}>
         {TABS.map(([k, l]) => <button key={k} type="button" className={"adm-btn" + (tab === k ? "" : " ghost")} onClick={() => go(k)}>{l}</button>)}
       </div>
+      {tab === "docs" && <PosDocs />}
       {tab === "general" && (<>
       <Card title="Πάροχος παραστατικών ταμείου" sub="Ποιος εκδίδει τα δελτία παραγγελίας (8.6), τις αποδείξεις (11.1) και τα πιστωτικά του ταμείου τραπεζιών.">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 10 }}>
@@ -338,7 +340,13 @@ export default function PosSettings() {
       </>)}
       {tab === "general" && (<>
       <Card title="Ασφάλεια · ανοιχτά δελτία παραγγελίας" sub="Κάθε δελτίο πρέπει να κλείσει με απόδειξη μέσα σε 24 ώρες — αλλιώς ο πάροχος σταματά όλη τη διαβίβαση.">
-        <button className="adm-btn sm" onClick={checkNotes}>Έλεγχος τώρα</button>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button className="adm-btn sm" onClick={checkNotes}>Έλεγχος τώρα</button>
+          {notes && notes.length > 0 && <button className="adm-btn ghost sm" style={{ color: "#b91c1c" }} onClick={async () => {
+            if (!confirm("Να ακυρωθούν όλα τα ανοιχτά δελτία που ΔΕΝ ανήκουν σε τραπέζι ανοιχτό τώρα στο ταμείο (π.χ. από δοκιμές); Για καθένα εκδίδεται ακύρωση 8.6.")) return;
+            try { const j = await api({ action: "cancel_stale_notes" }); toast(`Ακυρώθηκαν ${j.cancelled.length}${j.kept.length ? ` · έμειναν ${j.kept.length} (ανοιχτά τραπέζια)` : ""}${j.failed.length ? ` · απέτυχαν ${j.failed.length}` : ""}`, j.failed.length ? "bad" : undefined); checkNotes(); } catch (e) { toast(e.message, "bad"); }
+          }}>Ακύρωση ορφανών δελτίων</button>}
+        </div>
         {notes && (notes.length === 0
           ? <div style={{ marginTop: 10, color: "#15803d", fontWeight: 700 }}>✓ Κανένα ανοιχτό δελτίο</div>
           : <div style={{ marginTop: 10 }}>{notes.map((n) => <div key={n.id} style={{ color: n.age_h > 12 ? "#b91c1c" : "inherit" }}>ΜΑΡΚ {n.mark} · {n.age_h} ώρες</div>)}</div>)}
