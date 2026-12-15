@@ -101,8 +101,8 @@ function retryNotes(j, onErr) {
   for (const o of (j && j.open) || []) if (o.nf && (!o.nf_at || Date.now() - new Date(o.nf_at).getTime() > 20000)) issueNoteBg(o.id, onErr, 1);
 }
 
-function waitTerminal(cartId, total, payment) {
-  return new Promise((resolve) => (TERM_SET ? TERM_SET({ cartId, total, payment, resolve, t0: Date.now() }) : resolve({ state: "failed" })));
+function waitTerminal(cartId, total, payment, ticketNo) {
+  return new Promise((resolve) => (TERM_SET ? TERM_SET({ cartId, total, payment, ticketNo, resolve, t0: Date.now() }) : resolve({ state: "failed" })));
 }
 // κλήση πληρωμής: αν η Wrapp στείλει το ποσό στο τερματικό, περιμένουμε την ολοκλήρωση
 async function payApi(action, body) {
@@ -113,7 +113,7 @@ async function payApi(action, body) {
     catch (e) { if (i < 12 && /Εκδίδεται ακόμα δελτίο/.test(e.message || "")) { await new Promise((ok) => setTimeout(ok, 2000)); continue; } throw e; }
   }
   if (!r.pending) return r;
-  const fr = await waitTerminal(body.ticket_id, r.total, body.payment);
+  const fr = await waitTerminal(body.ticket_id, r.total, body.payment, r.ticket_no);
   if (fr.state === "done") return { ...fr, receipt: true, view: null };
   const how = body.payment === "iris" ? "IRIS" : "κάρτα";
   throw Object.assign(new Error(fr.state === "aborted" ? `Η πληρωμή με ${how} ακυρώθηκε — δεν κόπηκε απόδειξη.` : `Η πληρωμή με ${how} δεν ολοκληρώθηκε` + (fr.status ? " (" + fr.status + ")" : "") + " — δεν κόπηκε απόδειξη."), { cardFail: true });
@@ -127,12 +127,21 @@ function TerminalWait() {
     if (!t) return;
     let alive = true;
     const finish = (r) => { if (!alive) return; alive = false; setT(null); setAbortBusy(false); t.resolve(r); };
+    // η αναμονή έκλεισε αλλού (π.χ. το ολοκλήρωσε ο server όσο το κινητό ήταν εκτός σύνδεσης) → τι έγινε πραγματικά;
+    const outcome = async () => {
+      try {
+        const o = await api("pay-outcome", { ticket_id: t.cartId, ticket_no: t.ticketNo, since: t.t0 - 5000 });
+        if (o.state === "done") finish({ ...o, state: "done" });
+        else if (o.state === "failed") finish(o);
+        else finish({ state: "failed", status: "η αναμονή έκλεισε — έλεγξε το τραπέζι" });
+      } catch (e) { finish({ state: "failed", status: "έλεγξε το τραπέζι" }); }
+    };
     const poll = async () => {
       try {
         const r = await api("pay-status", { ticket_id: t.cartId });
         if (r.state === "done" || r.state === "failed") finish(r);
-        else if (r.state === "none") finish({ state: "failed", status: "η αναμονή έκλεισε" });
-      } catch (e) { if (e.gone) finish({ state: "failed" }); }
+        else if (r.state === "none") await outcome();
+      } catch (e) { if (e.gone) await outcome(); }
     };
     const iv = setInterval(() => { poll(); tick((x) => x + 1); }, 2000);
     t.finish = finish;

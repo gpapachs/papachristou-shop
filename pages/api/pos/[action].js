@@ -35,7 +35,7 @@ export default async function handler(req, res) {
     switch (action) {
       case "me": return res.json({ user: who });
       case "catalog": return res.json(await POS.catalog());
-      case "floor": return res.json(await POS.floor(who));
+      case "floor": { try { await POS.sweep(); } catch {} return res.json(await POS.floor(who)); }
       case "lock": return res.json(await POS.lockCart(CID(b.ticket_id), who, b.mode, !!b.force));
       case "unlock": return res.json(await POS.unlockCart(CID(b.ticket_id), who));
       case "open": return res.json({ ticket_id: await POS.openTicket(Number(b.table_id), who) });
@@ -70,6 +70,7 @@ export default async function handler(req, res) {
       case "day-settle": return res.json(await DAY.settleOpen(String(b.cart_id || ""), b.mode, who, b.reason));
       case "cancel-order": return res.json(await POS.cancelCounterOrder(Number(b.ticket_id), b.reason, who));
       case "reopen": return res.json(await POS.reopenCounter(Number(b.ticket_id), who));
+      case "pay-outcome": return res.json(await POS.payOutcome(String(b.ticket_id), b.ticket_no, b.since));
       case "pay-status": { const r = await POS.payStatus(CID(b.ticket_id), who); return res.json(r); }
       case "pay-abort": { const r = await POS.payAbort(CID(b.ticket_id), who); return res.json(r); }
       case "issue-note": return res.json(await POS.issueNotes(CID(b.ticket_id), who));

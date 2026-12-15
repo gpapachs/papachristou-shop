@@ -13,7 +13,17 @@ export default async function handler(req, res) {
     if (req.query.get) { if (!admin) return res.status(401).end(); return res.redirect(302, await signedUrl(String(req.query.get))); }
     if (!admin && !cronOk) return res.status(401).end();
     const r = await makeBackup();
-    return res.json({ ok: true, ...r });
+    // + έλεγχος ΔΕΠΑ χωρίς απόδειξη/ακυρωτικό → email
+    let issues = [];
+    try {
+      const { auditNotes } = await import("../../../lib/pos");
+      issues = await auditNotes();
+      if (issues.length && (cronOk || req.query.mail === "1")) {
+        const { sendMail, STAFF_EMAILS } = await import("../../../lib/mail");
+        await sendMail({ to: STAFF_EMAILS, subject: `⚠ POS: ${issues.length} εκκρεμότητες ΔΕΠΑ`, html: "<p>Νυχτερινός έλεγχος παραστατικών ταμείου:</p><ul>" + issues.map((x) => "<li>" + String(x).replace(/[<>&]/g, "") + "</li>").join("") + "</ul>" });
+      }
+    } catch (e) { issues.push("Ο έλεγχος απέτυχε: " + e.message); }
+    return res.json({ ok: true, ...r, issues });
   } catch (e) {
     return res.status(500).json({ error: e.message });
   }

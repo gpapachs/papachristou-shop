@@ -41,6 +41,9 @@ export default async function handler(req, res) {
     return res.send("\uFEFF" + script(`https://${req.headers.host}/api/pos-agent`, key));
   }
 
+  if (req.method === "GET" && !req.query.script) {
+    try { const { sweep } = await import("../../lib/pos"); await sweep(); } catch {}
+  }
   if (req.method === "GET") {
     // ξανά στην ουρά όσα «κόλλησαν» σε printing πάνω από 60"
     // (ο χρόνος «δέσμευσης» κρατιέται στο printed_at όσο είναι printing)
