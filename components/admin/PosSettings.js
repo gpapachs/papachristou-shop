@@ -10,6 +10,61 @@ async function api(body) {
   return j;
 }
 
+// Ανά κανάλι: πού βγαίνουν ΔΕΠΑ/αποδείξεις και τι χαρτιά κουζίνας τυπώνονται
+function ChannelCard({ d, load }) {
+  const prs = d.printers || [];
+  const P = d.pos || {};
+  const [fb, setFb] = useState(() => ({ ...(P.fiscal_by || {}) }));
+  const [kb, setKb] = useState(() => JSON.parse(JSON.stringify(P.kitchen_by || {})));
+  const [busy, setBusy] = useState(false);
+  const sig = JSON.stringify([P.fiscal_by || {}, P.kitchen_by || {}]);
+  useEffect(() => { setFb({ ...(P.fiscal_by || {}) }); setKb(JSON.parse(JSON.stringify(P.kitchen_by || {}))); }, [sig]);
+  const CH = [["table", "🍽 Τραπέζια"], ["counter", "🛍 Πακέτο / πάγκος"], ["phone", "🛵 Τηλεφωνικές / Delivery"]];
+  const def = prs.find((p) => p.is_default) || prs[0];
+  const sel = { padding: "7px 8px", borderRadius: 8, border: "1px solid #d1d5db", width: "100%" };
+  async function save() {
+    setBusy(true);
+    try { await api({ action: "save_pos", pos: { fiscal_by: fb, kitchen_by: kb } }); toast("Αποθηκεύτηκε"); load(); } catch (e) { toast(e.message, "bad"); }
+    setBusy(false);
+  }
+  return (
+    <Card title="Ανά κανάλι: ΔΕΠΑ / αποδείξεις & χαρτιά κουζίνας" sub="Κάθε συσκευή (ταμείο ή κινητό) μπορεί να έχει και δικό της εκτυπωτή για ΔΕΠΑ/αποδείξεις — ορίζεται από τη συσκευή (🖨 στο κινητό, 🎨 στο ταμείο) και υπερισχύει του καναλιού."
+      right={<button className="adm-btn sm" disabled={busy} onClick={save}>{busy ? "…" : "Αποθήκευση"}</button>}>
+      <div style={{ display: "grid", gap: 10 }}>
+        {CH.map(([k, l]) => {
+          const km = kb[k] || {};
+          return (
+            <div key={k} style={{ border: "1px solid #e5e7eb", borderRadius: 10, padding: 10, display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 10, alignItems: "end" }}>
+              <b style={{ gridColumn: "1/-1" }}>{l}</b>
+              <label style={{ display: "grid", gap: 4, fontSize: 13 }}>ΔΕΠΑ / αποδείξεις / λογαριασμός
+                <select style={sel} value={fb[k] || ""} onChange={(e) => setFb({ ...fb, [k]: e.target.value ? Number(e.target.value) : undefined })}>
+                  <option value="">Προεπιλογή ({def ? def.name : "—"})</option>
+                  {prs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <label style={{ display: "grid", gap: 4, fontSize: 13 }}>Χαρτιά κουζίνας
+                <select style={sel} value={km.mode || "posts"} onChange={(e) => setKb({ ...kb, [k]: { ...km, mode: e.target.value } })}>
+                  <option value="posts">Ανά πόστο (όπως η δρομολόγηση)</option>
+                  <option value="summary">Μόνο ένα συγκεντρωτικό</option>
+                  <option value="none">Κανένα</option>
+                </select>
+              </label>
+              {km.mode === "summary" && (
+                <label style={{ display: "grid", gap: 4, fontSize: 13 }}>Συγκεντρωτικό σε
+                  <select style={sel} value={km.printer || ""} onChange={(e) => setKb({ ...kb, [k]: { ...km, printer: e.target.value ? Number(e.target.value) : undefined } })}>
+                    <option value="">Συγκεντρωτικός εκτυπωτής / προεπιλογή</option>
+                    {prs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 // Ποιο είδος τυπώνεται πού: εκτυπωτής ανά κατηγορία, με εξαίρεση ανά είδος
 function RoutingCard({ d, load }) {
   const prs = d.printers.filter((p) => !(p.categories || []).includes("__all__"));
