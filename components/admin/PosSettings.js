@@ -18,9 +18,10 @@ function RoutingCard({ d, load }) {
     return { cat, item };
   };
   const [m, setM] = useState(init);
+  const [paper, setPaper] = useState(() => ({ ...(d.pos.paper_of || {}) }));
   const [open, setOpen] = useState({});
   const [busy, setBusy] = useState(false);
-  useEffect(() => { setM(init()); }, [d]);
+  useEffect(() => { setM(init()); setPaper({ ...(d.pos.paper_of || {}) }); }, [d]);
   const def = prs.find((p) => p.is_default) || prs[0];
   const nm = (id) => (prs.find((p) => p.id === id) || {}).name || "—";
   const effCat = (c) => m.cat[c] || (def && def.id);
@@ -34,6 +35,8 @@ function RoutingCard({ d, load }) {
         if (same(categories, p.categories || []) && same(items, p.items || [])) continue;
         await api({ action: "save_printer", printer: { ...p, categories, items } });
       }
+      const po = Object.fromEntries(Object.entries(paper).filter(([, n]) => Number(n) > 1));
+      await api({ action: "save_pos", pos: { paper_of: po } });
       toast("Η δρομολόγηση αποθηκεύτηκε"); load();
     } catch (e) { toast(e.message, "bad"); }
     setBusy(false);
@@ -41,7 +44,7 @@ function RoutingCard({ d, load }) {
   if (!prs.length) return null;
   const sel = { padding: "6px 8px", borderRadius: 8, border: "1px solid var(--a-line, #d1d5db)", minWidth: 150 };
   return (
-    <Card title="Ποιο είδος τυπώνει πού" sub={`Διάλεξε εκτυπωτή για κάθε κατηγορία· άνοιξε την κατηγορία για να αλλάξεις ένα συγκεκριμένο είδος. Ό,τι δεν έχει οριστεί πάει στον «${def ? def.name : "—"}».`}
+    <Card title="Ποιο είδος τυπώνει πού" sub={`Διάλεξε εκτυπωτή για κάθε κατηγορία· άνοιξε την κατηγορία για να αλλάξεις ένα συγκεκριμένο είδος. Ό,τι δεν έχει οριστεί πάει στον «${def ? def.name : "—"}». «Χαρτί»: στον ίδιο εκτυπωτή, διαφορετικό νούμερο = ξεχωριστό χαρτί (π.χ. Κουζίνα: Σαλάτες χαρτί 1, Ορεκτικά & Αλοιφές χαρτί 2).`}
       right={<button className="adm-btn sm" disabled={busy} onClick={save}>{busy ? "…" : "Αποθήκευση"}</button>}>
       <div style={{ display: "grid", gap: 6 }}>
         {d.cats.map((c) => {
@@ -55,6 +58,9 @@ function RoutingCard({ d, load }) {
                 <select style={sel} value={m.cat[c.id] || ""} onChange={(e) => setM({ ...m, cat: { ...m.cat, [c.id]: e.target.value ? Number(e.target.value) : undefined } })}>
                   <option value="">Προεπιλογή ({def ? def.name : "—"})</option>
                   {prs.map((p) => <option key={p.id} value={p.id}>{p.name}{p.active ? "" : " (ανενεργός)"}</option>)}
+                </select>
+                <select style={{ ...sel, minWidth: 96 }} title="Στον ίδιο εκτυπωτή, κατηγορίες με διαφορετικό χαρτί τυπώνονται σε ξεχωριστό δελτίο" value={paper[c.id] || 1} onChange={(e) => setPaper({ ...paper, [c.id]: Number(e.target.value) })}>
+                  {[1, 2, 3, 4].map((n) => <option key={n} value={n}>Χαρτί {n}</option>)}
                 </select>
               </div>
               {open[c.id] && (
@@ -83,6 +89,8 @@ export default function PosSettings() {
   const [edit, setEdit] = useState(null);
   const [notes, setNotes] = useState(null);
   const [xg, setXg] = useState(null); // ομάδα έξτρα υπό επεξεργασία
+  const [tab, setTab] = useState(() => { try { return localStorage.getItem("adm_pos_tab") || "general"; } catch { return "general"; } });
+  const go = (t) => { setTab(t); try { localStorage.setItem("adm_pos_tab", t); } catch {} };
   const [pr, setPr] = useState(null); // πρότυπο εκτύπωσης
   const [prev, setPrev] = useState({ order: null, cancel: null });
   async function preview(tpl) {
@@ -107,12 +115,40 @@ export default function PosSettings() {
   }
   const inp = { width: "100%" };
 
+  const TABS = [["general", "⚙️ Γενικά & πάροχος"], ["printers", "🖨️ Εκτυπωτές"], ["ticket", "🧾 Δελτίο κουζίνας"], ["extras", "➕ Έξτρα"]];
+  const fiscal = d.pos.fiscal === "viva" ? "viva" : "wrapp";
   return (
     <div style={{ display: "grid", gap: 16 }}>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 5, background: "var(--a-bg, #f6f7f9)", padding: "4px 0" }}>
+        {TABS.map(([k, l]) => <button key={k} type="button" className={"adm-btn" + (tab === k ? "" : " ghost")} onClick={() => go(k)}>{l}</button>)}
+      </div>
+      {tab === "general" && (<>
+      <Card title="Πάροχος παραστατικών ταμείου" sub="Ποιος εκδίδει τα δελτία παραγγελίας (8.6), τις αποδείξεις (11.1) και τα πιστωτικά του ταμείου τραπεζιών.">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 10 }}>
+          {[["wrapp", "Wrapp", "Δελτία, αποδείξεις και τερματικό καρτών (κάρτα / IRIS με αποστολή ποσού στο τερματικό)."], ["viva", "Viva Fiscal", "Δελτία, αποδείξεις και πιστωτικά από τη Viva. Προς το παρόν πληρωμή μόνο με μετρητά — το τερματικό καρτών δεν έχει συνδεθεί με το ταμείο μέσω Viva."]].map(([k, l, sub]) => (
+            <button key={k} type="button" onClick={async () => {
+              if (k === fiscal) return;
+              if (!confirm(`Αλλαγή παρόχου ταμείου σε ${l};\n\nΚάνε την αλλαγή όταν ΔΕΝ υπάρχουν ανοιχτά τραπέζια: τα δελτία ενός τραπεζιού πρέπει να κλείσουν με απόδειξη από τον ίδιο πάροχο.`)) return;
+              try { await api({ action: "save_pos", pos: { fiscal: k } }); toast("Πάροχος: " + l); load(); } catch (e) { toast(e.message, "bad"); }
+            }} style={{ textAlign: "left", padding: 14, borderRadius: 12, cursor: "pointer", border: fiscal === k ? "2px solid #1f2937" : "1px solid var(--a-line, #e5e7eb)", background: fiscal === k ? "#f3f4f6" : "#fff" }}>
+              <div style={{ fontWeight: 800, fontSize: 16 }}>{fiscal === k ? "● " : "○ "}{l}</div>
+              <div style={{ fontSize: 13, color: "var(--a-mute)", marginTop: 4 }}>{sub}</div>
+            </button>
+          ))}
+        </div>
+        {fiscal === "viva" && (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10, marginTop: 12 }}>
+            {[["viva_series_86", "Σειρά δελτίων 8.6", "ΔΠ-VIVA"], ["viva_series_111", "Σειρά αποδείξεων 11.1", "ΑΛΠ-ΤΑΜ"], ["viva_series_114", "Σειρά πιστωτικών 11.4", "ΠΑΛΠ-ΤΑΜ"]].map(([k, l, ph]) => (
+              <label key={k} className="adm-lbl">{l}<input className="adm-in" defaultValue={d.pos[k] || ""} placeholder={ph} onBlur={async (e) => { const v = e.target.value.trim(); if (v === (d.pos[k] || "")) return; try { await api({ action: "save_pos", pos: { [k]: v || undefined } }); toast("Αποθηκεύτηκε"); load(); } catch (er) { toast(er.message, "bad"); } }} /></label>
+            ))}
+            <div style={{ gridColumn: "1/-1", fontSize: 12.5, color: "var(--a-mute)" }}>Οι σειρές πρέπει να είναι διαφορετικές από της Wrapp και από τις online αποδείξεις (ΑΛΠ-VIVA). Η αρίθμηση ξεκινά από το 1.</div>
+          </div>
+        )}
+      </Card>
       <Card title="POS · ασύρματη παραγγελιοληψία" sub="Οθόνη σερβιτόρου: pos.psitopoleiopapachristou.gr — σύνδεση με τους χρήστες των Κρατήσεων.">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: 14 }}>
-          <span>Πάροχος παραστατικών: <b>Wrapp</b> {d.wrapp.staging ? <span style={{ color: "#b45309" }}>· ΔΟΚΙΜΑΣΤΙΚΟ περιβάλλον (staging)</span> : <span style={{ color: "#15803d" }}>· πραγματικός λογαριασμός</span>}</span>
-          {!d.wrapp.staging && (
+          <span>Πάροχος παραστατικών: <b>{fiscal === "viva" ? "Viva Fiscal" : "Wrapp"}</b> {fiscal === "viva" ? null : d.wrapp.staging ? <span style={{ color: "#b45309" }}>· ΔΟΚΙΜΑΣΤΙΚΟ περιβάλλον (staging)</span> : <span style={{ color: "#15803d" }}>· πραγματικός λογαριασμός</span>}</span>
+          {(!d.wrapp.staging || fiscal === "viva") && (
             <Switch checked={!!d.pos.live} label="Έκδοση πραγματικών δελτίων/αποδείξεων από το POS" onChange={async (v) => {
               if (v && !confirm("Το POS θα εκδίδει ΠΡΑΓΜΑΤΙΚΑ δελτία παραγγελίας και αποδείξεις στο myDATA. Συνέχεια;")) return;
               try { await api({ action: "save_pos", pos: { live: v } }); load(); } catch (e) { toast(e.message, "bad"); }
@@ -125,6 +161,8 @@ export default function PosSettings() {
 
       <FiscalCard d={d} load={load} api={api} />
 
+      </>)}
+      {tab === "printers" && (<>
       <RoutingCard d={d} load={load} />
       <Card title="Εκτυπωτές & δρομολόγηση" sub="Κάθε είδος πάει στον εκτυπωτή που έχει τον κωδικό του· αλλιώς σε αυτόν που έχει την κατηγορία του· αλλιώς στον προεπιλεγμένο."
         right={<button className="adm-btn sm" onClick={() => setEdit({ name: "", host: "", port: 9100, categories: [], items: [], is_default: false, active: true })}>+ Εκτυπωτής</button>}>
@@ -183,6 +221,8 @@ export default function PosSettings() {
         </Card>
       )}
 
+      </>)}
+      {tab === "ticket" && (<>
       {pr && (
         <Card title="Τι τυπώνεται στο δελτίο κουζίνας" sub="Όλα παραμετρικά. Πάτα «Προεπισκόπηση» για να δεις το αποτέλεσμα πριν το αποθηκεύσεις.">
           <div style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "flex-start" }}>
@@ -229,6 +269,8 @@ export default function PosSettings() {
         </Card>
       )}
 
+      </>)}
+      {tab === "extras" && (<>
       <Card title="Έξτρα προϊόντων" sub="Ομάδες επιλογών (π.χ. Ψήσιμο, Σάλτσες +0,50€, Χωρίς…). Ο σερβιτόρος τις διαλέγει όταν προσθέτει το είδος και τυπώνονται στην κουζίνα."
         right={<button className="adm-btn sm" onClick={() => setXg({ name: "", multi: true, required: false, active: true, options: [{ name: "", price_cents: 0 }], categories: [], items: [] })}>+ Ομάδα έξτρα</button>}>
         {(d.extras || []).length ? (
@@ -286,6 +328,8 @@ export default function PosSettings() {
         </Card>
       )}
 
+      </>)}
+      {tab === "general" && (<>
       <Card title="Ασφάλεια · ανοιχτά δελτία παραγγελίας" sub="Κάθε δελτίο πρέπει να κλείσει με απόδειξη μέσα σε 24 ώρες — αλλιώς ο πάροχος σταματά όλη τη διαβίβαση.">
         <button className="adm-btn sm" onClick={checkNotes}>Έλεγχος τώρα</button>
         {notes && (notes.length === 0
@@ -293,6 +337,8 @@ export default function PosSettings() {
           : <div style={{ marginTop: 10 }}>{notes.map((n) => <div key={n.id} style={{ color: n.age_h > 12 ? "#b91c1c" : "inherit" }}>ΜΑΡΚ {n.mark} · {n.age_h} ώρες</div>)}</div>)}
       </Card>
 
+      </>)}
+      {tab === "printers" && (<>
       <Card title="Πράκτορας εκτυπώσεων (υπολογιστής Windows στο μαγαζί)" sub="Παίρνει τα δελτία από το cloud και τα στέλνει στους εκτυπωτές μέσω δικτύου. Δεν χρειάζεται εγκατάσταση.">
         {!d.agent.key ? (
           <button className="adm-btn" onClick={async () => { try { await api({ action: "agent_key" }); load(); } catch (e) { toast(e.message, "bad"); } }}>Δημιουργία πράκτορα</button>
@@ -336,6 +382,7 @@ export default function PosSettings() {
             {j.status === "error" && <button className="adm-btn ghost sm" onClick={async () => { await api({ action: "retry_job", id: j.id }); load(); }}>Ξανά</button>}
           </div>)) : <div style={{ color: "var(--a-mute)" }}>Καμία.</div>}
       </Card>
+      </>)}
     </div>
   );
 }
