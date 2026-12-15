@@ -19,10 +19,11 @@ function RoutingCard({ d, load }) {
   };
   const [m, setM] = useState(init);
   const [paper, setPaper] = useState(() => ({ ...(d.pos.paper_of || {}) }));
+  const [paperI, setPaperI] = useState(() => ({ ...(d.pos.paper_item || {}) }));
   const [open, setOpen] = useState({});
   const [busy, setBusy] = useState(false);
-  const sig = JSON.stringify([d.printers, d.pos.paper_of || {}]);   // μόνο όταν αλλάξουν πραγματικά (όχι στην αυτόματη ανανέωση της ουράς)
-  useEffect(() => { setM(init()); setPaper({ ...(d.pos.paper_of || {}) }); }, [sig]);
+  const sig = JSON.stringify([d.printers, d.pos.paper_of || {}, d.pos.paper_item || {}]);   // μόνο όταν αλλάξουν πραγματικά (όχι στην αυτόματη ανανέωση της ουράς)
+  useEffect(() => { setM(init()); setPaper({ ...(d.pos.paper_of || {}) }); setPaperI({ ...(d.pos.paper_item || {}) }); }, [sig]);
   const def = prs.find((p) => p.is_default) || prs[0];
   const nm = (id) => (prs.find((p) => p.id === id) || {}).name || "—";
   const effCat = (c) => m.cat[c] || (def && def.id);
@@ -37,7 +38,8 @@ function RoutingCard({ d, load }) {
         await api({ action: "save_printer", printer: { ...p, categories, items } });
       }
       const po = Object.fromEntries(Object.entries(paper).filter(([, n]) => Number(n) > 1));
-      await api({ action: "save_pos", pos: { paper_of: po } });
+      const pi = Object.fromEntries(Object.entries(paperI).filter(([, n]) => Number(n) > 0));
+      await api({ action: "save_pos", pos: { paper_of: po, paper_item: pi } });
       toast("Η δρομολόγηση αποθηκεύτηκε"); load();
     } catch (e) { toast(e.message, "bad"); }
     setBusy(false);
@@ -72,6 +74,10 @@ function RoutingCard({ d, load }) {
                       <select style={{ ...sel, fontWeight: m.item[i.id] ? 700 : 400 }} value={m.item[i.id] || ""} onChange={(e) => setM({ ...m, item: { ...m.item, [i.id]: e.target.value ? Number(e.target.value) : undefined } })}>
                         <option value="">Όπως η κατηγορία ({nm(effCat(c.id))})</option>
                         {prs.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>
+                      <select style={{ ...sel, minWidth: 96, fontWeight: paperI[i.id] ? 700 : 400 }} value={paperI[i.id] || ""} onChange={(e) => setPaperI({ ...paperI, [i.id]: e.target.value ? Number(e.target.value) : undefined })}>
+                        <option value="">Χαρτί όπως η κατηγορία ({paper[c.id] || 1})</option>
+                        {[1, 2, 3, 4].map((n) => <option key={n} value={n}>Χαρτί {n}</option>)}
                       </select>
                     </div>
                   ))}
