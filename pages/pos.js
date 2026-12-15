@@ -943,6 +943,36 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     }
     setBusy(false);
   }
+  // Μερική πληρωμή τραπεζιού: πρώτα στέλνονται όσα δεν έχουν σταλεί, μετά διαλέγεις τι πληρώνεται
+  async function toPartial() {
+    setBusy(true);
+    try {
+      await flush();
+      const id = curRef.current;
+      if (v.lines.some((l) => l.status === "draft")) { const r = await api("send", { ticket_id: id }); if (r.note_pending) issueNoteBg(id, onErr); }
+      await reload();
+      setPayFor((p) => p && { ...p, mode: "part", sel: {} });
+    } catch (e) { onErr(e); }
+    setBusy(false);
+  }
+  async function partialPay(payment) {
+    const sel = Object.entries((payFor && payFor.sel) || {}).filter(([, q]) => q > 0).map(([line_id, qty]) => ({ line_id, qty }));
+    if (!sel.length) return say("Διάλεξε τι πληρώνει.", true);
+    setBusy(true);
+    try {
+      const id = curRef.current;
+      setPayFor(null);
+      const r = await payApi("pay", { ticket_id: id, payment, sel });
+      if (r.verified === false) say("⚠ Η απόδειξη βγήκε αλλά δεν επιβεβαιώθηκε το κλείσιμο δελτίων — ενημέρωσε τον διαχειριστή.", true);
+      if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
+      if (r.closed) { dropTab(id); setCurId(null); say("Το τραπέζι εξοφλήθηκε και έκλεισε ✓"); } else if (r.view) setV(r.view); else reload();
+      loadFloor();
+    } catch (e) {
+      if (e.cardFail) { setCardFail({ msg: e.message, cartId: curRef.current, retry: (p) => partialPay(p) }); reload(); }
+      else onErr(e);
+    }
+    setBusy(false);
+  }
   const checkoutRef = useRef(null);
   checkoutRef.current = (p, svc) => checkout(p, svc);
   async function register() { // διανομή: καταχώρηση χωρίς απόδειξη → στην κουζίνα και στην οθόνη διανομών
@@ -1234,7 +1264,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           {kind === "tables" && cur ? (
             <div className="rg-acts">
               <button className="pos-btn big ghost" disabled={busy || !drafts.length} onClick={sendOnly}>ΑΠΟΣΤΟΛΗ</button>
-              <button className="pos-btn big pay" disabled={busy || !total} onClick={() => setPayFor({ service: null, label: "Πληρωμή " + (tk ? tk.table_name : "") })}>ΠΛΗΡΩΜΗ</button>
+              <button className="pos-btn big pay" disabled={busy || !total} onClick={() => setPayFor({ service: null, label: "Κλείσιμο " + (tk ? tk.table_name : ""), table: true, mode: "all", sel: {} })}>ΠΛΗΡΩΜΗ / ΚΛΕΙΣΙΜΟ</button>
             </div>
           ) : kind === "deliv" && cur ? (
             <>
@@ -1279,10 +1309,43 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="pos-kpw" onClick={() => !busy && setPayFor(null)}>
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
             <div className="mh">{payFor.label}</div>
-            <div className="mt">{eur(total)}</div>
-            <div className="rg-paygrid">
-              {PAY_OPTS.filter(([k]) => !payFor.only || payFor.only.includes(k)).map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => checkout(k)}>{busy ? "…" : l}</button>)}
-            </div>
+            {payFor.table && (
+              <div className="rg-paymode">
+                <button className={payFor.mode !== "part" ? "on" : ""} disabled={busy} onClick={() => setPayFor({ ...payFor, mode: "all", sel: {} })}>Ολική πληρωμή<small>κλείνει το τραπέζι</small></button>
+                <button className={payFor.mode === "part" ? "on" : ""} disabled={busy} onClick={toPartial}>Μερική πληρωμή<small>διαλέγεις τι πληρώνει</small></button>
+              </div>
+            )}
+            {payFor.mode === "part" ? (() => {
+              const open = v.lines.filter((l) => l.status === "sent" && l.qty - l.paid_qty - l.comp_qty > 0);
+              const sel = payFor.sel || {};
+              const leftOf = (l) => l.qty - l.paid_qty - l.comp_qty;
+              const setQ = (l, n) => setPayFor({ ...payFor, sel: { ...sel, [l.id]: Math.max(0, Math.min(leftOf(l), n)) } });
+              const amount = open.reduce((a, l) => a + (sel[l.id] || 0) * l.price_cents, 0);
+              return (
+                <>
+                  <div className="rg-partlist">
+                    {open.map((l) => (
+                      <div key={l.id} className="rg-pl">
+                        <div className="pn">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="ip">{eur(l.price_cents)} · απομένουν {leftOf(l)}</div></div>
+                        <div className="pos-step"><button onClick={() => setQ(l, (sel[l.id] || 0) - 1)}>−</button><b>{sel[l.id] || 0}</b><button onClick={() => setQ(l, (sel[l.id] || 0) + 1)}>+</button><button className="pall" onClick={() => setQ(l, leftOf(l))}>όλα</button></div>
+                      </div>
+                    ))}
+                    {!open.length && <div className="pos-sub">Δεν υπάρχουν είδη για πληρωμή.</div>}
+                  </div>
+                  <div className="mt">{eur(amount)} <small style={{ fontSize: 15, opacity: 0.6 }}>από {eur(v.due || 0)}</small></div>
+                  <div className="rg-paygrid">
+                    {PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy || amount <= 0} onClick={() => partialPay(k)}>{busy ? "…" : l}</button>)}
+                  </div>
+                </>
+              );
+            })() : (
+              <>
+                <div className="mt">{eur(total)}</div>
+                <div className="rg-paygrid">
+                  {PAY_OPTS.filter(([k]) => !payFor.only || payFor.only.includes(k)).map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => checkout(k)}>{busy ? "…" : l}</button>)}
+                </div>
+              </>
+            )}
             <button className="pos-btn x-cancel" disabled={busy} onClick={() => setPayFor(null)}>Άκυρο</button>
           </div>
         </div>
@@ -1906,6 +1969,12 @@ const CSS = `
 @media (max-width:900px){.pos-items.tiles.cols5,.pos-items.tiles.cols6,.pos-items.tiles.cols7,.pos-items.tiles.cols8{grid-template-columns:repeat(auto-fill,minmax(var(--tile,150px),1fr))} .pos.th-cards .pos-items.tiles{--tile:150px;gap:10px;padding:10px} .pos.th-cards .rg-cats{flex-wrap:nowrap;overflow-x:auto}}
 @media (max-width:420px){.pos.th-cards .pos-items.tiles{grid-template-columns:1fr 1fr}}
 
+.rg-paymode{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0 10px}
+.rg-paymode button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-weight:800;font-size:15px}
+.rg-paymode button small{font-weight:500;font-size:12px;color:var(--mute)} .rg-paymode button.on{background:var(--acc);border-color:var(--acc);color:#fff} .rg-paymode button.on small{color:rgba(255,255,255,.8)}
+.rg-partlist{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 10px;margin-bottom:8px}
+.rg-pl{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)} .rg-pl:last-child{border-bottom:0} .rg-pl .pn{font-weight:700;min-width:0}
+.rg-pl .pall{width:auto!important;padding:0 10px;font-size:13px!important;font-weight:700!important}
 /* ---- θέμα «Επίσημο»: πάνω στις «Κάρτες», ουδέτερα γκρι, λευκές κάρτες με λεπτή χρωματιστή λωρίδα, σκούρος τόνος ---- */
 .pos.th-pro{--bg:#e9ecef;--card:#ffffff;--line:#d3d8de;--txt:#111827;--mute:#5f6875;--acc:#1f2937;--x:#334155;--sheet:#ffffff;--press:#eef1f4;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
 .pos.th-pro .pos-cats button,.pos.th-pro .rg-cats button{border-radius:6px;border:1px solid var(--line);background:#f8f9fa;color:#1f2937;font-weight:600;letter-spacing:.01em;box-shadow:none;min-height:40px}
