@@ -1984,6 +1984,7 @@ const CSS = `
 .pos.th-pro .pos-items.tiles{gap:8px;padding:10px}
 .pos.th-pro .pos-tile,.pos.th-pro .pos-items.catc .pos-tile,.pos.th-pro .pos-items .pos-tile.pc{background:#fff!important;border:1px solid var(--line)!important;border-left:6px solid var(--pc,#94a3b8)!important;border-radius:6px;box-shadow:0 1px 2px rgba(17,24,39,.06);min-height:96px}
 .pos.th-pro .pos-tile .in,.pos.th-pro .pos-items.catc .pos-tile .in,.pos.th-pro .pos-items .pos-tile.pc .in{color:#111827!important;font-weight:650;font-size:13.5px;text-transform:none;letter-spacing:0;min-height:2.5em}
+.pos.th-pro .pos-tile.pc{--tx:#111827!important}
 .pos.th-pro .tl{display:none!important}
 .pos.th-pro .tpr{justify-content:flex-end}
 .pos.th-pro .pos-tile .ip,.pos.th-pro .pos-items.catc .pos-tile .ip,.pos.th-pro .pos-items .pos-tile.pc .ip{color:#111827!important;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
