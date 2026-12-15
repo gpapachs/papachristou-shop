@@ -21,8 +21,9 @@ export default async function handler(req, res) {
     }
     if (action === "logout") { clearPosCookie(res); return res.status(200).json({ ok: true }); }
 
-    const who = await posUser(req);
-    if (!who) return res.status(401).json({ error: "Σύνδεση ξανά." });
+    const who0 = await posUser(req);
+    if (!who0) return res.status(401).json({ error: "Σύνδεση ξανά." });
+    const who = { ...who0, devPrinter: Number(req.headers["x-pos-printer"]) || null };
     const b = req.body || {};
     const q = req.query;
 

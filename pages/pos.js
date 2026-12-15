@@ -7,10 +7,12 @@ const eur = (c) => (Number(c || 0) / 100).toFixed(2).replace(".", ",") + " €";
 const mins = (iso) => Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
 const REASONS = ["Λάθος καταχώρηση", "Άλλαξε γνώμη ο πελάτης", "Δεν υπάρχει το είδος", "Καθυστέρηση"];
 
+// Εκτυπωτής ΔΕΠΑ/αποδείξεων για ΑΥΤΗ τη συσκευή (αν οριστεί υπερισχύει του καναλιού)
+const devPrinter = () => { try { return localStorage.getItem("pos_dev_printer") || ""; } catch { return ""; } };
 async function api(action, body, method) {
   const r = await fetch(`/api/pos/${action}${method === "GET" && body ? "?" + new URLSearchParams(body) : ""}`, {
     method: method || "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "x-pos-printer": devPrinter() },
     body: method === "GET" ? undefined : JSON.stringify(body || {}),
   });
   const j = await r.json().catch(() => ({}));
@@ -267,6 +269,7 @@ function Login({ onIn }) {
 
 // ---------------- Τραπέζια ----------------
 function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
+  const [dp, setDp] = useState(false);
   const wide = useWide();
   const [f, setF] = useState(null);
   const [area, setArea] = useState(null);
@@ -294,9 +297,18 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
         <div style={{ display: "flex", gap: 8 }}>
           <button className="pos-btn" onClick={takeaway}>🛍 Πακέτο</button>
           <button className="pos-btn" onClick={onPhone}>📞 Τηλεφωνική</button>
+          <button className="pos-ghost" onClick={() => setDp(true)} title="Εκτυπωτής συσκευής">🖨</button>
           <button className="pos-ghost" onClick={onOut}>Έξοδος</button>
         </div>
       </header>
+      {dp && (
+        <div className="pos-kpw" onClick={() => setDp(false)}>
+          <div className="rg-modal" onClick={(e) => e.stopPropagation()} style={{ textAlign: "left" }}>
+            <DevicePrinter />
+            <button className="pos-btn x-cancel" style={{ marginTop: 12 }} onClick={() => setDp(false)}>OK</button>
+          </div>
+        </div>
+      )}
       {counter.length > 0 && (
         <div className="pos-counter">
           {counter.map((t) => (
@@ -806,6 +818,22 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         );
       })()}
     </div>
+  );
+}
+
+// Επιλογή εκτυπωτή ΔΕΠΑ/αποδείξεων/λογαριασμού για αυτή τη συσκευή
+function DevicePrinter() {
+  const [posts, setPosts] = useState(null);
+  const [v, setV] = useState(devPrinter());
+  useEffect(() => { api("posts", null, "GET").then((j) => setPosts(j.list || [])).catch(() => setPosts([])); }, []);
+  return (
+    <label style={{ display: "grid", gap: 6, fontSize: 14 }}>
+      <span style={{ fontWeight: 700 }}>🖨 ΔΕΠΑ / αποδείξεις / λογαριασμός από αυτή τη συσκευή</span>
+      <select value={v} onChange={(e) => { setV(e.target.value); try { localStorage.setItem("pos_dev_printer", e.target.value); } catch {} }} style={{ padding: 10, borderRadius: 10, fontSize: 15 }}>
+        <option value="">Όπως ορίζεται ανά κανάλι (διαχειριστικό)</option>
+        {(posts || []).filter((p) => !p.summary).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -1335,6 +1363,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       {thm && (
         <div className="pos-kpw" onClick={() => setThm(false)}>
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
+            <div style={{ margin: "4px 0 12px" }}><DevicePrinter /></div>
             <div className="mh">Στήλες προϊόντων</div>
             <div className="rg-themes">
               {[5, 6, 7, 8].map((n) => <button key={n} className={(ui.cols || 7) === n ? "on" : ""} onClick={() => setUi({ cols: n })}>{n} στήλες</button>)}

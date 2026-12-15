@@ -172,6 +172,7 @@ export default function PosSettings() {
 
       </>)}
       {tab === "printers" && (<>
+      <ChannelCard d={d} load={load} />
       <RoutingCard d={d} load={load} />
       <Card title="Εκτυπωτές & δρομολόγηση" sub="Κάθε είδος πάει στον εκτυπωτή που έχει τον κωδικό του· αλλιώς σε αυτόν που έχει την κατηγορία του· αλλιώς στον προεπιλεγμένο."
         right={<button className="adm-btn sm" onClick={() => setEdit({ name: "", host: "", port: 9100, categories: [], items: [], is_default: false, active: true })}>+ Εκτυπωτής</button>}>
