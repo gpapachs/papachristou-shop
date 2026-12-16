@@ -115,8 +115,10 @@ export default function KDS() {
 
   const allPosts = useMemo(() => { const m = new Map(); feed.forEach((e) => (e.lines || []).forEach((l) => l.post && m.set(l.post, l.post_name || "Πόστο " + l.post))); return [...m.entries()]; }, [feed]);
   const linesOf = (e) => (e.lines || []).map((l, i) => ({ ...l, i })).filter((l) => !posts.length || !l.post || posts.includes(l.post));
-  const visible = feed.filter((e) => linesOf(e).length && (chan === "all" || chanOf(e) === chan));
-  const open = visible.filter((e) => !e.closed);
+  const firedAfter = (e) => feed.some((x) => x.fire && x.ticket_id && x.ticket_id === e.ticket_id && x.id > e.id);
+  const visible = feed.filter((e) => linesOf(e).length && (chan === "all" || chanOf(e) === chan) && !(e.hold && firedAfter(e)));
+  const holds = visible.filter((e) => e.hold && !e.closed);
+  const open = visible.filter((e) => !e.closed && !e.hold);
   const closed = visible.filter((e) => e.closed).sort((a, b) => b.closed - a.closed).slice(0, 60);
   const counts = { all: 0, table: 0, take: 0, deliv: 0 };
   feed.filter((e) => !e.closed && linesOf(e).length).forEach((e) => { counts.all++; counts[chanOf(e)]++; });
@@ -178,6 +180,9 @@ export default function KDS() {
       {err && <div className="k-err bar">⚠ {err}</div>}
       {so && <SoldOut onClose={() => setSo(false)} onErr={(e) => setErr(e.message)} />}
 
+      {view === "live" && holds.length > 0 && (
+        <div className="k-holds"><b>⏸ Σε αναμονή (περιμένουν Fire):</b> {holds.map((e) => <span key={e.id}>{e.table}: {linesOf(e).map((l) => `${l.qty}× ${l.name}`).join(", ")}</span>)}</div>
+      )}
       {view === "live" && (
         <div className="k-grid">
           {!open.length && <div className="k-empty">Καμία ανοιχτή παραγγελία 👌</div>}
@@ -193,7 +198,7 @@ export default function KDS() {
             return (
               <div key={e.id} className={"k-card " + lvl + (flash[e.id] ? " flash" : "") + (allDone ? " alldone" : "")}>
                 <div className="k-ch">
-                  <div className="k-t1"><span>{CH[c][0]}</span><b>{e.table}</b>{e.round ? <em>Γύρος {e.round}</em> : null}</div>
+                  <div className="k-t1"><span>{CH[c][0]}</span><b>{e.table}</b>{e.fire ? <em className="fire">🔥 FIRE</em> : e.round ? <em>Γύρος {e.round}</em> : null}</div>
                   <div className="k-t2"><span>{hhmm(e.at)} · {e.waiter}</span><b className="k-min">{m}′</b></div>
                   {e.kind === "cancel" && <div className="k-cxh">✖ ΑΚΥΡΩΣΗ{e.reason ? " — " + e.reason : ""}</div>}
                   {e.customer && (e.customer.name || e.customer.address) && <div className="k-cu">{e.customer.name}{e.customer.address ? " · " + e.customer.address : ""}</div>}
@@ -281,6 +286,8 @@ function Shell({ children, big }) {
         .k-card.alldone{border-color:#22c55e}
         .k-t1{display:flex;align-items:center;gap:8px;font-size:1.35em}.k-t1 b{font-weight:900}.k-t1 em{font-style:normal;font-size:.6em;background:rgba(0,0,0,.25);padding:2px 8px;border-radius:999px;margin-left:auto}
         .k-t2{display:flex;justify-content:space-between;align-items:center;font-size:.9em;color:#dbe4ff;margin-top:2px}.k-min{font-size:1.4em;font-variant-numeric:tabular-nums}
+        .k-holds{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 12px 0;padding:10px 12px;border-radius:12px;background:#3b2610;border:1px dashed #f59e0b;color:#fed7aa;font-size:.9em}.k-holds span{background:#5a3a14;border-radius:8px;padding:3px 8px;font-weight:700}
+        .k-t1 em.fire{background:#ea580c;color:#fff;font-weight:900}
         .k-cxh{margin-top:6px;font-weight:900;background:#fff;color:#991b1b;border-radius:8px;padding:4px 8px;text-align:center}
         .k-cu{margin-top:4px;font-size:.85em;color:#fde68a;font-weight:700}
         .k-body{padding:6px 8px;flex:1}

@@ -334,6 +334,7 @@ function Pos() {
         : ticketId ? <Ticket id={ticketId} user={user} ui={ui} setUi={setUi} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
         : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
       <UpdateBanner />
+      {user && (can(user, "tables") || can(user, "register")) && <ReadyWatch user={user} />}
       {user && MODE === "counter" && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
       {phoneForm && MODE === "counter" && <CustomerForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onSaved={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onErr={onErr} />}
       {phoneForm && MODE !== "counter" && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); if (MODE === "counter") setExt({ id, tab: "deliv" }); else setTicketId(id); }} onErr={onErr} />}
@@ -483,6 +484,43 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
 // ---------------- Ταμείο: κάτοψη σάλας (Τ2) ----------------
 // Χάρτης τραπεζιών (ίδιο σχέδιο με το Πλάνο του back office) — κοινός για ταμείο/κινητό
 // Νέα έκδοση: ελέγχει κάθε 2′ και όταν η οθόνη ξαναγίνεται ενεργή· αν άλλαξε, δείχνει κουμπί ανανέωσης
+// «Έτοιμο» από την κουζίνα (KDS) → ειδοποίηση στο κινητό του σερβιτόρου που έστειλε (στο ταμείο: όλα)
+function ReadyWatch({ user }) {
+  const [list, setList] = useState([]);
+  const seen = useRef(null);
+  useEffect(() => {
+    try { seen.current = new Set(JSON.parse(localStorage.getItem("pos_ready_seen") || "[]")); } catch { seen.current = new Set(); }
+    let alive = true;
+    const tick = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const j = await api("ready", null, "GET");
+        if (!alive) return;
+        const mine = (j.list || []).filter((e) => !seen.current.has(e.id) && (MODE === "counter" ? e.chan !== "table" || true : e.waiter === user.name));
+        if (mine.length) {
+          setList((cur) => { const ids = new Set(cur.map((x) => x.id)); const add = mine.filter((x) => !ids.has(x.id)); if (add.length) { try { navigator.vibrate && navigator.vibrate([180, 80, 180]); } catch {} } return [...cur, ...add]; });
+        }
+      } catch {}
+    };
+    tick();
+    const t = setInterval(tick, 8000);
+    return () => { alive = false; clearInterval(t); };
+  }, [user && user.name]);
+  const dismiss = (id) => { seen.current.add(id); try { localStorage.setItem("pos_ready_seen", JSON.stringify([...seen.current].slice(-200))); } catch {} setList((l) => l.filter((x) => x.id !== id)); };
+  if (!list.length) return null;
+  return (
+    <div className="ready-wrap">
+      {list.slice(-4).map((e) => (
+        <button key={e.id} className="ready-card" onClick={() => dismiss(e.id)}>
+          <b>🍽 {e.table} — ΕΤΟΙΜΟ</b>
+          <span>{e.items.join(", ")}</span>
+          <small>πάτα για απόκρυψη</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function UpdateBanner() {
   const [nw, setNw] = useState(false);
   useEffect(() => {
@@ -548,7 +586,7 @@ async function applyDq(dqs, id) {
 }
 
 // Επεξεργασία πρόχειρου είδους πριν την αποστολή: έξτρα και (με δικαίωμα) τιμή
-function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before }) {
+function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before, table }) {
   const it = catalog && catalog.items.find((x) => x.id === line.item_id);
   const gs = it ? (it.extras || []).map((gid) => catalog.groups.find((g) => g.id === gid)).filter(Boolean) : [];
   const init = {};
@@ -583,6 +621,11 @@ function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before }) 
     <div className="pos-kpw" onClick={onClose}>
       <div className="rg-modal tt-modal" onClick={(e) => e.stopPropagation()}>
         <div className="tt-h"><b>{line.name}</b><span>{line.qty} × {eur(price != null && priceOk ? pc : shown)}</span><button className="tt-x" onClick={onClose}>✕</button></div>
+        {table && (
+          <button className={"le-hold" + (line.hold ? " on" : "")} onClick={async () => { try { if (before) await before(); onSaved(await api("draft", { ticket_id: id, line_id: line.id, hold: !line.hold })); } catch (e) { onErr(e); } }}>
+            {line.hold ? "⏸ Βγαίνει ΑΡΓΟΤΕΡΑ (με Fire) — πάτα για να βγει τώρα" : "⏸ Να βγει αργότερα (π.χ. κυρίως μετά τα ορεκτικά)"}
+          </button>
+        )}
         {gs.length === 0 && <div className="tt-hint">Αυτό το είδος δεν έχει έξτρα.</div>}
         {gs.map((g) => (
           <div key={g.id} className="xg" style={{ marginBottom: 10 }}>
@@ -1114,7 +1157,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                     const left = l.qty - l.paid_qty - l.comp_qty;
                     return (
                       <div key={l.id} className={"pos-line" + (left === 0 ? " paid" : "")}>
-                        <div className="ln"><b>{l.qty}×</b> {l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}{l.notes && <div className="lnote">📝 {l.notes}</div>}{l.paid_qty > 0 && <div className="lpaid">πληρωμένα {l.paid_qty}</div>}</div>
+                        <div className="ln"><b>{l.qty}×</b> {l.name}{l.held && <span className="held-tag">⏸ αναμονή</span>}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}{l.notes && <div className="lnote">📝 {l.notes}</div>}{l.paid_qty > 0 && <div className="lpaid">πληρωμένα {l.paid_qty}</div>}</div>
                         <div className="lp">{eur(l.qty * l.price_cents)}</div>
                         {left > 0 && <button className="pos-mini" onClick={() => setSheet({ k: "cancel", line: l, qty: 1, reason: "" })}>−</button>}
                       </div>
@@ -1133,6 +1176,11 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               </div>
             )}
           </div>
+          {sent.some((l) => l.held) && (
+            <button className="fire-bar" disabled={busy} onClick={() => run(async () => { setV(await api("fire", { ticket_id: id })); say("🔥 Στάλθηκαν στην κουζίνα"); })}>
+              🔥 FIRE · {sent.filter((l) => l.held).reduce((a, l) => a + l.qty, 0)} είδη σε αναμονή <small>{sent.filter((l) => l.held).map((l) => l.name).join(", ")}</small>
+            </button>
+          )}
           <div className="pos-bar rg-tact">
             {menu && <div className="rg-menu-bg" onClick={() => setMenu(false)} />}
             {menu && (
@@ -1163,7 +1211,10 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
           {drafts.map((l) => (
             <div key={l.id} className="pos-dline">
               <div className="dn">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="ip">{eur(l.price_cents)}{l.orig_cents != null && <s style={{ marginLeft: 6, opacity: .6 }}>{eur(l.orig_cents)}</s>}</div>
-                <button className="le-btn" onClick={() => setLe(l)}>✎ Έξτρα{can(user, "price") ? " / Τιμή" : ""}</button>
+                <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <button className="le-btn" onClick={() => setLe(l)}>✎ Έξτρα{can(user, "price") ? " / Τιμή" : ""}</button>
+                  {v.ticket.kind === "table" && !String(l.id).startsWith("tmp-") && <button className={"le-btn hold" + (l.hold ? " on" : "")} onClick={() => run(async () => { await flush(); setV(await api("draft", { ticket_id: id, line_id: l.id, hold: !l.hold })); })}>{l.hold ? "⏸ ΑΡΓΟΤΕΡΑ" : "⏸ Αργότερα"}</button>}
+                </span>
                 <input className="dnote" placeholder="σχόλιο (π.χ. χωρίς κρεμμύδι)" defaultValue={l.notes || ""} onBlur={(e) => { if ((e.target.value || "") !== (l.notes || "")) setDraft(l, undefined, e.target.value); }} />
               </div>
               <div className="pos-step">
@@ -1201,7 +1252,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
       )}
 
       {so && <SoldOutPanel catalog={catalog} say={say} onErr={onErr} onClose={() => setSo(false)} onChanged={async () => setCatalog(await api("catalog", null, "GET"))} />}
-      {le && <LineEdit id={id} line={le} catalog={catalog} user={user} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
+      {le && <LineEdit id={id} line={le} catalog={catalog} user={user} table={v.ticket.kind === "table"} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
       {tools && <TableTools id={id} user={user} start={tools} say={say} onErr={onErr} onClose={() => { setTools(null); reload(); }}
         onChanged={(nv) => setV(nv)} onMoved={(nid, mode) => { setTools(null); if (mode === "merge") onBack(); else reload(); }} onVoided={() => { setTools(null); onBack(); }} />}
       {sheet && sheet.k === "cancel" && (() => {
@@ -1953,14 +2004,14 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="rg-lines">
           {sent.map((l) => (
             <div key={l.id} className="rg-l sent">
-              <div className="nm">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="pos-sub">σταλμένο</div></div>
+              <div className="nm">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="pos-sub">{l.held ? <span className="held-tag">⏸ αναμονή</span> : "σταλμένο"}</div></div>
               <div className="q">{l.qty - l.paid_qty - l.comp_qty}</div>
               <div className="pr">{eur((l.qty - l.paid_qty - l.comp_qty) * l.price_cents)}</div>
             </div>
           ))}
           {drafts.map((l) => (
             <div key={l.id} className="rg-l">
-              <div className="nm le-nm" onClick={() => setLe(l)} title="Έξτρα / τιμή">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="pos-sub">{eur(l.price_cents)}{l.orig_cents != null && <s style={{ marginLeft: 6, opacity: .6 }}>{eur(l.orig_cents)}</s>} <span className="le-tag">✎ αλλαγή</span></div></div>
+              <div className="nm le-nm" onClick={() => setLe(l)} title="Έξτρα / τιμή">{l.hold && <span className="held-tag">⏸ αργότερα</span>}{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="pos-sub">{eur(l.price_cents)}{l.orig_cents != null && <s style={{ marginLeft: 6, opacity: .6 }}>{eur(l.orig_cents)}</s>} <span className="le-tag">✎ αλλαγή</span></div></div>
               <div className="pos-step">
                 <button onClick={() => setQty(l, l.qty - 1)}>−</button>
                 <button className="qn" onClick={() => setKp({ line: l, val: "" })}>{l.qty}</button>
@@ -1997,6 +2048,11 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                     {(can(user, "cancel_sent") || can(user, "void_order")) && <button className="m-cx" disabled={busy || !sent.length} onClick={go(async () => { await flush(); setTt("cancel"); })}>✕ Ακυρώσεις<small>είδος / ΔΕΠΑ / τραπέζι</small></button>}
                   </div>
                 )}
+                {sent.some((l) => l.held) && (
+                  <button className="fire-bar" disabled={busy} onClick={async () => { setBusy(true); try { setV(await api("fire", { ticket_id: curRef.current })); say("🔥 Στάλθηκαν στην κουζίνα"); } catch (e) { onErr(e); } setBusy(false); }}>
+                    🔥 FIRE · {sent.filter((l) => l.held).reduce((a, l) => a + l.qty, 0)} σε αναμονή <small>{sent.filter((l) => l.held).map((l) => l.name).join(", ")}</small>
+                  </button>
+                )}
                 <div className="rg-tbar">
                   <button className="rg-send" disabled={busy || !drafts.length} onClick={sendOnly}>➤ ΑΠΟΣΤΟΛΗ{drafts.length ? <i>{drafts.reduce((a, l) => a + l.qty, 0)}</i> : null}</button>
                   <button className={"rg-more" + (menu ? " on" : "")} onClick={() => setMenu((m) => !m)}>{menu ? "✕" : "☰"}<span>{menu ? "Κλείσιμο" : "Ενέργειες"}</span></button>
@@ -2025,7 +2081,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       </div>
 
       {so && <SoldOutPanel catalog={catalog} say={say} onErr={onErr} onClose={() => setSo(false)} onChanged={async () => setCatalog(await api("catalog", null, "GET"))} />}
-      {le && cur && <LineEdit id={cur} line={le} catalog={catalog} user={user} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
+      {le && cur && <LineEdit id={cur} line={le} catalog={catalog} user={user} table={kind === "tables"} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
       {tt && cur && <TableTools id={cur} user={user} start={tt} say={say} onErr={onErr} onClose={() => { setTt(null); reload(); }}
         onChanged={(nv) => setV(nv)}
         onMoved={async (nid, mode) => { setTt(null); if (mode === "merge") { const old = cur; setCurId(null); dropTab(old); await pick(nid, "tables"); } else reload(); loadFloor(); }}
@@ -2801,6 +2857,14 @@ const CSS = `
 .pos .inv-find{flex:none;border:0;border-radius:10px;padding:0 14px;background:#d97706;color:#fff!important;font-weight:900!important;font-size:15px;cursor:pointer}.pos .inv-find:disabled{background:#fcd34d;color:#78350f!important}
 .pos-tile.sold{opacity:.45;filter:grayscale(1)}.pos-tile.sold::before{content:"ΤΕΛΕΙΩΣΕ";position:absolute;z-index:3;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);background:#dc2626;color:#fff;font-weight:900;font-size:13px;padding:3px 10px;border-radius:6px;letter-spacing:.05em;pointer-events:none}
 .so-row{background:#fef2f2;border-radius:10px;margin-bottom:6px}.pos .so-back{border:0;border-radius:10px;padding:8px 12px;background:#16a34a;color:#fff!important;font-weight:900!important;cursor:pointer;white-space:nowrap}
+.ready-wrap{position:fixed;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:9998;display:grid;gap:6px;width:min(460px,94vw)}
+.pos .ready-card{display:grid;gap:2px;text-align:left;border:0;border-radius:14px;padding:12px 14px;background:#16a34a;color:#fff!important;box-shadow:0 10px 24px rgba(0,0,0,.3);cursor:pointer;animation:rdy .35s ease-out}
+.ready-card b{font-size:17px}.ready-card span{font-size:14px;font-weight:700}.ready-card small{opacity:.8;font-size:11.5px}@keyframes rdy{from{transform:translateY(-20px);opacity:0}}
+.pos .fire-bar{display:flex;flex-direction:column;align-items:center;width:100%;margin:0 0 8px;border:0;border-radius:14px;padding:10px;background:linear-gradient(135deg,#ea580c,#dc2626);color:#fff!important;font-weight:900!important;font-size:17px;cursor:pointer;box-shadow:0 6px 16px rgba(234,88,12,.35)}
+.fire-bar small{font-weight:700;font-size:12px;opacity:.9}
+.held-tag{display:inline-block;margin:0 6px;padding:1px 7px;border-radius:999px;background:#ffedd5;color:#9a3412;font-size:11.5px;font-weight:900}
+.pos .le-btn.hold{border-color:#fdba74;background:#fff7ed;color:#9a3412}.pos .le-btn.hold.on{background:#ea580c;color:#fff!important;border-color:#ea580c}
+.pos .le-hold{width:100%;margin-bottom:10px;border:2px dashed #fdba74;background:#fff7ed;color:#9a3412!important;border-radius:12px;padding:10px;font-weight:900!important;cursor:pointer}.pos .le-hold.on{background:#ea580c;color:#fff!important;border-style:solid}
 .dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
 .pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
 .pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}

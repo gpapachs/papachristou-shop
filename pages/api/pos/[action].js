@@ -8,7 +8,7 @@ import { permsFor, ACTION_PERM, PERM_LABEL } from "../../../lib/posRoles";
 
 // API του POS (σερβιτόροι). Όλες οι κινήσεις περνούν από εδώ με τον χρήστη του cookie pos_auth.
 const PAYS = ["cash", "card", "iris"];
-const MUT = new Set(["move", "cancel-round", "void-table", "add", "clear", "draft", "send", "cancel", "pay", "checkout", "dispatch", "note", "void", "close", "cancel-order", "customer", "reopen"]);
+const MUT = new Set(["fire", "move", "cancel-round", "void-table", "add", "clear", "draft", "send", "cancel", "pay", "checkout", "dispatch", "note", "void", "close", "cancel-order", "customer", "reopen"]);
 const CID = (x) => { const v = String(x || ""); if (!/^[0-9a-f-]{36}$/i.test(v)) throw Object.assign(new Error("Η παραγγελία δεν είναι πια ανοιχτή."), { gone: true }); return v; };
 
 export default async function handler(req, res) {
@@ -78,7 +78,7 @@ export default async function handler(req, res) {
       case "ticket": return res.json(await POS.ticketView(CID(q.id || b.id)));
       case "add": await POS.addDraft(CID(b.ticket_id), { itemId: b.item_id, qty: Number(b.qty) || 1, notes: b.notes, extras: b.extras }, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "clear": await POS.clearDrafts(CID(b.ticket_id)); return res.json(await POS.ticketView(CID(b.ticket_id)));
-      case "draft": await POS.updateDraft(CID(b.ticket_id), String(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes, extras: Array.isArray(b.extras) ? b.extras : undefined, price_cents: b.price_cents != null ? Number(b.price_cents) : undefined, reason: b.reason }, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
+      case "draft": await POS.updateDraft(CID(b.ticket_id), String(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes, extras: Array.isArray(b.extras) ? b.extras : undefined, price_cents: b.price_cents != null ? Number(b.price_cents) : undefined, reason: b.reason, hold: b.hold !== undefined ? !!b.hold : undefined }, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "send": { const r = await POS.sendRound(CID(b.ticket_id), who); return res.json(b.view ? { ...r, view: await POS.ticketView(CID(b.ticket_id)) } : r); }
       case "cancel": await POS.cancelQty(CID(b.ticket_id), String(b.line_id), Number(b.qty) || 1, b.reason, who); if (await POS.closeIfEmpty(CID(b.ticket_id), who)) return res.json({ closed: true }); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "pay": { const r = await POS.pay(CID(b.ticket_id), { sel: b.sel, all: !!b.all, payment: PAYS.includes(b.payment) ? b.payment : "cash", invoice: b.invoice || null }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(CID(b.ticket_id)) }); }
@@ -109,6 +109,8 @@ export default async function handler(req, res) {
       case "receipts": return res.json({ list: await POS.recentReceipts() });
       case "void": await POS.voidTicket(CID(b.ticket_id), who); return res.json({ ok: true });
       case "kds": return res.json(await KDS.kdsFeed());
+      case "ready": return res.json(await KDS.kdsReady());
+      case "fire": await POS.fireHeld(CID(b.ticket_id), who); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "kds-done": return res.json(await KDS.kdsDone(b.id, b.idx, b.n));
       case "kds-close": return res.json(await KDS.kdsClose(b.id, b.op));
       case "move": return res.json(await POS.moveTable(CID(b.ticket_id), Number(b.table_id), who, b.sel && typeof b.sel === "object" ? b.sel : null));
