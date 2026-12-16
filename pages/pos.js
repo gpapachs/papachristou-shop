@@ -520,6 +520,7 @@ function TableTools({ id, user, start = "move", onClose, onChanged, onMoved, onV
   const [fl, setFl] = useState(null);
   const [area, setArea] = useState(null);
   const [pick, setPick] = useState(null);   // τραπέζι-στόχος
+  const [part, setPart] = useState(null);   // null = όλο το τραπέζι · { κλειδί: ποσότητα } = επιλεγμένα είδη
   const [cx, setCx] = useState(null);       // { kind: line|round|all, line?, round?, qty }
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -535,6 +536,10 @@ function TableTools({ id, user, start = "move", onClose, onChanged, onMoved, onV
   const anyPaid = sent.some((l) => l.paid_qty > 0 || l.comp_qty > 0);
   const eurL = (ls) => eur(ls.reduce((a, l) => a + l.qty * l.price_cents, 0));
   const tgtOpen = pick && openBy.get(pick.id);
+  const lockedR = new Set(rounds.filter((r) => r.ls.some((l) => l.paid_qty > 0 || l.comp_qty > 0)).map((r) => r.id));
+  const movable = v.lines.filter((l) => l.qty > 0 && (l.status === "draft" || (!lockedR.has(l.round_id) && l.qty - l.paid_qty - l.comp_qty > 0)));
+  const partN = part ? Object.values(part).reduce((a, q) => a + q, 0) : 0;
+  const partSum = part ? movable.reduce((a, l) => a + (part[l.id] || 0) * l.price_cents, 0) : 0;
   return (
     <div className="pos-kpw" onClick={onClose}>
       <div className="rg-modal tt-modal" onClick={(e) => e.stopPropagation()}>
@@ -546,7 +551,26 @@ function TableTools({ id, user, start = "move", onClose, onChanged, onMoved, onV
 
         {tab === "move" && (
           <>
-            <div className="tt-hint">Πάτα <b className="g">άδειο</b> τραπέζι για <b>μεταφορά</b> ή <b className="o">ανοιχτό</b> για <b>ένωση</b> (όλα τα είδη και τα ΔΕΠΑ πάνε εκεί).</div>
+            <div className="tt-areas" style={{ marginBottom: 6 }}>
+              <button className={!part ? "on" : ""} onClick={() => setPart(null)}>Όλο το τραπέζι</button>
+              <button className={part ? "on" : ""} onClick={() => setPart({})}>Επιλεγμένα είδη</button>
+            </div>
+            {part && (
+              <div className="tt-round" style={{ marginBottom: 8 }}>
+                <div className="tt-rh"><span>Τι μεταφέρεται</span><b>{partN} τμχ · {eur(partSum)}</b></div>
+                {movable.map((l) => {
+                  const max = l.status === "draft" ? l.qty : l.qty - l.paid_qty - l.comp_qty, q = part[l.id] || 0;
+                  return (
+                    <div key={l.id} className="tt-line">
+                      <span>{l.name}{l.status === "draft" && <i> · πρόχειρο</i>} <i>(έως {max})</i></span>
+                      <div className="pos-step"><button onClick={() => setPart({ ...part, [l.id]: Math.max(0, q - 1) })}>−</button><button className="qn" onClick={() => setPart({ ...part, [l.id]: q === max ? 0 : max })}>{q}</button><button onClick={() => setPart({ ...part, [l.id]: Math.min(max, q + 1) })}>+</button></div>
+                    </div>
+                  );
+                })}
+                {!movable.length && <div className="tt-line"><i>Δεν υπάρχουν είδη που μπορούν να μεταφερθούν.</i></div>}
+              </div>
+            )}
+            <div className="tt-hint">{part ? <>Μετά πάτα το τραπέζι που θα πάνε (άδειο ή ανοιχτό).</> : <>Πάτα <b className="g">άδειο</b> τραπέζι για <b>μεταφορά</b> ή <b className="o">ανοιχτό</b> για <b>ένωση</b>.</>} Τα ΔΕΠΑ ακυρώνονται και ξαναβγαίνουν με το σωστό τραπέζι.</div>
             <div className="tt-areas">{fl.areas.map((a) => <button key={a.id} className={ar && ar.id === a.id ? "on" : ""} onClick={() => { setArea(a.id); setPick(null); }}>{a.name}</button>)}</div>
             <div className="tt-grid">
               {fl.tables.filter((t) => ar && t.area_id === ar.id).map((t) => {
@@ -560,16 +584,18 @@ function TableTools({ id, user, start = "move", onClose, onChanged, onMoved, onV
             </div>
             {pick && (
               <div className={"tt-conf " + (tgtOpen ? "o" : "g")}>
-                {tgtOpen
-                  ? <>Ένωση: όλα τα είδη του <b>{me.table_name}</b> πάνε στο <b>{pick.name}</b> ({eur(tgtOpen.due)}) και το {me.table_name} κλείνει.{anyPaid && <div className="tt-warn">Το {me.table_name} έχει μερική πληρωμή — κάνε την ένωση ανάποδα (άνοιξε το {pick.name} και ένωσέ το εδώ).</div>}</>
-                  : <>Μεταφορά: το <b>{me.table_name}</b> πάει στο <b>{pick.name}</b> με όλα τα είδη και τα ΔΕΠΑ του.</>}
+                {part
+                  ? <>Μεταφορά <b>{partN} ειδών ({eur(partSum)})</b> από το <b>{me.table_name}</b> στο <b>{pick.name}</b>{tgtOpen ? ` (ανοιχτό, ${eur(tgtOpen.due)})` : ""}.</>
+                  : tgtOpen
+                  ? <>Ένωση: όλα τα είδη του <b>{me.table_name}</b> πάνε στο <b>{pick.name}</b> ({eur(tgtOpen.due)}) και το {me.table_name} κλείνει.{anyPaid && <div className="tt-warn">Το {me.table_name} έχει μερική πληρωμή — μετέφερε τα απλήρωτα με «Επιλεγμένα είδη» ή κάνε την ένωση ανάποδα.</div>}</>
+                  : <>Μεταφορά: το <b>{me.table_name}</b> πάει στο <b>{pick.name}</b> με όλα τα είδη του.{anyPaid && <div className="tt-warn">Έχει μερική πληρωμή — μετέφερε τα απλήρωτα με «Επιλεγμένα είδη».</div>}</>}
                 <div className="tt-acts">
                   <button className="pos-btn x-cancel" onClick={() => setPick(null)}>Άκυρο</button>
-                  <button className="pos-btn big pay" disabled={busy || (tgtOpen && anyPaid)} onClick={() => run(async () => {
-                    const r = await api("move", { ticket_id: id, table_id: pick.id });
-                    say(r.mode === "merge" ? `Ενώθηκε με ${r.to} ✓` : `Μεταφέρθηκε στο ${r.to} ✓`);
-                    onMoved && onMoved(r.ticket_id, r.mode);
-                  })}>{busy ? "…" : tgtOpen ? "⇄ ΕΝΩΣΗ" : "⇄ ΜΕΤΑΦΟΡΑ"}</button>
+                  <button className="pos-btn big pay" disabled={busy || (part ? !partN : anyPaid)} onClick={() => run(async () => {
+                    const r = await api("move", { ticket_id: id, table_id: pick.id, ...(part ? { sel: part } : {}) });
+                    say((r.mode === "merge" ? `Ενώθηκε με ${r.to} ✓` : `Μεταφέρθηκε στο ${r.to} ✓`) + (r.note ? " · " + r.note : ""));
+                    onMoved && onMoved(r.closed ? r.target_id : r.ticket_id, r.closed ? "merge" : r.mode === "move" ? "move" : "split");
+                  })}>{busy ? "…" : part ? "⇄ ΜΕΤΑΦΟΡΑ ΕΙΔΩΝ" : tgtOpen ? "⇄ ΕΝΩΣΗ" : "⇄ ΜΕΤΑΦΟΡΑ"}</button>
                 </div>
               </div>
             )}

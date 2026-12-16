@@ -105,7 +105,7 @@ export default async function handler(req, res) {
       case "inv-customers": return res.json({ list: await POS.invoiceCustomers(String(q.q || "")) });
       case "receipts": return res.json({ list: await POS.recentReceipts() });
       case "void": await POS.voidTicket(CID(b.ticket_id), who); return res.json({ ok: true });
-      case "move": return res.json(await POS.moveTable(CID(b.ticket_id), Number(b.table_id), who));
+      case "move": return res.json(await POS.moveTable(CID(b.ticket_id), Number(b.table_id), who, b.sel && typeof b.sel === "object" ? b.sel : null));
       case "cancel-round": await POS.cancelRound(CID(b.ticket_id), Number(b.round_id), b.reason, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "void-table": await POS.voidTableOrder(CID(b.ticket_id), b.reason, who); return res.json({ ok: true });
       case "close": await POS.closeTicket(CID(b.ticket_id), who); return res.json({ ok: true });
