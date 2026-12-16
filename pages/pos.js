@@ -914,7 +914,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
     qty = Math.max(0, Math.min(999, Math.round(Number(qty) || 0)));
     try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
     if (String(l.id).startsWith("tmp-")) { const k = String(l.id).slice(4); const j = pend.current.get(k); if (j) j.qty = qty; }
-    else pq.current.set(l.id, qty);
+    else { pq.current.set(l.id, qty); if (!l.notes) pend.current.delete(l.item_id + "|" + JSON.stringify((l.extras || []).map((e) => e.name))); } // η απόλυτη ποσότητα περιέχει ήδη τα «σε αναμονή» πατήματα
     setV((cur) => ({ ...cur, lines: qty > 0 ? cur.lines.map((x) => (x.id === l.id ? { ...x, qty } : x)) : cur.lines.filter((x) => x.id !== l.id) }));
     clearTimeout(flushT.current); flushT.current = setTimeout(flush, 450);
   };
@@ -1509,7 +1509,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   function setQty(l, qty) {
     qty = Math.max(0, Math.min(999, Math.round(Number(qty) || 0)));
     if (String(l.id).startsWith("tmp-")) { const j = pend.current.get(String(l.id).slice(4)); if (j) j.qty = qty; }
-    else pq.current.set(l.id, qty);
+    else { pq.current.set(l.id, qty); if (!l.notes) pend.current.delete(l.item_id + "|" + JSON.stringify((l.extras || []).map((e) => e.name))); } // η απόλυτη ποσότητα περιέχει ήδη τα «σε αναμονή» πατήματα
     setV((c) => ({ ...c, lines: qty > 0 ? c.lines.map((x) => (x.id === l.id ? { ...x, qty } : x)) : c.lines.filter((x) => x.id !== l.id) }));
     later();
   }
