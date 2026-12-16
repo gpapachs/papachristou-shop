@@ -747,6 +747,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const [view, setView] = useState("menu"); // menu | bill
   const [sheet, setSheet] = useState(null); // drafts | cancel{line} | pay | note{line}
   const [tools, setTools] = useState(null);
+  const [menu, setMenu] = useState(false); // μενού «Ενέργειες» στον λογαριασμό
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [kp, setKp] = useState(null); // { line, val } αριθμητικό πληκτρολόγιο
@@ -942,8 +943,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
             {!items.length && <div className="pos-empty">Τίποτα εδώ.</div>}
           </div>
           <div className="pos-bar">
-            <button className="pos-btn big" disabled={!draftQty} onClick={() => { flush(); setSheet({ k: "drafts" }); }}>
-              {draftQty ? `Έλεγχος & αποστολή · ${draftQty} τμχ · ${eur(draftSum)}` : "Πάτα είδη για να τα προσθέσεις"}
+            <button className="rg-send m" disabled={!draftQty} onClick={() => { flush(); setSheet({ k: "drafts" }); }}>
+              {draftQty ? <>➤ ΑΠΟΣΤΟΛΗ <i>{draftQty}</i> <span>{eur(draftSum)}</span></> : "Πάτα είδη για να τα προσθέσεις"}
             </button>
           </div>
         </>
@@ -985,20 +986,24 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               </div>
             )}
           </div>
-          {sent.length > 0 && (
-            <div className="pos-mini-acts">
-              {v.ticket.kind === "table" && can(user, "tables") && <button className="pos-btn ghost" onClick={() => setTools("move")}>⇄ Μεταφορά</button>}
-              {v.ticket.kind === "table" && (can(user, "cancel_sent") || can(user, "void_order")) && <button className="pos-btn ghost tt-cxg" onClick={() => setTools("cancel")}>✕ Ακυρώσεις</button>}
-              <button className="pos-btn ghost" onClick={() => setSheet({ k: "reprint" })}>🖨 Επανεκτύπωση</button>
-              <button className="pos-btn ghost" disabled={busy || v.due <= 0} onClick={() => run(async () => { const r = await api("bill", { ticket_id: id }); say(`Λογαριασμός ${eur(r.total)} → εκτύπωση ✓`); })}>🧾 Λογαριασμός</button>
+          <div className="pos-bar rg-tact">
+            {menu && <div className="rg-menu-bg" onClick={() => setMenu(false)} />}
+            {menu && (
+              <div className="rg-menu">
+                <button className="m-bill" disabled={busy || v.due <= 0} onClick={() => { setMenu(false); run(async () => { const r = await api("bill", { ticket_id: id }); say(`Λογαριασμός ${eur(r.total)} → εκτύπωση ✓`); }); }}>🧾 Λογαριασμός<small>εκτύπωση για τον πελάτη</small></button>
+                <button className="m-rep" disabled={!sent.length} onClick={() => { setMenu(false); setSheet({ k: "reprint" }); }}>🖨 Επανεκτύπωση<small>κουζίνα / ΔΕΠΑ</small></button>
+                {v.ticket.kind === "table" && can(user, "tables") && <button className="m-move" disabled={!sent.length && !drafts.length} onClick={() => { setMenu(false); setTools("move"); }}>⇄ Μεταφορά<small>/ ένωση τραπεζιών</small></button>}
+                {v.ticket.kind === "table" && (can(user, "cancel_sent") || can(user, "void_order")) && <button className="m-cx" disabled={!sent.length} onClick={() => { setMenu(false); setTools("cancel"); }}>✕ Ακυρώσεις<small>είδος / ΔΕΠΑ / τραπέζι</small></button>}
+              </div>
+            )}
+            <div className="rg-tbar m">
+              {v.due > 0
+                ? <button className="rg-pay" disabled={v.ticket.kind === "table" && sent.some((l) => l.nf)} onClick={() => setSheet({ k: "pay", sel: {}, payment: "cash" })}>{v.ticket.kind === "table" && sent.some((l) => l.nf) ? "Εκδίδεται ΔΕΠΑ…" : "💳 Πληρωμή · " + eur(v.due)}</button>
+                : !sent.length && !drafts.length
+                  ? <button className="pos-btn big ghost" onClick={() => run(async () => { await api("void", { ticket_id: id }); onBack(); })}>Άδειο τραπέζι — κλείσιμο</button>
+                  : <button className="pos-btn big ghost" disabled>Εξοφλημένο</button>}
+              {sent.length > 0 && <button className={"rg-more" + (menu ? " on" : "")} onClick={() => setMenu((m) => !m)}>{menu ? "✕" : "☰"}<span>{menu ? "Κλείσιμο" : "Ενέργειες"}</span></button>}
             </div>
-          )}
-          <div className="pos-bar">
-            {v.due > 0
-              ? <button className="pos-btn big pay" disabled={v.ticket.kind === "table" && sent.some((l) => l.nf)} onClick={() => setSheet({ k: "pay", sel: {}, payment: "cash" })}>{v.ticket.kind === "table" && sent.some((l) => l.nf) ? "Εκδίδεται ΔΕΠΑ…" : "Πληρωμή · " + eur(v.due)}</button>
-              : !sent.length && !drafts.length
-                ? <button className="pos-btn big ghost" onClick={() => run(async () => { await api("void", { ticket_id: id }); onBack(); })}>Άδειο τραπέζι — κλείσιμο</button>
-                : <button className="pos-btn big ghost" disabled>Εξοφλημένο</button>}
           </div>
         </>
       )}
@@ -2601,6 +2606,11 @@ const CSS = `
 .rg-tact{position:relative}
 .pos .rg-send,.pos .rg-more,.pos .rg-menu button{color:#fff!important;font-weight:900!important;font-family:inherit}
 .pos .rg-send:disabled{color:#64748b!important}
+.rg-tbar.m{grid-template-columns:1fr 104px}.rg-tbar.m>:only-child{grid-column:1/-1}.rg-tbar.m>.pos-btn{margin:0}
+.rg-pay{min-height:64px;border:0;border-radius:16px;background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff!important;font-size:20px;font-weight:900!important;box-shadow:0 6px 16px rgba(37,99,235,.35);cursor:pointer}
+.rg-pay:disabled{background:#cbd5e1;color:#64748b!important;box-shadow:none}
+.rg-send.m{width:100%;min-height:64px;font-size:19px}.rg-send.m span{font-weight:800;opacity:.9}
+.pos-bar.rg-tact{position:relative}
 .rg-tbar{display:grid;grid-template-columns:1fr 128px;gap:10px}
 .rg-send{display:flex;align-items:center;justify-content:center;gap:10px;min-height:68px;border:0;border-radius:16px;background:#16a34a;color:#fff;font-size:21px;font-weight:900;letter-spacing:.03em;box-shadow:0 6px 16px rgba(22,163,74,.35);cursor:pointer}
 .rg-send i{font-style:normal;background:#fff;color:#15803d;border-radius:999px;padding:2px 10px;font-size:15px}
