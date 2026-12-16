@@ -141,6 +141,30 @@ export default async function handler(req, res) {
         const { cancelStaleNotes } = await import("../../../lib/pos");
         return res.json(await cancelStaleNotes({ name: "Διαχειριστής" }));
       }
+      if (b.action === "diag_transfer") { // ΜΟΝΟ staging: δοκιμή μεταφοράς ΔΕΠΑ μεταξύ τραπεζιών της Wrapp
+        if (!wrappIsStaging()) return res.status(400).json({ error: "Μόνο σε δοκιμαστικό περιβάλλον Wrapp." });
+        const { wrappBooks } = await import("../../../lib/pos");
+        const { book86 } = await wrappBooks();
+        const ts = Date.now().toString(36).slice(-5), out = { steps: [] };
+        const note = await W.issueOrderNote({ bookId: book86, tableName: "ΔΟΚΙΜΗ-Α-" + ts, items: [{ name: "Δοκιμή μεταφοράς", qty: 1, price: 0.1, vat: 13 }] });
+        out.steps.push({ note: { mark: note.mark, table: note.table_id } });
+        let where = note.table_id;
+        try {
+          const tB = await W.createOpenTable("ΔΟΚΙΜΗ-Β-" + ts);
+          out.steps.push({ tableB: tB });
+          const tr = await W.transferNotes(note.table_id, tB, [note.mark]);
+          out.steps.push({ transfer: JSON.stringify(tr).slice(0, 400) });
+          await new Promise((r) => setTimeout(r, 1200));
+          const open = await W.openOrderNotes();
+          const n = open.find((x) => String(x.mark) === String(note.mark));
+          where = n ? n.table_id : where;
+          out.result = { moved: !!n && String(n.table_id) === String(tB), now_on: n ? n.table_id : null, A: note.table_id, B: tB };
+          try { await W.closeTable(String(where) === String(tB) ? note.table_id : tB); } catch (e) { out.steps.push({ closeOther: e.message }); }
+        } catch (e) { out.error = e.message; }
+        try { const cn = await W.cancelOrderNote({ bookId: book86, mark: note.mark, tableId: where }); out.steps.push({ cancelled: cn.mark }); } catch (e) { out.steps.push({ cancelErr: e.message }); }
+        try { await W.closeTable(where); out.steps.push({ closed: where }); } catch (e) { out.steps.push({ closeErr: e.message }); }
+        return res.json(out);
+      }
       if (b.action === "diag_geo") { // δοκιμή εύρεσης διεύθυνσης διανομής
         const { data: t } = await s.from("pos_tickets").select("customer").eq("id", Number(b.id)).maybeSingle();
         const addr = String(b.q || (t && t.customer && t.customer.address) || "");
