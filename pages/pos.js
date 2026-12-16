@@ -192,7 +192,14 @@ const THEMES = [
   ["black", "Μαύρο παστέλ", "#000000", "#F0997B"],
   ["cards", "Κάρτες", "#eef1f6", "#f28c18"],
   ["pro", "Επίσημο", "#e9ecef", "#1f2937"],
+  ["deep", "Μπλε Pro", "#0a1020", "#4c7cf3"],
 ];
+// εικονίδιο κατηγορίας από το όνομα (για τα θέματα με μεγάλα κουμπιά κατηγοριών)
+const CAT_IC = [[/ΚΑΦΕ|COFFEE|ESPRESSO/, "☕"], [/ΑΝΑΨΥΚ|SOFT|ΑΝΑΨ/, "🥤"], [/ΝΕΡ/, "💧"], [/ΜΠΥΡ|BEER/, "🍺"], [/ΚΡΑΣ|ΟΙΝ|WINE/, "🍷"], [/ΤΣΙΠΟΥΡ|ΟΥΖ|ΠΟΤ|ΑΠΟΣΤ/, "🥃"],
+  [/ΓΛΥΚ|DESSERT/, "🍰"], [/ΠΑΓΩΤ/, "🍨"], [/ΣΑΛΑΤ/, "🥗"], [/ΣΟΥΒΛ|ΚΑΛΑΜΑΚ/, "🍢"], [/ΠΙΤ|ΤΥΛΙΧΤ|ΓΥΡ/, "🥙"], [/ΠΑΤΑΤ/, "🍟"], [/ΜΠΙΦΤ|ΜΠΕΡΓΚ|BURGER/, "🍔"],
+  [/ΚΟΤΟΠ|ΚΟΤΟ|CHICKEN/, "🍗"], [/ΨΗΤ|ΚΡΕΑΤ|ΣΧΑΡ|ΜΠΡΙΖ|ΠΑΪΔ|ΠΑΙΔ|ΚΟΝΤΟΣΟΥΒΛ/, "🍖"], [/ΟΡΕΚΤ|ΜΕΖ|ΣΥΝΟΔ|ΑΛΟΙΦ|ΣΑΛΤΣ|ΝΤΙΠ/, "🥟"], [/ΤΥΡ|ΣΑΓΑΝ/, "🧀"],
+  [/ΨΑΡ|ΘΑΛΑΣ/, "🐟"], [/ΜΑΓΕΙΡ|ΦΑΓΗΤ|ΠΙΑΤ/, "🍲"], [/ΖΥΜΑΡ|ΠΑΣΤ|ΜΑΚΑΡ/, "🍝"], [/ΠΙΤΣ|PIZZA/, "🍕"], [/ΨΩΜ|ΑΡΤΟ/, "🍞"], [/ΠΑΙΔ|KIDS/, "🧒"], [/ΠΡΟΣΦ|ΜΕΝΟΥ|COMBO/, "⭐"], [/ΧΥΜ|ΡΟΦΗΜ/, "🧃"], [/ΤΣΑ/, "🍵"]];
+const catIcon = (n) => { const u = upEl(n); const m = CAT_IC.find(([re]) => re.test(u)); return m ? m[1] : "🍽"; };
 const LIGHT = { cream: 1, light: 1, black: 1, taverna: 1, cards: 1, pro: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
 const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
 // κεφαλαία χωρίς τόνους (τα διαλυτικά μένουν), για το θέμα «Κάρτες»
@@ -208,6 +215,7 @@ function tileStyle(catalog, it) {
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return { ...st, background: it.color, borderColor: "rgba(0,0,0,.18)", "--tx": lum > 0.6 ? "#14181f" : "#ffffff", "--pc": it.color };
 }
+function catName(catalog, id) { const c = catalog && catalog.cats.find((x) => x.id === id); return c ? upEl(c.name) : ""; }
 function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
@@ -878,7 +886,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               </div>
             )}
             {!q && catalog && (
-              <div className="pos-cats">{catalog.cats.map((c) => <button key={c.id} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}</div>
+              <div className="pos-cats">{catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}</div>
             )}
           </div>
           <div className={"pos-items " + (ui.layout === "tiles" ? "tiles" : "list") + " sz-" + ui.size + (ui.catColor ? " catc" : "")}>
@@ -887,7 +895,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               const gs = catalog ? groupsOf(it) : [];
               const isOpen = openX && openX.id === it.id;
               const tile = (
-                <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "") + (it.color ? " pc" : "")} style={tileStyle(catalog, it)}>
+                <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "") + (it.color ? " pc" : "")} data-c={catName(catalog, it.cat)} style={tileStyle(catalog, it)}>
                   <button className="tmain" onClick={() => add(it)}>
                     <span className="in">{nameFor(ui, it.name)}</span>
                     {ui.prices && <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>}
@@ -1697,7 +1705,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         ) : (
           <>
             <div className="rg-cats">
-              {catalog.cats.map((c) => <button key={c.id} style={{ "--h": catHue(catalog, c.id) }} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}
+              {catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={{ "--h": catHue(catalog, c.id) }} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}
               <input className="rg-search" placeholder="🔍 Αναζήτηση / κωδικός" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <div className={"pos-items tiles sz-m catc cols" + (ui.cols || 7)}>
@@ -1706,7 +1714,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 const gs = groupsOf(it);
                 const isOpen = openX && openX.id === it.id;
                 const tile = (
-                  <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "") + (it.color ? " pc" : "")} style={tileStyle(catalog, it)}>
+                  <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "") + (it.color ? " pc" : "")} data-c={catName(catalog, it.cat)} style={tileStyle(catalog, it)}>
                     <button className="tmain" onClick={() => tapItem(it)}>
                       <span className="in">{nameFor(ui, it.name)}</span>
                       <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>
@@ -2526,6 +2534,55 @@ const CSS = `
 .tt-reasons{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}.tt-reasons button{padding:6px 10px;border-radius:999px;border:1px solid #fca5a5;background:#fff;font-size:13px;cursor:pointer;color:#111827}.tt-reasons button.on{background:#b91c1c;color:#fff;border-color:#b91c1c}
 .tt-in{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font-size:15px}
 .rg-mini.tt-row button{font-weight:900}.rg-mini.tt-row button.cx,.tt-cxg{color:#b91c1c !important}
+/* ===== Θέμα «Μπλε Pro» (σκούρο μπλε, μεγάλες κάρτες) ===== */
+.pos.th-deep{--bg:#0a1020;--card:#141c2f;--line:#232e47;--txt:#eef2fb;--mute:#8b97b3;--acc:#4c7cf3;--x:#6d93ff;--sheet:#0e1628;--press:#1b2540;--ok:#4cc35a;font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt)}
+.pos.th-deep .rg-left{background:var(--bg);border-right:1px solid var(--line)}
+.pos.th-deep .rg-modes{background:#0d1426;border-bottom:1px solid var(--line)}
+.pos.th-deep .rg-modes button{background:var(--card);border:1px solid var(--line);color:#c9d3ea;border-radius:14px;font-weight:800}
+.pos.th-deep .rg-modes button.on{background:linear-gradient(180deg,#1f2f5c,#18264a);border-color:var(--acc);color:#fff;box-shadow:inset 0 0 0 1px rgba(76,124,243,.35)}
+.pos.th-deep .rg-modes i{background:var(--acc)}
+.pos.th-deep .rg-strip{border-bottom:1px solid var(--line)}
+.pos.th-deep .rg-strip button{background:var(--card);border-color:var(--line);color:var(--txt)}
+.pos.th-deep .rg-strip button.on,.pos.th-deep .rg-strip button.wtab.on{background:#1f2f5c;border:1px solid var(--acc);border-bottom:3px solid var(--acc);color:#fff}
+.pos.th-deep .rg-strip button.hold,.pos.th-deep .rg-strip button.pend.hold{background:#2a2312;border-color:#a37a1c;color:#f5c451}
+.pos.th-deep .rg-strip button.pend.has{background:#221f45;border-color:#6c63d9;color:#c9c4ff}
+.pos.th-deep .rg-cats{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;padding:14px;border-bottom:1px solid var(--line)}
+.pos.th-deep .rg-cats button,.pos.th-deep .pos-cats button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:96px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:#dfe6f6;font-weight:800;font-size:14.5px;text-transform:uppercase;letter-spacing:.02em;box-shadow:none;line-height:1.15;text-align:center}
+.pos.th-deep .rg-cats button::before,.pos.th-deep .pos-cats button::before{content:attr(data-ic);font-size:28px;line-height:1;width:auto;height:auto;background:none;border-radius:0}
+.pos.th-deep .rg-cats button.on,.pos.th-deep .pos-cats button.on{background:linear-gradient(180deg,#5b8cff,#3f6fe6);border-color:#7aa2ff;color:#fff;box-shadow:0 6px 18px rgba(76,124,243,.35)}
+.pos.th-deep .pos-cats{gap:10px;padding:10px 12px}.pos.th-deep .pos-cats button{flex:none;min-width:110px;min-height:78px;font-size:12.5px}
+.pos.th-deep .rg-search,.pos.th-deep .pos-search input{background:#111a2d;border:1px solid var(--line);color:var(--txt);border-radius:12px}
+.pos.th-deep .pos-items.tiles{gap:14px;padding:14px}
+.pos.th-deep .pos-tile,.pos.th-deep .pos-items.catc .pos-tile,.pos.th-deep .pos-items .pos-tile.pc{background:var(--card)!important;border:1px solid var(--line)!important;border-radius:16px;min-height:128px;box-shadow:0 1px 0 rgba(255,255,255,.02) inset}
+.pos.th-deep .pos-tile .tmain{padding:16px 16px 14px;position:relative}
+.pos.th-deep .pos-tile .in,.pos.th-deep .pos-items .pos-tile.pc .in{color:#f3f6fd!important;font-weight:800;font-size:15.5px;text-transform:uppercase;letter-spacing:.01em;padding-right:22px}
+.pos.th-deep .pos-tile .tpr{width:100%;display:flex;justify-content:flex-end;align-items:flex-end}
+.pos.th-deep .pos-tile .tl{display:none}
+.pos.th-deep .pos-tile .ip,.pos.th-deep .pos-items.catc .pos-tile .ip,.pos.th-deep .pos-items .pos-tile.pc .ip{color:#fff!important;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+.pos.th-deep .pos-tile::after{content:attr(data-c);position:absolute;left:16px;bottom:15px;font-size:11.5px;font-weight:700;color:#7f8bab;letter-spacing:.04em;max-width:45%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;pointer-events:none}
+.pos.th-deep .pos-tile .tplus,.pos.th-deep .pos-items .pos-tile.pc .tplus{position:absolute;top:12px;right:12px;width:26px;height:26px;border:1px solid #2f3d60;border-radius:7px;background:#1b2747;color:#8fb0ff!important;font-size:15px;line-height:24px;padding:0}
+.pos.th-deep .pos-tile.hasx .in{padding-right:34px}
+.pos.th-deep .pos-tile.pc{border-left:5px solid var(--pc)!important}
+.pos.th-deep .pos-tile .badge{background:var(--acc)}
+.pos.th-deep .pos-tile.open{border-color:var(--acc)!important;box-shadow:0 0 0 2px rgba(76,124,243,.4)}
+.pos.th-deep .pos-tile .tmain:active{background:#1b2540}
+.pos.th-deep .rg-right{background:#0d1426;border-left:1px solid var(--line)}
+.pos.th-deep .rg-oh{background:#0d1426;color:#fff;font-weight:800}
+.pos.th-deep .rg-lines{padding:10px 12px}
+.pos.th-deep .rg-l{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px;margin-bottom:10px}
+.pos.th-deep .rg-l.sent{opacity:.8;border-style:dashed}
+.pos.th-deep .rg-l .nm{color:#f3f6fd}.pos.th-deep .rg-l .pr{color:#fff;font-size:16px}
+.pos.th-deep .pos-step button{background:#1b2540;border:1px solid #2a3758;color:#dbe4ff;border-radius:10px}
+.pos.th-deep .pos-step button.qn{background:transparent;border:0;color:#fff}
+.pos.th-deep .rg-del{color:#8b97b3}
+.pos.th-deep .rg-foot{background:#0d1426;border-top:1px solid var(--line)}
+.pos.th-deep .rg-total b{color:#fff}
+.pos.th-deep .rg-mini button{background:var(--card);border:1px solid var(--line);color:#dfe6f6;border-radius:12px}
+.pos.th-deep .rg-acts .pos-btn{border-radius:14px}
+.pos.th-deep .pos-btn.pay,.pos.th-deep .rg-acts .pos-btn.pay{background:var(--ok);color:#06210c}
+.pos.th-deep .pos-btn.ghost{background:var(--card);border:1px solid var(--line);color:#dfe6f6}
+.pos.th-deep .rg-acts .pos-btn.big.ghost:not(:disabled){background:linear-gradient(180deg,#5b8cff,#3f6fe6);border-color:#7aa2ff;color:#fff}
+.pos.th-deep .cf-grid .pos-tbl,.pos.th-deep .pos-grid .pos-tbl{background:var(--card);border-color:var(--line)}
 .x-cancel{background:#F7C1C1 !important;color:#791F1F !important;border:0 !important;font-weight:800}
 .p-yes{background:#1D9E75 !important;color:#fff !important;font-size:20px !important} .p-no{background:#E24B4A !important;color:#fff !important;font-size:20px !important}
 .rg-modal.term{text-align:center} .term-wait{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;color:var(--mute)}
