@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Card, toast } from "./ui";
-import { TableShape, DecorShape, FloorBase, TABLE_PRESETS, DECOR, SHAPES, ZONE_COLORS } from "../../lib/floorDraw";
+import { TableShape, DecorShape, FloorBase, TABLE_PRESETS, DECOR, SHAPES, ZONE_COLORS, FLOORS } from "../../lib/floorDraw";
 
 // Σχεδιαστής πλάνου τραπεζιών: χώροι, τραπέζια (σχήματα/θέσεις), διακοσμητικά. Κοινό με Κρατήσεις & POS.
 const SNAP = 10;
@@ -23,7 +23,7 @@ export default function FloorPlan() {
   async function load() {
     const j = await (await fetch("/api/admin/floor")).json();
     if (j.error) return toast(j.error, "bad");
-    const d = { areas: j.areas.map((a) => ({ ...a, decor: (a.decor || []).map((x) => ({ ...x, id: x.id || uid() })) })), tables: j.tables.map((t) => ({ ...t, x: t.x ?? 100, y: t.y ?? 100 })) };
+    const d = { capacity_manual: j.capacity_manual, max_covers: j.max_covers, areas: j.areas.map((a) => ({ ...a, decor: (a.decor || []).map((x) => ({ ...x, id: x.id || uid() })) })), tables: j.tables.map((t) => ({ ...t, x: t.x ?? 100, y: t.y ?? 100 })) };
     if (!d.areas.length) d.areas.push({ id: tmp.current--, name: "Σάλα", sort: 1, width: 1000, height: 700, decor: [] });
     setSt(d); setOrig(JSON.stringify(d)); setCur((c) => (d.areas.some((a) => a.id === c) ? c : d.areas[0].id)); setSel(null); hist.current = [];
   }
@@ -184,7 +184,7 @@ export default function FloorPlan() {
               <DecorShape key={d.id} d={d} selected={sel === "d:" + d.id} onPointerDown={(e) => startDrag(e, "d:" + d.id, "move")} />
             ))}
             {aTables.map((t) => (
-              <TableShape key={t.id} t={t} selected={sel === "t:" + t.id} fill={t.active === false ? "#e5e7eb" : "#ffffff"} line2={t.active === false ? "ανενεργό" : t.seats + " θ."} onPointerDown={(e) => startDrag(e, "t:" + t.id, "move")} />
+              <TableShape key={t.id} t={t} selected={sel === "t:" + t.id} fill={t.active === false ? "#e5e7eb" : t.spare ? "#f1f5f9" : "#ffffff"} stroke={t.spare ? "#94a3b8" : undefined} line2={t.active === false ? "ανενεργό" : t.spare ? "εφεδρ. " + t.seats + "θ." : t.seats + " θ."} onPointerDown={(e) => startDrag(e, "t:" + t.id, "move")} />
             ))}
             {o && (() => { const w = o.w, h = DECOR[o.type] && DECOR[o.type].square ? o.w : o.h; const a = ((+o.rot || 0) * Math.PI) / 180; const hx = o.x + (w / 2) * Math.cos(a) - (h / 2) * Math.sin(a), hy = o.y + (w / 2) * Math.sin(a) + (h / 2) * Math.cos(a);
               return <circle cx={hx} cy={hy} r={10} fill="#2563eb" stroke="#fff" strokeWidth={3} style={{ cursor: "nwse-resize" }} onPointerDown={(e) => startDrag(e, sel, "size")} />; })()}
@@ -201,7 +201,18 @@ export default function FloorPlan() {
               <label style={{ fontSize: 12.5, fontWeight: 700 }}>Πλάτος<input style={inp} type="number" step={50} value={area.width} onChange={(e) => upd((n) => { n.areas.find((a) => a.id === area.id).width = +e.target.value || 1000; })} /></label>
               <label style={{ fontSize: 12.5, fontWeight: 700 }}>Βάθος<input style={inp} type="number" step={50} value={area.height} onChange={(e) => upd((n) => { n.areas.find((a) => a.id === area.id).height = +e.target.value || 700; })} /></label>
             </div>
-            <div style={{ fontSize: 12.5, color: "#475569" }}>{aTables.length} τραπέζια · {aTables.reduce((s, t) => s + (t.active === false ? 0 : +t.seats || 0), 0)} θέσεις</div>
+            <div style={{ fontSize: 12.5, fontWeight: 700 }}>Δάπεδο (φόντο)</div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(64px,1fr))", gap: 6 }}>
+              {FLOORS.map(([k, l]) => (
+                <button key={k} title={l} onClick={() => upd((n) => { n.areas.find((a) => a.id === area.id).floor = k; })}
+                  style={{ padding: 3, borderRadius: 9, border: (area.floor || "plain") === k ? "3px solid #2563eb" : "1px solid #cbd5e1", background: "#fff", cursor: "pointer", display: "grid", gap: 2, justifyItems: "center" }}>
+                  <svg width="54" height="34" viewBox="0 0 160 100"><FloorBase area={{ id: "sw", width: 160, height: 100 }} floor={k} /></svg>
+                  <span style={{ fontSize: 10.5, lineHeight: 1.1, color: "#111827", textAlign: "center" }}>{l}</span>
+                </button>
+              ))}
+            </div>
+            <div style={{ fontSize: 12.5, color: "#475569" }}>{aTables.filter((t) => !t.spare).length} τραπέζια · {aTables.reduce((s, t) => s + (t.active === false || t.spare ? 0 : +t.seats || 0), 0)} θέσεις{aTables.some((t) => t.spare) ? ` · +${aTables.filter((t) => t.spare).length} εφεδρικά` : ""}</div>
+            <div style={{ fontSize: 12.5, color: "#475569" }}>Χωρητικότητα κρατήσεων (όλοι οι χώροι): <b>{st.tables.reduce((s, t) => s + (t.active === false || t.spare ? 0 : +t.seats || 0), 0)}</b> άτομα{st.capacity_manual ? " — έχεις βάλει χειροκίνητα " + st.max_covers : ""}</div>
             <button className="adm-btn danger sm" disabled={st.areas.length < 2} onClick={() => { if (!window.confirm(`Διαγραφή του χώρου «${area.name}»${aTables.length ? " και των " + aTables.length + " τραπεζιών του" : ""};`)) return; upd((n) => { n.tables = n.tables.filter((t) => t.area_id !== area.id); n.areas = n.areas.filter((a) => a.id !== area.id); }); setCur(st.areas.find((a) => a.id !== area.id).id); }}>Διαγραφή χώρου</button>
             <div style={{ fontSize: 12, color: "#6b7280" }}>Πάτα ένα τραπέζι ή στοιχείο για να το αλλάξεις.</div>
           </>}
@@ -222,6 +233,7 @@ export default function FloorPlan() {
               <select style={inp} value={o.area_id} onChange={(e) => { const id = +e.target.value; updSel({ area_id: id }); setCur(id); }}>{st.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
             </label>
             <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={o.active !== false} onChange={(e) => updSel({ active: e.target.checked })} /> Ενεργό (κρατήσεις & POS)</label>
+            <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={!!o.spare} onChange={(e) => updSel({ spare: e.target.checked })} /> Εφεδρικό — δεν μετράει στη χωρητικότητα</label>
           </>}
           {o && selObj.kind === "decor" && <>
             <b style={{ color: "#7c3aed" }}>🧱 {DECOR[o.type] ? DECOR[o.type].label : o.type}</b>

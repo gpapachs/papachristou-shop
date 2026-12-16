@@ -1,6 +1,7 @@
 // Πλάνο τραπεζιών (χώροι + τραπέζια + διακοσμητικά) — κοινό με Κρατήσεις και POS.
 import { isAuthed } from "../../../lib/auth";
 import { db } from "../../../lib/orders";
+import { getResSettings, patchResSettings } from "../../../lib/store";
 
 const SHAPES = new Set(["rect", "round", "oval", "booth", "stool"]);
 const DTYPES = new Set(["wall", "window", "door", "bar", "kitchen", "cashier", "wc", "column", "zone", "plant", "label"]);
@@ -17,7 +18,10 @@ export default async function handler(req, res) {
         s.from("res_tables").select("id,name,area_id,seats,active,sort,x,y,w,h,shape,rot").order("sort"),
       ]);
       if (e1 || e2) throw new Error((e1 || e2).message);
-      return res.json({ areas: areas || [], tables: tables || [] });
+      const st = await getResSettings();
+      const spare = new Set((st.spare_tables || []).map(Number));
+      const floors = st.area_floors || {};
+      return res.json({ areas: (areas || []).map((a) => ({ ...a, floor: floors[a.id] || "plain" })), tables: (tables || []).map((t) => ({ ...t, spare: spare.has(t.id) })), capacity_manual: !!st.capacity_manual, max_covers: st.max_covers_per_slot || 0 });
     }
     const b = req.body || {};
     const areas = Array.isArray(b.areas) ? b.areas : [];
@@ -48,6 +52,8 @@ export default async function handler(req, res) {
     }
     // τραπέζια
     const keep = new Set();
+    const spareIds = [];
+    let capSeats = 0;
     for (let i = 0; i < tables.length; i++) {
       const t = tables[i];
       const row = {
@@ -56,7 +62,9 @@ export default async function handler(req, res) {
         shape: SHAPES.has(t.shape) ? t.shape : "rect", rot: ((int(t.rot) % 360) + 360) % 360,
       };
       if (t.id > 0) { const { error } = await s.from("res_tables").update(row).eq("id", t.id); if (error) throw new Error(error.message); keep.add(t.id); }
-      else { const { data, error } = await s.from("res_tables").insert(row).select("id").single(); if (error) throw new Error(error.message); keep.add(data.id); }
+      else { const { data, error } = await s.from("res_tables").insert(row).select("id").single(); if (error) throw new Error(error.message); keep.add(data.id); t._id = data.id; }
+      if (t.spare) spareIds.push(t.id > 0 ? t.id : t._id);
+      else if (row.active) capSeats += row.seats;
     }
     // τραπέζια που αφαιρέθηκαν: ανοιχτό τραπέζι → απαγορεύεται· με ιστορικό κρατήσεων → απενεργοποίηση· αλλιώς διαγραφή
     const notes = [];
@@ -72,6 +80,14 @@ export default async function handler(req, res) {
       const { error } = await s.from("res_areas").delete().eq("id", a.id);
       if (error) notes.push("Ένας χώρος δεν διαγράφηκε: " + error.message);
     }
+    // εφεδρικά: δεν μετράνε στη χωρητικότητα (αυτόματη = θέσεις ενεργών μη εφεδρικών)
+    const st = await getResSettings();
+    const area_floors = {};
+    for (const a of areas) if (a.floor && a.floor !== "plain") area_floors[idMap[a.id]] = String(a.floor).slice(0, 20);
+    const patch = { spare_tables: spareIds, area_floors };
+    if (!st.capacity_manual && capSeats > 0) patch.max_covers_per_slot = capSeats;
+    await patchResSettings(patch);
+    if (!st.capacity_manual) notes.push(`χωρητικότητα κρατήσεων: ${capSeats} άτομα`);
     return res.json({ ok: true, notes });
   } catch (e) {
     return res.status(400).json({ error: e.message });
