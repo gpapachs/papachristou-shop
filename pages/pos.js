@@ -472,7 +472,30 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
 }
 
 // ---------------- Ταμείο: κάτοψη σάλας (Τ2) ----------------
+// Χάρτης τραπεζιών (ίδιο σχέδιο με το Πλάνο του back office) — κοινός για ταμείο/κινητό
+function useFloorView(def = "map") {
+  const [v, setV] = useState(() => { try { return localStorage.getItem("pos_floor_view") || def; } catch { return def; } });
+  return [v, (x) => { setV(x); try { localStorage.setItem("pos_floor_view", x); } catch {} }];
+}
+function FloorMap({ area, tables, openBy, onPick }) {
+  return (
+    <div className="pos-map" style={{ margin: 12 }}>
+      <svg viewBox={`-10 -10 ${(area.width || 1000) + 20} ${(area.height || 700) + 20}`} style={{ width: "100%", height: "auto", display: "block", maxHeight: "calc(100vh - 170px)" }}>
+        <FloorBase area={area} />
+        {(area.decor || []).filter((d) => d.type === "zone").concat((area.decor || []).filter((d) => d.type !== "zone")).map((d, i) => <DecorShape key={d.id || i} d={d} />)}
+        {tables.map((t) => {
+          const o = openBy.get(t.id);
+          const stc = !o ? ["#ffffff", "#475569", "#111827"] : o.drafts ? ["#dbeafe", "#1d4ed8", "#1e3a8a"] : o.due > 0 ? ["#fde68a", "#b45309", "#78350f"] : ["#bbf7d0", "#15803d", "#14532d"];
+          return <TableShape key={t.id} t={{ ...t, x: t.x ?? 100, y: t.y ?? 100 }} finish={o ? null : t.finish} fill={stc[0]} stroke={stc[1]} textColor={stc[2]} sw={o ? 3 : 2}
+            line2={o ? (o.lock ? "🔒 " + o.lock.name : eur(o.due) + " · " + mins(o.opened_at) + "′") : t.seats + " θ."} onClick={() => onPick(t)} />;
+        })}
+      </svg>
+    </div>
+  );
+}
+
 function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
+  const [fv, setFv] = useFloorView("map");
   const [f, setF] = useState(null);
   const [tab, setTab] = useState(null); // area id | "pack" | "phone"
   const [, tick] = useState(0);
@@ -509,6 +532,7 @@ function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
           })}
           <button className={tab === "pack" ? "on" : ""} onClick={() => setTab("pack")}>Πακέτα{packs.length ? <i>{packs.length}</i> : null}</button>
           <button className={tab === "phone" ? "on" : ""} onClick={() => setTab("phone")}>Τηλεφωνικές{phones.length ? <i>{phones.length}</i> : null}</button>
+          {ar && <button onClick={() => setFv(fv === "map" ? "grid" : "map")}>{fv === "map" ? "▦ Λίστα" : "🗺 Χάρτης"}</button>}
         </div>
         <div className="cf-act">
           <button className="pos-btn" onClick={takeaway}>+ Πακέτο</button>
@@ -516,6 +540,7 @@ function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
           <button className="pos-ghost" onClick={onOut} title={user.name}>Έξοδος</button>
         </div>
       </header>
+      {ar && fv === "map" ? <FloorMap area={ar} tables={f.tables.filter((t) => t.area_id === ar.id)} openBy={openBy} onPick={open} /> :
       <div className="cf-grid">
         {ar ? f.tables.filter((t) => t.area_id === ar.id).map((t) => {
           const o = openBy.get(t.id);
@@ -528,7 +553,7 @@ function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
           );
         }) : (tab === "pack" ? packs : phones).map(card)}
         {!ar && !(tab === "pack" ? packs : phones).length && <div className="cf-empty">{tab === "pack" ? "Κανένα ανοιχτό πακέτο." : "Καμία ανοιχτή τηλεφωνική."}</div>}
-      </div>
+      </div>}
       <footer className="cf-foot">
         <span>Ανοιχτά <b>{f.open.length}</b></span>
         <span>Σύνολο ανοιχτών <b>{eur(total)}</b></span>
@@ -1097,6 +1122,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [v, setV] = useState(EMPTY_V);
   const [f, setF] = useState(null);
   const [area, setArea] = useState(null);
+  const [fv, setFv] = useFloorView("map");
   const [catalog, setCatalog] = useState(null);
   const [cat, setCat] = useState(null);
   const [q, setQ] = useState("");
@@ -1404,11 +1430,14 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
 
           </>}
           {tab === "tables" && (showTables
-            ? f.areas.map((a) => <button key={a.id} className={ar && ar.id === a.id ? "on" : ""} onClick={() => setArea(a.id)}>{a.name}</button>)
+            ? <>{f.areas.map((a) => <button key={a.id} className={ar && ar.id === a.id ? "on" : ""} onClick={() => setArea(a.id)}>{a.name}</button>)}
+                <button style={{ marginLeft: "auto" }} onClick={() => setFv(fv === "map" ? "grid" : "map")}>{fv === "map" ? "▦ Λίστα" : "🗺 Χάρτης"}</button></>
             : <button className="on" onClick={() => pick(null)}>‹ Τραπέζια · {tk && tk.table_name}</button>)}
         </div>
 
-        {showTables ? (
+        {showTables && ar && fv === "map" ? (
+          <FloorMap area={ar} tables={f.tables.filter((t) => t.area_id === ar.id)} openBy={openBy} onPick={async (t) => { try { const j = await api("open", { table_id: t.id }); pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } }} />
+        ) : showTables ? (
           <div className="cf-grid">
             {f.tables.filter((t) => !ar || t.area_id === ar.id).map((t) => {
               const o = openBy.get(t.id);
