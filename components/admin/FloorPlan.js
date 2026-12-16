@@ -60,10 +60,15 @@ export default function FloorPlan() {
     return { x: snap(W / 2), y: snap(H / 2) };
   }
   function nextName() {
-    const pre = String(area.name || "").toUpperCase().trim();
-    const nums = st.tables.map((t) => { const m = String(t.name).match(/(\d+)\s*$/); return String(t.name).toUpperCase().startsWith(pre) && m ? +m[1] : 0; });
-    return (pre ? pre + " " : "") + (Math.max(0, ...nums) + 1);
+    const norm = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
+    const pre = norm(area.name);
+    const all = new Set(st.tables.map((t) => norm(t.name)));
+    const nums = st.tables.map((t) => { const n = norm(t.name), m = n.match(/(\d+)$/); return n.startsWith(pre) && m ? +m[1] : 0; });
+    let k = Math.max(0, ...nums) + 1;
+    while (all.has((pre ? pre + " " : "") + k)) k++;
+    return (pre ? pre + " " : "") + k;
   }
+
   function addTable(p) {
     const pos = freeSpot(p.w, p.h);
     const t = { id: tmp.current--, name: nextName(), area_id: area.id, seats: p.seats, active: true, sort: 999, x: pos.x, y: pos.y, w: p.w, h: p.h, shape: p.shape, rot: 0, finish: p.finish || "none" };
