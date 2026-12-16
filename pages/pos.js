@@ -499,6 +499,68 @@ function UpdateBanner() {
   return <button onClick={() => location.reload()} style={{ position: "fixed", left: "50%", bottom: 16, transform: "translateX(-50%)", zIndex: 9999, background: "#15803d", color: "#fff", border: 0, borderRadius: 999, padding: "12px 22px", fontWeight: 900, fontSize: 16, boxShadow: "0 8px 24px rgba(0,0,0,.3)" }}>🔄 Νέα έκδοση — πάτα για ενημέρωση</button>;
 }
 
+// Επεξεργασία πρόχειρου είδους πριν την αποστολή: έξτρα και (με δικαίωμα) τιμή
+function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before }) {
+  const it = catalog && catalog.items.find((x) => x.id === line.item_id);
+  const gs = it ? (it.extras || []).map((gid) => catalog.groups.find((g) => g.id === gid)).filter(Boolean) : [];
+  const init = {};
+  for (const g of gs) init[g.id] = g.options.filter((o) => (line.extras || []).some((e) => e.group === g.name && e.name === o.name)).map((o) => o.id);
+  const [sel, setSel] = useState(init);
+  const [price, setPrice] = useState(null); // null = αυτόματη
+  const [busy, setBusy] = useState(false);
+  const canPrice = can(user, "price");
+  const changedX = JSON.stringify(sel) !== JSON.stringify(init);
+  const auto = it ? it.price + gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, oid) => b + ((g.options.find((o) => o.id === oid) || {}).price_cents || 0), 0), 0) : line.price_cents;
+  const shown = changedX ? auto : line.price_cents;
+  const missing = gs.filter((g) => g.required && !(sel[g.id] || []).length);
+  const pc = price == null ? null : Math.round(parseFloat(String(price).replace(",", ".")) * 100);
+  const priceOk = price == null || (pc >= 0 && pc <= 100000);
+  const toggle = (g, o) => { const cur = sel[g.id] || []; setSel({ ...sel, [g.id]: cur.includes(o.id) ? cur.filter((x) => x !== o.id) : g.multi ? [...cur, o.id] : [o.id] }); };
+  async function save() {
+    setBusy(true);
+    try {
+      if (before) await before();
+      const body = { ticket_id: id, line_id: line.id };
+      if (changedX) body.extras = Object.entries(sel).flatMap(([group, ids]) => ids.map((option) => ({ group, option })));
+      if (price != null) body.price_cents = pc;
+      if (!body.extras && body.price_cents == null) { onClose(); return; }
+      onSaved(await api("draft", body));
+    } catch (e) { onErr(e); }
+    setBusy(false);
+  }
+  return (
+    <div className="pos-kpw" onClick={onClose}>
+      <div className="rg-modal tt-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="tt-h"><b>{line.name}</b><span>{line.qty} × {eur(price != null && priceOk ? pc : shown)}</span><button className="tt-x" onClick={onClose}>✕</button></div>
+        {gs.length === 0 && <div className="tt-hint">Αυτό το είδος δεν έχει έξτρα.</div>}
+        {gs.map((g) => (
+          <div key={g.id} className="xg" style={{ marginBottom: 10 }}>
+            <div className="xgn" style={{ fontWeight: 800, marginBottom: 6 }}>{g.name}{g.required ? " *" : ""}{g.multi ? "" : " (ένα)"}</div>
+            <div className="pos-chips" style={{ flexWrap: "wrap", padding: 0 }}>
+              {g.options.map((o) => <button key={o.id} className={(sel[g.id] || []).includes(o.id) ? "on" : ""} onClick={() => toggle(g, o)}>{o.name}{o.price_cents ? ` +${eur(o.price_cents)}` : ""}</button>)}
+            </div>
+          </div>
+        ))}
+        {canPrice && (
+          <div className="le-price">
+            <div><b>Τιμή μονάδας</b>{line.orig_cents != null && <small> · αρχική {eur(line.orig_cents)}</small>}</div>
+            <div className="le-row">
+              <input inputMode="decimal" placeholder={(shown / 100).toFixed(2).replace(".", ",")} value={price == null ? "" : price} onChange={(e) => setPrice(e.target.value === "" ? null : e.target.value)} />
+              <span>€</span>
+              {line.orig_cents != null && <button onClick={() => setPrice((line.orig_cents / 100).toFixed(2).replace(".", ","))}>↺ Αρχική</button>}
+            </div>
+            {!priceOk && <div className="tt-warn">Γράψε έγκυρη τιμή (π.χ. 8,50).</div>}
+          </div>
+        )}
+        <div className="dr-acts" style={{ marginTop: 14 }}>
+          <button className="dr-cx" onClick={onClose}>✕ Άκυρο</button>
+          <button className="rg-send dr-go" disabled={busy || missing.length > 0 || !priceOk} onClick={save}>{busy ? "…" : missing.length ? `Διάλεξε: ${missing.map((g) => g.name).join(", ")}` : "✓ ΑΠΟΘΗΚΕΥΣΗ"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Τα ΔΕΠΑ (8.6) που είναι ανοιχτά στο τραπέζι και θα συσχετιστούν με την απόδειξη
 function DepaChips({ v, small }) {
   if (!v || !v.ticket || v.ticket.kind !== "table") return null;
@@ -764,6 +826,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const [sheet, setSheet] = useState(null); // drafts | cancel{line} | pay | note{line}
   const [tools, setTools] = useState(null);
   const [menu, setMenu] = useState(false); // μενού «Ενέργειες» στον λογαριασμό
+  const [le, setLe] = useState(null);       // επεξεργασία πρόχειρου είδους
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [kp, setKp] = useState(null); // { line, val } αριθμητικό πληκτρολόγιο
@@ -1031,7 +1094,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         <Sheet title={`Νέος γύρος · ${v.ticket.table_name}`} onClose={() => setSheet(null)}>
           {drafts.map((l) => (
             <div key={l.id} className="pos-dline">
-              <div className="dn">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="ip">{eur(l.price_cents)}</div>
+              <div className="dn">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="ip">{eur(l.price_cents)}{l.orig_cents != null && <s style={{ marginLeft: 6, opacity: .6 }}>{eur(l.orig_cents)}</s>}</div>
+                <button className="le-btn" onClick={() => setLe(l)}>✎ Έξτρα{can(user, "price") ? " / Τιμή" : ""}</button>
                 <input className="dnote" placeholder="σχόλιο (π.χ. χωρίς κρεμμύδι)" defaultValue={l.notes || ""} onBlur={(e) => { if ((e.target.value || "") !== (l.notes || "")) setDraft(l, undefined, e.target.value); }} />
               </div>
               <div className="pos-step">
@@ -1068,6 +1132,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         </div>
       )}
 
+      {le && <LineEdit id={id} line={le} catalog={catalog} user={user} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
       {tools && <TableTools id={id} user={user} start={tools} say={say} onErr={onErr} onClose={() => { setTools(null); reload(); }}
         onChanged={(nv) => setV(nv)} onMoved={(nid, mode) => { setTools(null); if (mode === "merge") onBack(); else reload(); }} onVoided={() => { setTools(null); onBack(); }} />}
       {sheet && sheet.k === "cancel" && (() => {
@@ -1325,6 +1390,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [fv, setFv] = useFloorView("map");
   const [tt, setTt] = useState(null); // ενέργειες τραπεζιού: "move" | "cancel"
   const [menu, setMenu] = useState(false); // μενού ενεργειών τραπεζιού (ταμείο)
+  const [le, setLe] = useState(null);       // επεξεργασία πρόχειρου είδους
   useEffect(() => { setMenu(false); }, [cur]);
   const [catalog, setCatalog] = useState(null);
   const [cat, setCat] = useState(null);
@@ -1807,7 +1873,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           ))}
           {drafts.map((l) => (
             <div key={l.id} className="rg-l">
-              <div className="nm">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="pos-sub">{eur(l.price_cents)}</div></div>
+              <div className="nm le-nm" onClick={() => setLe(l)} title="Έξτρα / τιμή">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="pos-sub">{eur(l.price_cents)}{l.orig_cents != null && <s style={{ marginLeft: 6, opacity: .6 }}>{eur(l.orig_cents)}</s>} <span className="le-tag">✎ αλλαγή</span></div></div>
               <div className="pos-step">
                 <button onClick={() => setQty(l, l.qty - 1)}>−</button>
                 <button className="qn" onClick={() => setKp({ line: l, val: "" })}>{l.qty}</button>
@@ -1871,6 +1937,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         </div>
       </div>
 
+      {le && cur && <LineEdit id={cur} line={le} catalog={catalog} user={user} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
       {tt && cur && <TableTools id={cur} user={user} start={tt} say={say} onErr={onErr} onClose={() => { setTt(null); reload(); }}
         onChanged={(nv) => setV(nv)}
         onMoved={async (nid, mode) => { setTt(null); if (mode === "merge") { const old = cur; setCurId(null); dropTab(old); await pick(nid, "tables"); } else reload(); loadFloor(); }}
@@ -2626,6 +2693,11 @@ const CSS = `
 .depa-chips span{font-size:11.5px;font-weight:900;color:#0f766e;letter-spacing:.04em}
 .depa-chips i{font-style:normal;font-size:12.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#ccfbf1;color:#115e59;border:1px solid #5eead4;font-variant-numeric:tabular-nums}
 .depa-chips i.wait{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+.le-btn{margin-top:6px;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:10px;padding:6px 10px;font-weight:800;font-size:13px;cursor:pointer}
+.le-nm{cursor:pointer}.le-tag{font-size:11.5px;font-weight:800;color:#2563eb;margin-left:4px}
+.le-price{margin-top:6px;padding:10px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0}.le-price small{color:#64748b}
+.le-row{display:flex;align-items:center;gap:8px;margin-top:6px}.le-row input{width:120px;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font-size:18px;font-weight:800}
+.le-row button{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:8px 10px;font-weight:800;cursor:pointer;color:#111827}
 .dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
 .pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
 .pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}

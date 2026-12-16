@@ -76,7 +76,7 @@ export default async function handler(req, res) {
       case "ticket": return res.json(await POS.ticketView(CID(q.id || b.id)));
       case "add": await POS.addDraft(CID(b.ticket_id), { itemId: b.item_id, qty: Number(b.qty) || 1, notes: b.notes, extras: b.extras }, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "clear": await POS.clearDrafts(CID(b.ticket_id)); return res.json(await POS.ticketView(CID(b.ticket_id)));
-      case "draft": await POS.updateDraft(CID(b.ticket_id), String(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes }); return res.json(await POS.ticketView(CID(b.ticket_id)));
+      case "draft": await POS.updateDraft(CID(b.ticket_id), String(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes, extras: Array.isArray(b.extras) ? b.extras : undefined, price_cents: b.price_cents != null ? Number(b.price_cents) : undefined }, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "send": { const r = await POS.sendRound(CID(b.ticket_id), who); return res.json(b.view ? { ...r, view: await POS.ticketView(CID(b.ticket_id)) } : r); }
       case "cancel": await POS.cancelQty(CID(b.ticket_id), String(b.line_id), Number(b.qty) || 1, b.reason, who); if (await POS.closeIfEmpty(CID(b.ticket_id), who)) return res.json({ closed: true }); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "pay": { const r = await POS.pay(CID(b.ticket_id), { sel: b.sel, all: !!b.all, payment: PAYS.includes(b.payment) ? b.payment : "cash", invoice: b.invoice || null }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(CID(b.ticket_id)) }); }
