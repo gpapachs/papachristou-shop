@@ -1,3 +1,4 @@
+import { features } from "../lib/posFeatures";
 import Head from "next/head";
 import DayReport from "../components/DayReport";
 import { TableShape, DecorShape, FloorBase } from "../lib/floorDraw";
@@ -229,6 +230,8 @@ function useUi() {
 
 // Δύο εφαρμογές: /pos (κινητό σερβιτόρου, πάντα στενή διάταξη) και /tameio (ταμείο, πάντα φαρδιά διάταξη)
 let MODE = "mobile";
+let FEAT = features({}); // παραμετρικές λειτουργίες από το διαχειριστικό (POS → 🎛 Λειτουργίες)
+const setFeat = (F) => { if (F && typeof F === "object") FEAT = { ...features({}), ...F }; };
 function useWide() { return MODE === "counter"; }
 
 // Ειδοποίηση εισερχόμενης κλήσης (από το modem μέσω του προγράμματος αναγνώρισης κλήσεων)
@@ -319,7 +322,7 @@ function Pos() {
   const [phoneForm, setPhoneForm] = useState(null);
   const [ext, setExt] = useState(null);
 
-  useEffect(() => { api("me", null, "GET").then((j) => setUser(j.user)).catch(() => setUser(null)); }, []);
+  useEffect(() => { api("me", null, "GET").then((j) => { setFeat(j.F); setUser(j.user); }).catch(() => setUser(null)); }, []);
   const onErr = (e) => { if (e.auth) setUser(null); say(e.message, true); };
 
   return (
@@ -333,8 +336,8 @@ function Pos() {
         : MODE === "counter" ? <Register user={user} ui={ui} setUi={setUi} ext={ext} setExt={setExt} onPhone={(init) => setPhoneForm(init || {})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />
         : ticketId ? <Ticket id={ticketId} user={user} ui={ui} setUi={setUi} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
         : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
-      <UpdateBanner />
-      {user && (can(user, "tables") || can(user, "register")) && <ReadyWatch user={user} />}
+      {FEAT.update_banner && <UpdateBanner />}
+      {user && FEAT.kds_enabled && FEAT.ready_notify && (can(user, "tables") || can(user, "register")) && <ReadyWatch user={user} />}
       {user && MODE === "counter" && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
       {phoneForm && MODE === "counter" && <CustomerForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onSaved={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onErr={onErr} />}
       {phoneForm && MODE !== "counter" && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); if (MODE === "counter") setExt({ id, tab: "deliv" }); else setTicketId(id); }} onErr={onErr} />}
@@ -402,7 +405,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
   const boxRef = useRef(null);
   const [boxW, setBoxW] = useState(800);
   const RS = useResSeat(f, onOpen, onErr);
-  async function load() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
+  async function load() { try { const j = await api("floor", null, "GET"); setFeat(j.cfg && j.cfg.F); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
   useEffect(() => { load(); }, []);
   useLivePoll(() => { load(); tick((x) => x + 1); });
   useWake(load);
@@ -423,7 +426,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
       <header className="pos-top">
         <div><b>Τραπέζια</b><div className="pos-sub">{tableOpen.length} ανοιχτά · {user.name}</div></div>
         <div className="pos-topacts">
-          {can(user, "kds") && <button className="pos-btn" onClick={() => { location.href = "/kds"; }}>👨‍🍳 KDS</button>}
+          {FEAT.kds_enabled && FEAT.kds_button && can(user, "kds") && <button className="pos-btn" onClick={() => { location.href = "/kds"; }}>👨‍🍳 KDS</button>}
           <button className="pos-btn" onClick={takeaway}>🛍 Πακέτο</button>
           <button className="pos-btn" onClick={onPhone}>📞 Τηλεφωνική</button>
           <button className="pos-ghost" onClick={() => setDp(true)} title="Εκτυπωτής συσκευής">🖨</button>
@@ -453,7 +456,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
       <div className="pos-tabs">
         {f.areas.map((a) => <button key={a.id} className={ar && ar.id === a.id ? "on" : ""} onClick={() => setArea(a.id)}>{a.name}</button>)}
         <span style={{ flex: 1 }} />
-        {(f.res || []).length > 0 && <button className="rs-btn" onClick={RS.openList}>📅 {RS.pendingN}/{f.res.length}</button>}
+        {FEAT.res_enabled && (f.res || []).length > 0 && <button className="rs-btn" onClick={RS.openList}>📅 {RS.pendingN}/{f.res.length}</button>}
         <button onClick={() => setView(mode === "map" ? "grid" : "map")}>{mode === "map" ? "▦ Λίστα" : "🗺 Χάρτης"}</button>
       </div>
       {mode === "map" && ar ? (
@@ -506,12 +509,12 @@ function ReadyWatch({ user }) {
         if (!alive) return;
         const mine = (j.list || []).filter((e) => !seen.current.has(e.id) && (MODE === "counter" ? e.chan !== "table" || true : e.waiter === user.name));
         if (mine.length) {
-          setList((cur) => { const ids = new Set(cur.map((x) => x.id)); const add = mine.filter((x) => !ids.has(x.id)); if (add.length) { try { navigator.vibrate && navigator.vibrate([180, 80, 180]); } catch {} } return [...cur, ...add]; });
+          setList((cur) => { const ids = new Set(cur.map((x) => x.id)); const add = mine.filter((x) => !ids.has(x.id)); if (add.length && FEAT.ready_vibrate) { try { navigator.vibrate && navigator.vibrate([180, 80, 180]); } catch {} } return [...cur, ...add]; });
         }
       } catch {}
     };
     tick();
-    const t = setInterval(tick, 8000);
+    const t = setInterval(tick, Math.max(3, FEAT.ready_poll_sec || 8) * 1000);
     return () => { alive = false; clearInterval(t); };
   }, [user && user.name]);
   const dismiss = (id) => { seen.current.add(id); try { localStorage.setItem("pos_ready_seen", JSON.stringify([...seen.current].slice(-200))); } catch {} setList((l) => l.filter((x) => x.id !== id)); };
@@ -531,7 +534,7 @@ function ReadyWatch({ user }) {
 
 function HealthBar({ f, user }) {
   const [hide, setHide] = useState("");
-  if (!f || !can(user, "x")) return null;
+  if (!f || !can(user, "x") || !FEAT.health_bar) return null;
   const list = (f.health || []).filter((i) => i.level !== "low" && i.key !== "stuck" && i.key !== "perr");
   const sig = list.map((i) => i.key).join(",");
   if (!list.length || hide === sig) return null;
@@ -642,7 +645,7 @@ function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before, ta
     <div className="pos-kpw" onClick={onClose}>
       <div className="rg-modal tt-modal" onClick={(e) => e.stopPropagation()}>
         <div className="tt-h"><b>{line.name}</b><span>{line.qty} × {eur(price != null && priceOk ? pc : shown)}</span><button className="tt-x" onClick={onClose}>✕</button></div>
-        {table && (
+        {table && FEAT.fire_enabled && (
           <button className={"le-hold" + (line.hold ? " on" : "")} onClick={async () => { try { if (before) await before(); onSaved(await api("draft", { ticket_id: id, line_id: line.id, hold: !line.hold })); } catch (e) { onErr(e); } }}>
             {line.hold ? "⏸ Βγαίνει ΑΡΓΟΤΕΡΑ (με Fire) — πάτα για να βγει τώρα" : "⏸ Να βγει αργότερα (π.χ. κυρίως μετά τα ορεκτικά)"}
           </button>
@@ -665,8 +668,8 @@ function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before, ta
               {line.orig_cents != null && <button onClick={() => setPrice((line.orig_cents / 100).toFixed(2).replace(".", ","))}>↺ Αρχική</button>}
             </div>
             <div className="le-disc">
-              {[10, 20, 50].map((p) => <button key={p} onClick={() => setPct(p)}>−{p}%</button>)}
-              <button className="treat" onClick={() => { setPrice("0,00"); if (!why) setWhy("Κέρασμα"); }}>🎁 Κέρασμα</button>
+              {(FEAT.discounts || []).map((p) => <button key={p} onClick={() => setPct(p)}>−{p}%</button>)}
+              {FEAT.comp_enabled && <button className="treat" onClick={() => { setPrice("0,00"); if (!why) setWhy("Κέρασμα"); }}>🎁 Κέρασμα</button>}
             </div>
             {price != null && pc < base && (
               <>
@@ -710,19 +713,19 @@ const tMin = (t) => { const [h, m] = String(t || "0:0").split(":").map(Number); 
 function useResSeat(f, onTicket, onErr) {
   const [ask, setAsk] = useState(null);
   const [list, setList] = useState(false);
-  const res = (f && f.res) || [];
+  const res = FEAT.res_enabled ? (f && f.res) || [] : [];
   const now = athMin();
   const openIds = new Set(((f && f.open) || []).filter((t) => t.table_id).map((t) => t.table_id));
   const resBy = new Map();
   for (const r of res) {
     if (r.status === "seated") continue;
     const d = tMin(r.time) - now;
-    if (d < -90) continue;
+    if (d < -FEAT.res_show_after_min) continue;
     for (const id of r.table_ids || []) { const cur = resBy.get(id); if (!cur || tMin(cur.time) > tMin(r.time)) resBy.set(id, { ...r, inMin: d }); }
   }
   const seat = async (r, tid) => { try { const j = await api("seat", { res_id: r.id, table_id: tid }); setAsk(null); setList(false); onTicket(j.ticket_id); } catch (e) { onErr(e); } };
   const pendingN = res.filter((r) => r.status !== "seated").length;
-  const tryOpen = (t, plain) => { const r = !openIds.has(t.id) && resBy.get(t.id); if (r && r.inMin <= 90) setAsk({ t, r, plain }); else plain(t); };
+  const tryOpen = (t, plain) => { const r = !openIds.has(t.id) && resBy.get(t.id); if (r && r.inMin <= FEAT.res_ask_min) setAsk({ t, r, plain }); else plain(t); };
   const ui = <>
     {ask && (
       <div className="pos-kpw" onClick={() => setAsk(null)}>
@@ -752,7 +755,7 @@ function ResList({ f, openIds, onSeat, onClose }) {
         {f.res.map((r) => {
           const ft = (r.table_ids || []).find((id) => !openIds.has(id));
           const sel = pick[r.id] ?? ft ?? "";
-          const late = r.status !== "seated" && tMin(r.time) < now - 15;
+          const late = r.status !== "seated" && tMin(r.time) < now - FEAT.res_late_min;
           return (
             <div key={r.id} className={"rs-row" + (r.status === "seated" ? " done" : "") + (late ? " late" : "")}>
               <div className="rs-t"><b>{r.time}</b><small>{r.party} άτ.</small></div>
@@ -780,14 +783,14 @@ function ResList({ f, openIds, onSeat, onClose }) {
 }
 
 // ===== Παραγγελίες πλατφορμών (Wolt / efood / box) =====
-const PLAT = [["wolt", "WOLT", "#00a3e0"], ["efood", "EFOOD", "#e2001a"], ["box", "BOX", "#f59e0b"]];
 function PlatformBtn({ onCreated, onErr }) {
+  const PLAT = (FEAT.platforms || []).filter((p) => p.on).map((p) => [p.id, p.label, p.color]);
   const [open, setOpen] = useState(false);
   const [inbox, setInbox] = useState([]);
-  const [fm, setFm] = useState({ platform: "wolt", pcode: "", name: "", notes: "", cap: null });
+  const [fm, setFm] = useState({ platform: PLAT[0] ? PLAT[0][0] : "", pcode: "", name: "", notes: "", cap: null });
   const [busy, setBusy] = useState(false);
   const load = () => api("platform-inbox", null, "GET").then((j) => setInbox(j.list || [])).catch(() => {});
-  useEffect(() => { load(); const t = setInterval(() => document.visibilityState === "visible" && load(), 15000); return () => clearInterval(t); }, []);
+  useEffect(() => { load(); const t = setInterval(() => document.visibilityState === "visible" && load(), Math.max(5, FEAT.platform_poll_sec || 15) * 1000); return () => clearInterval(t); }, []);
   const prev = useRef(0);
   useEffect(() => { if (inbox.length > prev.current) { try { navigator.vibrate && navigator.vibrate(200); } catch {} } prev.current = inbox.length; }, [inbox.length]);
   async function create() {
@@ -800,7 +803,7 @@ function PlatformBtn({ onCreated, onErr }) {
     setBusy(false);
   }
   return <>
-    <button className={"pend plat" + (inbox.length ? " has" : "")} onClick={() => { setOpen(true); load(); }}>🛵 Wolt / efood / box{inbox.length ? <i>{inbox.length}</i> : null}</button>
+    <button className={"pend plat" + (inbox.length ? " has" : "")} onClick={() => { setOpen(true); load(); }}>🛵 {PLAT.map((p) => p[1]).join(" / ") || "Πλατφόρμες"}{inbox.length ? <i>{inbox.length}</i> : null}</button>
     {open && (
       <div className="pos-kpw" onClick={() => setOpen(false)}>
         <div className="rg-modal pl-modal" onClick={(e) => e.stopPropagation()}>
@@ -813,7 +816,7 @@ function PlatformBtn({ onCreated, onErr }) {
           <label className="pl-n">Σημείωση<input value={fm.notes} onChange={(e) => setFm({ ...fm, notes: e.target.value })} placeholder="π.χ. χωρίς κρεμμύδι, ώρα παραλαβής 21:40" /></label>
           <button className="pl-go" disabled={busy} onClick={create}>➤ Άνοιγμα — μετά βάζεις τα είδη από το μενού</button>
           <div className="pl-inbox">
-            <b>📥 Ήρθαν από τον εικονικό εκτυπωτή (τελ. 4 ώρες)</b>
+            <b>📥 Ήρθαν από τον εικονικό εκτυπωτή (τελ. {FEAT.platform_inbox_hours} ώρες)</b>
             {!inbox.length && <div className="tt-hint">Τίποτα ακόμη. Όταν το tablet της πλατφόρμας τυπώνει στον υπολογιστή του ταμείου, οι παραγγελίες εμφανίζονται εδώ.</div>}
             {inbox.map((c) => (
               <div key={c.id} className={"pl-cap" + (fm.cap === c.id ? " on" : "")}>
@@ -1004,7 +1007,7 @@ function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
   const [f, setF] = useState(null);
   const [tab, setTab] = useState(null); // area id | "pack" | "phone"
   const [, tick] = useState(0);
-  async function load() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setTab((a) => a || (j.areas[0] ? j.areas[0].id : "pack")); } catch (e) { onErr(e); } }
+  async function load() { try { const j = await api("floor", null, "GET"); setFeat(j.cfg && j.cfg.F); setF(j); retryNotes(j, onErr); setTab((a) => a || (j.areas[0] ? j.areas[0].id : "pack")); } catch (e) { onErr(e); } }
   useEffect(() => { load(); }, []);
   useLivePoll(() => { load(); tick((x) => x + 1); });
   useWake(load);
@@ -1211,7 +1214,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
           <div className="pos-menuhead">
             <div className="pos-search">
               <input placeholder="🔍 Αναζήτηση ή κωδικός…" value={q} onChange={(e) => setQ(e.target.value)} />
-              {can(user, "soldout") && <button className="pos-ghost" onClick={() => setSo(true)} title="Τελείωσαν">🚫</button>}
+              {FEAT.soldout_enabled && can(user, "soldout") && <button className="pos-ghost" onClick={() => setSo(true)} title="Τελείωσαν">🚫</button>}
               <button className="pos-ghost" onClick={() => setShowUi((x) => !x)} title="Εμφάνιση">⚙</button>
             </div>
             {showUi && (
@@ -1363,8 +1366,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
             <div key={l.id} className="pos-dline">
               <div className="dn">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="ip">{eur(l.price_cents)}{l.orig_cents != null && <s style={{ marginLeft: 6, opacity: .6 }}>{eur(l.orig_cents)}</s>}</div>
                 <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                  <button className="le-btn" onClick={() => setLe(l)}>✎ Έξτρα{can(user, "price") ? " / Τιμή" : ""}</button>
-                  {v.ticket.kind === "table" && !String(l.id).startsWith("tmp-") && <button className={"le-btn hold" + (l.hold ? " on" : "")} onClick={() => run(async () => { await flush(); setV(await api("draft", { ticket_id: id, line_id: l.id, hold: !l.hold })); })}>{l.hold ? "⏸ ΑΡΓΟΤΕΡΑ" : "⏸ Αργότερα"}</button>}
+                  {FEAT.line_edit && <button className="le-btn" onClick={() => setLe(l)}>✎ Έξτρα{can(user, "price") ? " / Τιμή" : ""}</button>}
+                  {FEAT.fire_enabled && v.ticket.kind === "table" && !String(l.id).startsWith("tmp-") && <button className={"le-btn hold" + (l.hold ? " on" : "")} onClick={() => run(async () => { await flush(); setV(await api("draft", { ticket_id: id, line_id: l.id, hold: !l.hold })); })}>{l.hold ? "⏸ ΑΡΓΟΤΕΡΑ" : "⏸ Αργότερα"}</button>}
                 </span>
                 <input className="dnote" placeholder="σχόλιο (π.χ. χωρίς κρεμμύδι)" defaultValue={l.notes || ""} onBlur={(e) => { if ((e.target.value || "") !== (l.notes || "")) setDraft(l, undefined, e.target.value); }} />
               </div>
@@ -1711,7 +1714,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const pend = useRef(new Map()), pq = useRef(new Map()), dq = useRef(new Map()), flushT = useRef(null), flushing = useRef(null), creating = useRef(null);
   const [, tick] = useState(0);
 
-  async function loadFloor() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
+  async function loadFloor() { try { const j = await api("floor", null, "GET"); setFeat(j.cfg && j.cfg.F); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
   useEffect(() => {
     loadFloor();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
@@ -1966,10 +1969,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               {l}{opens[k].length ? <i>{opens[k].length}</i> : null}
             </button>
           ))}
-          {can(user, "kds") && <button className="rg-kds" onClick={() => window.open("/kds", "papa_kds")} title="Οθόνη κουζίνας (KDS)">👨‍🍳 KDS</button>}
+          {FEAT.kds_enabled && FEAT.kds_button && can(user, "kds") && <button className="rg-kds" onClick={() => window.open("/kds", "papa_kds")} title="Οθόνη κουζίνας (KDS)">👨‍🍳 KDS</button>}
           {can(user, "x") && <button className="rg-out" onClick={() => setDay(true)} title="Ταμείο ημέρας · Χ / Ζ" aria-label="Ταμείο ημέρας">📊</button>}
           {can(user, "reprint_receipt") && <button className="rg-out" onClick={() => setRcp(true)} title="Επανεκτύπωση απόδειξης" aria-label="Επανεκτύπωση απόδειξης">🧾</button>}
-          {can(user, "soldout") && <button className="rg-out" onClick={() => setSo(true)} title="Τελείωσαν (86)" aria-label="Τελείωσαν">🚫</button>}
+          {FEAT.soldout_enabled && can(user, "soldout") && <button className="rg-out" onClick={() => setSo(true)} title="Τελείωσαν (86)" aria-label="Τελείωσαν">🚫</button>}
           <button className="rg-out" onClick={() => setThm(true)} title="Θέμα εμφάνισης" aria-label="Θέμα εμφάνισης">🎨</button>
           <button className="rg-out" onClick={onOut} title={user.name}>⏻</button>
         </div>
@@ -1987,14 +1990,14 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             ); })}
             {!cur && <button className="wtab on">Νέα παραγγελία</button>}
             <button className="add" onClick={() => pick(null)}>＋ Νέα</button>
-            <PlatformBtn onCreated={(id) => pick(id, "take")} onErr={onErr} />
+            {FEAT.platforms_enabled && (FEAT.platforms || []).some((p) => p.on) && <PlatformBtn onCreated={(id) => pick(id, "take")} onErr={onErr} />}
             <button className={"pend hold" + (parked.length ? " has" : "")} onClick={() => setPendList(true)}>⏸ Σε αναμονή{parked.length ? <i>{parked.length}</i> : null}</button>
             <button className="pend" onClick={openHist}>✅ Ολοκληρωμένες</button>
 
           </>}
           {tab === "tables" && (showTables
             ? <>{f.areas.map((a) => <button key={a.id} className={ar && ar.id === a.id ? "on" : ""} onClick={() => setArea(a.id)}>{a.name}</button>)}
-                {(f.res || []).length > 0 && <button className="rs-btn" style={{ marginLeft: "auto" }} onClick={RS.openList}>📅 Κρατήσεις {RS.pendingN}/{f.res.length}</button>}
+                {FEAT.res_enabled && (f.res || []).length > 0 && <button className="rs-btn" style={{ marginLeft: "auto" }} onClick={RS.openList}>📅 Κρατήσεις {RS.pendingN}/{f.res.length}</button>}
                 <button style={{ marginLeft: (f.res || []).length ? 0 : "auto" }} onClick={() => setFv(fv === "map" ? "grid" : "map")}>{fv === "map" ? "▦ Λίστα" : "🗺 Χάρτης"}</button></>
             : <button className="on" onClick={() => pick(null)}>‹ Τραπέζια · {tk && tk.table_name}</button>)}
         </div>
@@ -2169,7 +2172,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           ))}
           {drafts.map((l) => (
             <div key={l.id} className="rg-l">
-              <div className="nm le-nm" onClick={() => setLe(l)} title="Έξτρα / τιμή">{l.hold && <span className="held-tag">⏸ αργότερα</span>}{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="pos-sub">{eur(l.price_cents)}{l.orig_cents != null && <s style={{ marginLeft: 6, opacity: .6 }}>{eur(l.orig_cents)}</s>} <span className="le-tag">✎ αλλαγή</span></div></div>
+              <div className={"nm" + (FEAT.line_edit ? " le-nm" : "")} onClick={() => FEAT.line_edit && setLe(l)} title="Έξτρα / τιμή">{l.hold && <span className="held-tag">⏸ αργότερα</span>}{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="pos-sub">{eur(l.price_cents)}{l.orig_cents != null && <s style={{ marginLeft: 6, opacity: .6 }}>{eur(l.orig_cents)}</s>} <span className="le-tag">✎ αλλαγή</span></div></div>
               <div className="pos-step">
                 <button onClick={() => setQty(l, l.qty - 1)}>−</button>
                 <button className="qn" onClick={() => setKp({ line: l, val: "" })}>{l.qty}</button>

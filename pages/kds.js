@@ -77,7 +77,8 @@ export default function KDS() {
   const [so, setSo] = useState(false);
 
   useEffect(() => { setPosts(ls("kds_posts", [])); setSound(ls("kds_sound", true)); setBig(ls("kds_big", 1)); setChan(ls("kds_chan", "all")); }, []);
-  useEffect(() => { api("me", null, "GET").then(() => setAuth(true)).catch(() => setAuth(false)); }, []);
+  const [off, setOff] = useState(false);
+  useEffect(() => { api("me", null, "GET").then((j) => { if (j && j.F && j.F.kds_enabled === false) setOff(true); setAuth(true); }).catch(() => setAuth(false)); }, []);
 
   async function load() {
     try {
@@ -143,6 +144,7 @@ export default function KDS() {
 
   if (auth === null) return <Shell big={big}><div className="k-center">Φόρτωση…</div></Shell>;
   if (!auth) return <Shell big={big}><Login onIn={() => setAuth(true)} /></Shell>;
+  if (off) return <Shell big={big}><div className="k-center">Η οθόνη κουζίνας (KDS) είναι απενεργοποιημένη από το διαχειριστικό (POS → 🎛 Λειτουργίες).</div></Shell>;
 
   const toggleSound = () => { const v = !sound; setSound(v); lsSet("kds_sound", v); if (v) beep(false); };
   const togglePost = (id) => { const v = posts.includes(id) ? posts.filter((x) => x !== id) : [...posts, id]; setPosts(v); lsSet("kds_posts", v); };

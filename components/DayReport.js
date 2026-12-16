@@ -87,7 +87,7 @@ export default function DayReport({ call, compact, canZ = true }) {
 
       <OpenBox d={d} box={cbox("#b45309", "#fffdf7")} />
 
-      <WaiterCash d={d} call={call} reload={load} box={cbox("#7c3aed", "#faf7ff")} />
+      {(!d.feat || d.feat.waiter_cash) && <WaiterCash d={d} call={call} reload={load} box={cbox("#7c3aed", "#faf7ff")} />}
 
       {d.reports.length > 0 && (
         <div style={cbox("#111827")}>
@@ -158,7 +158,7 @@ function ZDialog({ d, call, onClose, reload }) {
               </div>
             ) : <div style={{ color: "#15803d", fontWeight: 800 }}>✓ Κανένα ανοιχτό ΔΕΠΑ</div>}
             {others.length > 0 && <div style={{ fontSize: 13.5, color: "#6b7280" }}>Ανοιχτά χωρίς ΔΕΠΑ (πακέτα / πρόχειρα): {others.map((o) => `${o.label} ${eur(o.due)}`).join(" · ")} — μεταφέρονται στην επόμενη ημέρα.</div>}
-            <div style={{ border: "2px solid #15803d", background: "#f0fdf4", borderRadius: 12, padding: 12, display: "grid", gap: 6 }}>
+            {(!d.feat || d.feat.drawer_count) && <div style={{ border: "2px solid #15803d", background: "#f0fdf4", borderRadius: 12, padding: 12, display: "grid", gap: 6 }}>
               <div style={{ fontWeight: 900, color: "#15803d" }}>💶 Καταμέτρηση συρταριού</div>
               <div style={{ fontSize: 14 }}>Αναμενόμενα μετρητά: <b>{eur((d.drawer || {}).expected)}</b> <span style={{ color: "#6b7280", fontSize: 12.5 }}>(πωλήσεις {eur((d.drawer || {}).cash_sales)} − πιστωτικά {eur((d.drawer || {}).cash_credits)})</span></div>
               <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -168,7 +168,7 @@ function ZDialog({ d, call, onClose, reload }) {
                 {counted.trim() !== "" && !isNaN(parseFloat(counted.replace(",", "."))) && (() => { const df = Math.round(parseFloat(counted.replace(",", ".")) * 100) - ((d.drawer || {}).expected || 0); return <b style={{ color: df === 0 ? "#15803d" : "#b45309" }}>{df === 0 ? "ακριβώς ✓" : `διαφορά ${df > 0 ? "+" : ""}${eur(df)}`}</b>; })()}
               </div>
               <div style={{ fontSize: 12, color: "#6b7280" }}>Προαιρετικό — αν το συμπληρώσεις, τυπώνεται στο Ζ με τη διαφορά.</div>
-            </div>
+            </div>}
             {msg && <div style={{ color: "#991b1b", fontWeight: 700 }}>{msg}</div>}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
               <button style={b("#e5e7eb", "#111827")} disabled={!!busy} onClick={onClose}>Άκυρο</button>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Card, Switch, toast } from "./ui";
 import PosDocs from "./PosDocs";
 import FloorPlan from "./FloorPlan";
+import PosFeatures from "./PosFeatures";
 
 // Back office POS: εκτυπωτές & δρομολόγηση ανά κατηγορία ή/και κωδικό είδους, έλεγχος ανοιχτών δελτίων.
 async function api(body) {
@@ -195,7 +196,7 @@ export default function PosSettings({ itemsView }) {
   }
   const inp = { width: "100%" };
 
-  const TABS = [["general", "⚙️ Γενικά & πάροχος"], ["docs", "📄 Παραστατικά"], ["printers", "🖨️ Εκτυπωτές"], ["ticket", "🧾 Δελτίο κουζίνας"], ["extras", "➕ Έξτρα"], ["floor", "🗺 Πλάνο τραπεζιών"], ...(itemsView ? [["items", "🍖 Είδη"]] : [])];
+  const TABS = [["general", "⚙️ Γενικά & πάροχος"], ["docs", "📄 Παραστατικά"], ["printers", "🖨️ Εκτυπωτές"], ["ticket", "🧾 Δελτίο κουζίνας"], ["extras", "➕ Έξτρα"], ["floor", "🗺 Πλάνο τραπεζιών"], ["features", "🎛 Λειτουργίες"], ...(itemsView ? [["items", "🍖 Είδη"]] : [])];
   const fiscal = d.pos.fiscal === "viva" ? "viva" : "wrapp";
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -353,6 +354,7 @@ export default function PosSettings({ itemsView }) {
 
       </>)}
       {tab === "floor" && <FloorPlan />}
+      {tab === "features" && <PosFeatures d={d} api={api} load={load} />}
       {tab === "items" && itemsView && <div style={{ marginTop: 4 }}>{itemsView()}</div>}
       {tab === "extras" && (<>
       <Card title="Έξτρα προϊόντων" sub="Ομάδες επιλογών (π.χ. Ψήσιμο, Σάλτσες +0,50€, Χωρίς…). Ο σερβιτόρος τις διαλέγει όταν προσθέτει το είδος και τυπώνονται στην κουζίνα."
