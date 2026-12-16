@@ -431,6 +431,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
         </div>
       </header>
       <PrintAlert p={f.print} />
+      <HealthBar f={f} user={user} />
       {RS.ui}
       {dp && (
         <div className="pos-kpw" onClick={() => setDp(false)}>
@@ -524,6 +525,19 @@ function ReadyWatch({ user }) {
           <small>πάτα για απόκρυψη</small>
         </button>
       ))}
+    </div>
+  );
+}
+
+function HealthBar({ f, user }) {
+  const [hide, setHide] = useState("");
+  if (!f || !can(user, "x")) return null;
+  const list = (f.health || []).filter((i) => i.level !== "low" && i.key !== "stuck" && i.key !== "perr");
+  const sig = list.map((i) => i.key).join(",");
+  if (!list.length || hide === sig) return null;
+  return (
+    <div className="hb-bar" onClick={() => setHide(sig)}>
+      🚨 {list.map((i) => <span key={i.key}>{i.text}</span>)}<small>πάτα για απόκρυψη</small>
     </div>
   );
 }
@@ -1943,6 +1957,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   return (
     <div className={"rg pane-" + pane}>
       <PrintAlert p={f && f.print} />
+      <HealthBar f={f} user={user} />
       {RS.ui}
       <div className="rg-left">
         <div className="rg-modes">
@@ -3035,6 +3050,7 @@ const CSS = `
 .pl-cap{border:1px solid var(--line);border-radius:10px;padding:8px}.pl-cap.on{border:2px solid #16a34a}
 .pl-cap-h{display:flex;gap:8px;align-items:center;font-size:13px}.pl-cap-h span{font-weight:900}.pos .pl-cap-h button{margin-left:auto;border:0;border-radius:8px;padding:6px 10px;background:#0369a1;color:#fff!important;font-weight:800!important;cursor:pointer}.pos .pl-cap-h button.x{margin-left:0;background:#64748b}
 .pl-cap pre{white-space:pre-wrap;font-size:11.5px;max-height:160px;overflow:auto;margin:6px 0 0;background:var(--bg);padding:6px;border-radius:8px}
+.hb-bar{display:grid;gap:3px;margin:8px 10px;padding:10px 12px;border-radius:12px;background:#7f1d1d;color:#fff;font-weight:800;font-size:13.5px;cursor:pointer}.hb-bar small{opacity:.7;font-weight:600}
 .dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
 .pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
 .pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}
