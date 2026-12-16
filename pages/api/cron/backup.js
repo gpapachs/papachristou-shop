@@ -16,7 +16,7 @@ export default async function handler(req, res) {
     const r = await makeBackup();
     // δοκιμή επαναφοράς του αρχείου που μόλις φτιάχτηκε → email αν αποτύχει
     let verify = null, VF = null;
-    try { const { loadFeatures } = await import("../../../lib/posFeatures"); VF = await loadFeatures(); } catch {}
+    try { const { loadFeatures } = await import("../../../lib/posFeaturesServer"); VF = await loadFeatures(); } catch {}
     if (!VF || VF.backup_verify) { try { verify = await verifyLatest(); } catch (e) { verify = { ok: false, problems: [e.message] }; } }
     if (verify && !verify.ok && cronOk && (!VF || VF.backup_verify_mail)) { try { const { sendMail, STAFF_EMAILS } = await import("../../../lib/mail"); await sendMail({ to: STAFF_EMAILS, subject: "⚠ Αντίγραφο ασφαλείας: ο έλεγχος επαναφοράς απέτυχε", html: "<ul>" + verify.problems.map((p) => "<li>" + String(p).replace(/</g, "&lt;") + "</li>").join("") + "</ul>" }); } catch {} }
     // + έλεγχος ΔΕΠΑ χωρίς απόδειξη/ακυρωτικό → email
