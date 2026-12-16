@@ -2610,7 +2610,7 @@ const CSS = `
 .rg-pay{min-height:64px;border:0;border-radius:16px;background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff!important;font-size:20px;font-weight:900!important;box-shadow:0 6px 16px rgba(37,99,235,.35);cursor:pointer}
 .rg-pay:disabled{background:#cbd5e1;color:#64748b!important;box-shadow:none}
 .rg-send.m{width:100%;min-height:64px;font-size:19px}.rg-send.m span{font-weight:800;opacity:.9}
-.pos-bar.rg-tact{position:relative}
+.pos-bar{z-index:20}
 .rg-tbar{display:grid;grid-template-columns:1fr 128px;gap:10px}
 .rg-send{display:flex;align-items:center;justify-content:center;gap:10px;min-height:68px;border:0;border-radius:16px;background:#16a34a;color:#fff;font-size:21px;font-weight:900;letter-spacing:.03em;box-shadow:0 6px 16px rgba(22,163,74,.35);cursor:pointer}
 .rg-send i{font-style:normal;background:#fff;color:#15803d;border-radius:999px;padding:2px 10px;font-size:15px}
