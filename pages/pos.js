@@ -448,7 +448,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
             {tables.map((t) => {
               const o = openBy.get(t.id);
               const stc = !o ? ["#ffffff", "#475569", "#111827"] : o.drafts ? ["#dbeafe", "#1d4ed8", "#1e3a8a"] : o.due > 0 ? ["#fde68a", "#b45309", "#78350f"] : ["#bbf7d0", "#15803d", "#14532d"];
-              return <TableShape key={t.id} t={{ ...t, x: t.x ?? 100, y: t.y ?? 100 }} fill={stc[0]} stroke={stc[1]} textColor={stc[2]} sw={o ? 3 : 2}
+              return <TableShape key={t.id} t={{ ...t, x: t.x ?? 100, y: t.y ?? 100 }} finish={o ? null : t.finish} fill={stc[0]} stroke={stc[1]} textColor={stc[2]} sw={o ? 3 : 2}
                 line2={o ? (o.lock ? "🔒 " + o.lock.name : eur(o.due) + " · " + mins(o.opened_at) + "′") : t.seats + " θ."} onClick={() => open(t)} />;
             })}
           </svg>

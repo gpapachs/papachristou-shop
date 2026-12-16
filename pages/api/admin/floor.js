@@ -20,8 +20,9 @@ export default async function handler(req, res) {
       if (e1 || e2) throw new Error((e1 || e2).message);
       const st = await getResSettings();
       const spare = new Set((st.spare_tables || []).map(Number));
+      const fin = st.table_finish || {};
       const floors = st.area_floors || {};
-      return res.json({ areas: (areas || []).map((a) => ({ ...a, floor: floors[a.id] || "plain" })), tables: (tables || []).map((t) => ({ ...t, spare: spare.has(t.id) })), capacity_manual: !!st.capacity_manual, max_covers: st.max_covers_per_slot || 0 });
+      return res.json({ areas: (areas || []).map((a) => ({ ...a, floor: floors[a.id] || "plain" })), tables: (tables || []).map((t) => ({ ...t, spare: spare.has(t.id), finish: fin[t.id] || "none" })), capacity_manual: !!st.capacity_manual, max_covers: st.max_covers_per_slot || 0 });
     }
     const b = req.body || {};
     const areas = Array.isArray(b.areas) ? b.areas : [];
@@ -53,6 +54,7 @@ export default async function handler(req, res) {
     // τραπέζια
     const keep = new Set();
     const spareIds = [];
+    const table_finish = {};
     let capSeats = 0;
     for (let i = 0; i < tables.length; i++) {
       const t = tables[i];
@@ -63,7 +65,9 @@ export default async function handler(req, res) {
       };
       if (t.id > 0) { const { error } = await s.from("res_tables").update(row).eq("id", t.id); if (error) throw new Error(error.message); keep.add(t.id); }
       else { const { data, error } = await s.from("res_tables").insert(row).select("id").single(); if (error) throw new Error(error.message); keep.add(data.id); t._id = data.id; }
-      if (t.spare) spareIds.push(t.id > 0 ? t.id : t._id);
+      const rid = t.id > 0 ? t.id : t._id;
+      if (t.finish && t.finish !== "none") table_finish[rid] = String(t.finish).slice(0, 12);
+      if (t.spare) spareIds.push(rid);
       else if (row.active) capSeats += row.seats;
     }
     // τραπέζια που αφαιρέθηκαν: ανοιχτό τραπέζι → απαγορεύεται· με ιστορικό κρατήσεων → απενεργοποίηση· αλλιώς διαγραφή
@@ -84,7 +88,7 @@ export default async function handler(req, res) {
     const st = await getResSettings();
     const area_floors = {};
     for (const a of areas) if (a.floor && a.floor !== "plain") area_floors[idMap[a.id]] = String(a.floor).slice(0, 20);
-    const patch = { spare_tables: spareIds, area_floors };
+    const patch = { spare_tables: spareIds, area_floors, table_finish };
     if (!st.capacity_manual && capSeats > 0) patch.max_covers_per_slot = capSeats;
     await patchResSettings(patch);
     if (!st.capacity_manual) notes.push(`χωρητικότητα κρατήσεων: ${capSeats} άτομα`);

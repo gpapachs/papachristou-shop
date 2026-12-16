@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Card, toast } from "./ui";
-import { TableShape, DecorShape, FloorBase, TABLE_PRESETS, DECOR, SHAPES, ZONE_COLORS, FLOORS } from "../../lib/floorDraw";
+import { TableShape, DecorShape, FloorBase, TABLE_PRESETS, DECOR, SHAPES, ZONE_COLORS, FLOORS, FINISHES } from "../../lib/floorDraw";
 
 // Σχεδιαστής πλάνου τραπεζιών: χώροι, τραπέζια (σχήματα/θέσεις), διακοσμητικά. Κοινό με Κρατήσεις & POS.
 const SNAP = 10;
@@ -66,7 +66,7 @@ export default function FloorPlan() {
   }
   function addTable(p) {
     const pos = freeSpot(p.w, p.h);
-    const t = { id: tmp.current--, name: nextName(), area_id: area.id, seats: p.seats, active: true, sort: 999, x: pos.x, y: pos.y, w: p.w, h: p.h, shape: p.shape, rot: 0 };
+    const t = { id: tmp.current--, name: nextName(), area_id: area.id, seats: p.seats, active: true, sort: 999, x: pos.x, y: pos.y, w: p.w, h: p.h, shape: p.shape, rot: 0, finish: p.finish || "none" };
     upd((n) => n.tables.push(t)); setSel("t:" + t.id);
   }
   function addDecor(k) {
@@ -164,7 +164,7 @@ export default function FloorPlan() {
           <b style={{ color: "#15803d", fontSize: 13.5 }}>🪑 Τραπέζια</b>
           {TABLE_PRESETS.map((p) => (
             <button key={p.key} style={pal} onClick={() => addTable(p)}>
-              <svg width="34" height="26" viewBox={`${-p.w / 2 - 14} ${-p.h / 2 - 14} ${p.w + 28} ${p.h + 28}`}><TableShape t={{ ...p, x: 0, y: 0, name: "" }} line1="" /></svg>{p.label}
+              <svg width="34" height="26" viewBox={`${-p.w / 2 - 14} ${-p.h / 2 - 14} ${p.w + 28} ${p.h + 28}`}><TableShape t={{ ...p, id: "pal_" + p.key, x: 0, y: 0, name: "" }} finish={p.finish} line1="" /></svg>{p.label}
             </button>
           ))}
           <b style={{ color: "#7c3aed", fontSize: 13.5, marginTop: 6 }}>🧱 Χώρος</b>
@@ -184,7 +184,7 @@ export default function FloorPlan() {
               <DecorShape key={d.id} d={d} selected={sel === "d:" + d.id} onPointerDown={(e) => startDrag(e, "d:" + d.id, "move")} />
             ))}
             {aTables.map((t) => (
-              <TableShape key={t.id} t={t} selected={sel === "t:" + t.id} fill={t.active === false ? "#e5e7eb" : t.spare ? "#f1f5f9" : "#ffffff"} stroke={t.spare ? "#94a3b8" : undefined} line2={t.active === false ? "ανενεργό" : t.spare ? "εφεδρ. " + t.seats + "θ." : t.seats + " θ."} onPointerDown={(e) => startDrag(e, "t:" + t.id, "move")} />
+              <TableShape key={t.id} t={t} finish={t.active === false ? null : t.finish} selected={sel === "t:" + t.id} fill={t.active === false ? "#e5e7eb" : t.spare ? "#f1f5f9" : "#ffffff"} stroke={t.spare ? "#94a3b8" : undefined} line2={t.active === false ? "ανενεργό" : t.spare ? "εφεδρ. " + t.seats + "θ." : t.seats + " θ."} onPointerDown={(e) => startDrag(e, "t:" + t.id, "move")} />
             ))}
             {o && (() => { const w = o.w, h = DECOR[o.type] && DECOR[o.type].square ? o.w : o.h; const a = ((+o.rot || 0) * Math.PI) / 180; const hx = o.x + (w / 2) * Math.cos(a) - (h / 2) * Math.sin(a), hy = o.y + (w / 2) * Math.sin(a) + (h / 2) * Math.cos(a);
               return <circle cx={hx} cy={hy} r={10} fill="#2563eb" stroke="#fff" strokeWidth={3} style={{ cursor: "nwse-resize" }} onPointerDown={(e) => startDrag(e, sel, "size")} />; })()}
@@ -237,6 +237,15 @@ export default function FloorPlan() {
               <label style={{ fontSize: 12.5, fontWeight: 700 }}>Πλάτος<input style={inp} type="number" step={10} value={o.w} onChange={(e) => updSel({ w: Math.max(24, +e.target.value || 80) })} /></label>
               <label style={{ fontSize: 12.5, fontWeight: 700 }}>Μήκος<input style={inp} type="number" step={10} value={o.h} onChange={(e) => updSel({ h: Math.max(24, +e.target.value || 80) })} /></label>
             </div>
+            <div style={{ fontSize: 12.5, fontWeight: 700 }}>Σχέδιο / χρώμα</div>
+            <div style={{ display: "flex", gap: 5, flexWrap: "wrap" }}>
+              {FINISHES.map(([k, l]) => (
+                <button key={k} title={l} onClick={() => updSel({ finish: k })} style={{ padding: 0, width: 34, height: 34, borderRadius: 8, border: (o.finish || "none") === k ? "3px solid #2563eb" : "1px solid #cbd5e1", background: "#fff", cursor: "pointer" }}>
+                  <svg width="28" height="28" viewBox="-20 -20 40 40"><TableShape t={{ id: "sw_" + k, x: 0, y: 0, w: 34, h: 34, shape: k === "barrel" ? "round" : "rect", seats: 0, finish: k, name: "" }} finish={k} line1="" sw={1} /></svg>
+                </button>
+              ))}
+            </div>
+            <div style={{ fontSize: 11.5, color: "#6b7280", marginTop: -4 }}>{(FINISHES.find(([k]) => k === (o.finish || "none")) || [])[1]}</div>
             <label style={{ fontSize: 12.5, fontWeight: 700 }}>Χώρος
               <select style={inp} value={o.area_id} onChange={(e) => { const id = +e.target.value; updSel({ area_id: id }); setCur(id); }}>{st.areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
             </label>
