@@ -1814,9 +1814,11 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                     <div className="pl-items">{(t.items || []).map((x) => `${x.qty}× ${x.name}${x.extras && x.extras.length ? " (" + x.extras.join(", ") + ")" : ""}`).join(" · ") || "χωρίς είδη"}</div>
                   </div>
                   <b className="pl-tot">{eur(t.total + (t.dsum || 0))}</b>
-                  <div className="pl-acts">
+                  <div className="pl-acts park">
                     <button className="pos-btn pl-restore" disabled={busy} onClick={() => { setPendList(false); pick(t.id, "take"); }}>↩ Επαναφορά</button>
                     <button className="pos-btn pl-print" disabled={busy || !(t.items || []).length} onClick={async () => { try { await api("bill", { ticket_id: t.id, parked: true }); say("Τυπώνεται 🖨"); } catch (e) { onErr(e); } }}>Εκτύπωση</button>
+                  </div>
+                  <div className="pl-pays" style={{ gridTemplateColumns: `repeat(${PAY_OPTS.length},1fr)` }}>
                     {PAY_OPTS.map(([k, l]) => <button key={k} className={"pos-btn pay-" + k} disabled={busy || !(t.items || []).length} onClick={() => setPayConf({ t, payment: k })}>{l}</button>)}
                   </div>
                 </div>
@@ -2040,6 +2042,9 @@ const CSS = `
 .tlock{display:block;font-size:11.5px;font-weight:800;color:#b45309;margin-top:2px}
 .lockbar{position:sticky;top:0;z-index:30;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:8px 12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .lockbar button{margin-left:auto;border:0;background:#78350f;color:#fff;border-radius:8px;padding:6px 12px;font-weight:800}
+.pl-acts.park{grid-template-columns:1fr 1fr !important}
+.pl-pays{grid-column:1/-1;display:grid;gap:8px;margin-top:8px}
+.pl-pays .pos-btn{padding:20px 6px;font-size:18px;font-weight:900;color:#fff;border-radius:14px}
 .pos-btn.pl-restore{background:#f59e0b !important;color:#1f2937 !important;font-weight:800;border:0}
 .pos-btn.pl-print{background:#1f2937 !important;color:#fff !important;font-weight:800;border:0}
 .pos-topacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
