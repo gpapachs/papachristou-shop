@@ -7,6 +7,7 @@ const day = (iso) => (iso ? new Date(iso).toLocaleDateString("el-GR", { timeZone
 const inp = { padding: "8px 10px", borderRadius: 9, border: "1px solid #cbd5e1", fontSize: 14, width: "100%", boxSizing: "border-box", background: "#fff", color: "#111827" };
 const cbox = (c, bg) => ({ background: bg || "#fff", border: "1px solid #e5e7eb", borderTop: `5px solid ${c}`, borderRadius: 12, padding: 14 });
 const H = ({ c, children }) => <div style={{ fontWeight: 900, color: c, marginBottom: 8, fontSize: 15 }}>{children}</div>;
+const L = ({ t, children }) => <label style={{ display: "grid", gap: 4, fontSize: 12.5, fontWeight: 700, color: "#475569" }}>{t}{children}</label>;
 const ST = { new: ["Νέα", "#b45309"], accepted: ["Σε ετοιμασία", "#1d4ed8"], ready: ["Έτοιμη", "#0f766e"], out: ["Στον δρόμο", "#7c3aed"], done: ["Ολοκληρώθηκε", "#15803d"], cancelled: ["Ακυρώθηκε", "#b91c1c"] };
 
 export default function Customers() {
@@ -76,7 +77,6 @@ function CustomerDialog({ data, onClose, onSaved, onErased }) {
     if (r.ok) { toast("✓ Τα στοιχεία του πελάτη διαγράφηκαν"); onErased(); } else toast("Απέτυχε", "bad");
   }
   const close = () => { if (!dirty || window.confirm("Υπάρχουν αλλαγές που δεν αποθηκεύτηκαν. Κλείσιμο;")) onClose(); };
-  const L = ({ t, children }) => <label style={{ display: "grid", gap: 4, fontSize: 12.5, fontWeight: 700, color: "#475569" }}>{t}{children}</label>;
 
   return (
     <div onClick={close} style={{ position: "fixed", inset: 0, background: "rgba(17,24,39,.55)", zIndex: 90, display: "grid", placeItems: "center", padding: 12 }}>
