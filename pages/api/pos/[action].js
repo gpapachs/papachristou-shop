@@ -78,7 +78,7 @@ export default async function handler(req, res) {
       case "clear": await POS.clearDrafts(CID(b.ticket_id)); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "draft": await POS.updateDraft(CID(b.ticket_id), String(b.line_id), { qty: b.qty != null ? Number(b.qty) : undefined, notes: b.notes }); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "send": { const r = await POS.sendRound(CID(b.ticket_id), who); return res.json(b.view ? { ...r, view: await POS.ticketView(CID(b.ticket_id)) } : r); }
-      case "cancel": await POS.cancelQty(CID(b.ticket_id), String(b.line_id), Number(b.qty) || 1, b.reason, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
+      case "cancel": await POS.cancelQty(CID(b.ticket_id), String(b.line_id), Number(b.qty) || 1, b.reason, who); if (await POS.closeIfEmpty(CID(b.ticket_id), who)) return res.json({ closed: true }); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "pay": { const r = await POS.pay(CID(b.ticket_id), { sel: b.sel, all: !!b.all, payment: PAYS.includes(b.payment) ? b.payment : "cash", invoice: b.invoice || null }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(CID(b.ticket_id)) }); }
       case "checkout": { const r = await POS.checkout(CID(b.ticket_id), { service: b.service === "hand" ? "ΣΤΟ ΧΕΡΙ" : b.service === "pack" ? "ΠΑΚΕΤΟ" : null, payment: PAYS.includes(b.payment) ? b.payment : "cash", invoice: b.invoice || null }, who); return res.json({ ...r, view: r.closed ? null : await POS.ticketView(CID(b.ticket_id)) }); }
       case "deliveryman": return res.json(await POS.sendDeliveryman(CID(b.ticket_id), who));
@@ -106,7 +106,7 @@ export default async function handler(req, res) {
       case "receipts": return res.json({ list: await POS.recentReceipts() });
       case "void": await POS.voidTicket(CID(b.ticket_id), who); return res.json({ ok: true });
       case "move": return res.json(await POS.moveTable(CID(b.ticket_id), Number(b.table_id), who, b.sel && typeof b.sel === "object" ? b.sel : null));
-      case "cancel-round": await POS.cancelRound(CID(b.ticket_id), Number(b.round_id), b.reason, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
+      case "cancel-round": await POS.cancelRound(CID(b.ticket_id), Number(b.round_id), b.reason, who); if (await POS.closeIfEmpty(CID(b.ticket_id), who)) return res.json({ closed: true }); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "void-table": await POS.voidTableOrder(CID(b.ticket_id), b.reason, who); return res.json({ ok: true });
       case "close": await POS.closeTicket(CID(b.ticket_id), who); return res.json({ ok: true });
       case "open-notes": if (who.role !== "admin") return res.status(403).json({ error: "Μόνο διαχειριστές." }); return res.json({ notes: await POS.openNotes() });

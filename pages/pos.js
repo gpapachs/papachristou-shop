@@ -652,8 +652,11 @@ function TableTools({ id, user, start = "move", onClose, onChanged, onMoved, onV
               <div className="tt-acts">
                 <button className="pos-btn x-cancel" onClick={() => setCx(null)}>Πίσω</button>
                 <button className="pos-btn big danger" disabled={busy || !reason.trim()} onClick={() => run(async () => {
-                  if (cx.kind === "line") { const nv = await api("cancel", { ticket_id: id, line_id: cx.line.id, qty: cx.qty, reason }); setV(nv); onChanged && onChanged(nv); say("Ακυρώθηκε ✓"); }
-                  else if (cx.kind === "round") { const nv = await api("cancel-round", { ticket_id: id, round_id: cx.round.id, reason }); setV(nv); onChanged && onChanged(nv); say("Ακυρώθηκε το ΔΕΠΑ ✓"); }
+                  if (cx.kind === "line" || cx.kind === "round") {
+                    const nv = cx.kind === "line" ? await api("cancel", { ticket_id: id, line_id: cx.line.id, qty: cx.qty, reason }) : await api("cancel-round", { ticket_id: id, round_id: cx.round.id, reason });
+                    if (nv.closed) { say(`Ακυρώθηκε · το ${me.table_name} άδειασε και έκλεισε ✓`); onVoided && onVoided(); return; }
+                    setV(nv); onChanged && onChanged(nv); say(cx.kind === "line" ? "Ακυρώθηκε ✓" : "Ακυρώθηκε το ΔΕΠΑ ✓");
+                  }
                   else { await api("void-table", { ticket_id: id, reason }); say(`Ακυρώθηκε το ${me.table_name} ✓`); onVoided && onVoided(); return; }
                   setCx(null);
                 })}>{busy ? "…" : "✕ ΑΚΥΡΩΣΗ"}</button>
@@ -1063,7 +1066,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
             <div className="pos-chips">{REASONS.map((r) => <button key={r} className={sheet.reason === r ? "on" : ""} onClick={() => setSheet({ ...sheet, reason: r })}>{r}</button>)}</div>
             <input className="dnote" placeholder="ή γράψε λόγο…" value={REASONS.includes(sheet.reason) ? "" : sheet.reason} onChange={(e) => setSheet({ ...sheet, reason: e.target.value })} />
             <div className="pos-hint">Το δελτίο του γύρου ακυρώνεται και ξαναβγαίνει με τα υπόλοιπα. Στην κουζίνα τυπώνεται μόνο η ακύρωση.</div>
-            <button className="pos-btn big danger" disabled={busy || !sheet.reason.trim()} onClick={() => run(async () => { setV(await api("cancel", { ticket_id: id, line_id: l.id, qty: sheet.qty, reason: sheet.reason })); setSheet(null); say("Ακυρώθηκε"); })}>
+            <button className="pos-btn big danger" disabled={busy || !sheet.reason.trim()} onClick={() => run(async () => { const nv = await api("cancel", { ticket_id: id, line_id: l.id, qty: sheet.qty, reason: sheet.reason }); setSheet(null); if (nv.closed) { say("Ακυρώθηκε · το τραπέζι έκλεισε"); onBack(); return; } setV(nv); say("Ακυρώθηκε"); })}>
               {busy ? "…" : `Ακύρωση ${sheet.qty} τμχ`}
             </button>
           </Sheet>
