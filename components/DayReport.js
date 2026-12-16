@@ -87,14 +87,14 @@ export default function DayReport({ call, compact, canZ = true }) {
 
       <OpenBox d={d} box={cbox("#b45309", "#fffdf7")} />
 
-      {d.waiters.length > 0 && <Table title="👤 Ανά χρήστη (ταμείο)" c="#7c3aed" bg="#faf7ff" rows={d.waiters.map((w) => ({ key: "u_" + w.name, label: w.name, n: w.n, cents: w.cents }))} />}
+      <WaiterCash d={d} call={call} reload={load} box={cbox("#7c3aed", "#faf7ff")} />
 
       {d.reports.length > 0 && (
         <div style={cbox("#111827")}>
           <div style={{ fontWeight: 900, marginBottom: 8, fontSize: 15 }}>🔒 Προηγούμενα Ζ</div>
           {d.reports.map((r) => (
             <div key={r.n} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "6px 0", borderTop: "1px solid #f0f0f0", fontSize: 14, flexWrap: "wrap" }}>
-              <span><b>Ζ #{r.n}</b> · {tm(r.from)} → {tm(r.to)} · {r.count} αποδ.</span>
+              <span><b>Ζ #{r.n}</b> · {tm(r.from)} → {tm(r.to)} · {r.count} αποδ.{r.diff != null && <span style={{ color: r.diff ? "#b45309" : "#15803d", fontWeight: 700 }}> · συρτάρι {r.diff ? (r.diff > 0 ? "+" : "") + eur(r.diff) : "✓"}</span>}</span>
               <span style={{ display: "flex", gap: 8, alignItems: "center" }}><b>{eur(r.net)}</b><button style={{ ...btn(false), padding: "5px 10px", fontSize: 13 }} disabled={!!busy} onClick={() => run("rp" + r.n, () => call("reprint", { n: r.n }))}>🖨</button></span>
             </div>
           ))}
@@ -111,6 +111,7 @@ function ZDialog({ d, call, onClose, reload }) {
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [done, setDone] = useState(null);
+  const [counted, setCounted] = useState("");
   const tables = d.open.filter((o) => o.depa);
   const others = d.open.filter((o) => !o.depa);
   async function settle(o, mode) {
@@ -122,7 +123,9 @@ function ZDialog({ d, call, onClose, reload }) {
   }
   async function closeZ() {
     setBusy("z"); setMsg("");
-    try { const r = await call("z"); setDone(r.n); await reload(); } catch (e) { setMsg(e.message); }
+    const c = counted.trim() === "" ? null : Math.round(parseFloat(counted.replace(",", ".")) * 100);
+    if (c != null && !(c >= 0)) { setMsg("Το ποσό καταμέτρησης δεν είναι σωστό."); setBusy(""); return; }
+    try { const r = await call("z", { counted: c }); setDone({ n: r.n, diff: r.diff }); await reload(); } catch (e) { setMsg(e.message); }
     setBusy("");
   }
   const b = (bg, fg = "#fff") => ({ padding: "9px 12px", borderRadius: 9, border: 0, background: bg, color: fg, fontWeight: 800, cursor: "pointer", fontSize: 14 });
@@ -132,7 +135,8 @@ function ZDialog({ d, call, onClose, reload }) {
         <div style={{ fontSize: 20, fontWeight: 900 }}>🔒 Ζ — Κλείσιμο ημέρας</div>
         {done ? (
           <>
-            <div style={{ fontSize: 17, color: "#15803d", fontWeight: 800 }}>✓ Το Ζ #{done} έκλεισε και στάλθηκε για εκτύπωση.</div>
+            <div style={{ fontSize: 17, color: "#15803d", fontWeight: 800 }}>✓ Το Ζ #{done.n} έκλεισε και στάλθηκε για εκτύπωση.</div>
+            {done.diff != null && <div style={{ fontSize: 16, fontWeight: 800, color: done.diff === 0 ? "#15803d" : "#b45309" }}>Συρτάρι: {done.diff === 0 ? "ακριβώς ✓" : `διαφορά ${done.diff > 0 ? "+" : ""}${eur(done.diff)}`}</div>}
             <button style={b("#1f2937")} onClick={onClose}>Κλείσιμο</button>
           </>
         ) : (
@@ -154,6 +158,17 @@ function ZDialog({ d, call, onClose, reload }) {
               </div>
             ) : <div style={{ color: "#15803d", fontWeight: 800 }}>✓ Κανένα ανοιχτό ΔΕΠΑ</div>}
             {others.length > 0 && <div style={{ fontSize: 13.5, color: "#6b7280" }}>Ανοιχτά χωρίς ΔΕΠΑ (πακέτα / πρόχειρα): {others.map((o) => `${o.label} ${eur(o.due)}`).join(" · ")} — μεταφέρονται στην επόμενη ημέρα.</div>}
+            <div style={{ border: "2px solid #15803d", background: "#f0fdf4", borderRadius: 12, padding: 12, display: "grid", gap: 6 }}>
+              <div style={{ fontWeight: 900, color: "#15803d" }}>💶 Καταμέτρηση συρταριού</div>
+              <div style={{ fontSize: 14 }}>Αναμενόμενα μετρητά: <b>{eur((d.drawer || {}).expected)}</b> <span style={{ color: "#6b7280", fontSize: 12.5 }}>(πωλήσεις {eur((d.drawer || {}).cash_sales)} − πιστωτικά {eur((d.drawer || {}).cash_credits)})</span></div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span>Μέτρησα:</span>
+                <input inputMode="decimal" placeholder="π.χ. 512,40" value={counted} onChange={(e) => setCounted(e.target.value)} style={{ width: 130, padding: "8px 10px", borderRadius: 9, border: "1px solid #86efac", fontSize: 16, fontWeight: 800 }} />
+                <span>€</span>
+                {counted.trim() !== "" && !isNaN(parseFloat(counted.replace(",", "."))) && (() => { const df = Math.round(parseFloat(counted.replace(",", ".")) * 100) - ((d.drawer || {}).expected || 0); return <b style={{ color: df === 0 ? "#15803d" : "#b45309" }}>{df === 0 ? "ακριβώς ✓" : `διαφορά ${df > 0 ? "+" : ""}${eur(df)}`}</b>; })()}
+              </div>
+              <div style={{ fontSize: 12, color: "#6b7280" }}>Προαιρετικό — αν το συμπληρώσεις, τυπώνεται στο Ζ με τη διαφορά.</div>
+            </div>
             {msg && <div style={{ color: "#991b1b", fontWeight: 700 }}>{msg}</div>}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
               <button style={b("#e5e7eb", "#111827")} disabled={!!busy} onClick={onClose}>Άκυρο</button>
@@ -162,6 +177,62 @@ function ZDialog({ d, call, onClose, reload }) {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+// Ταμείο σερβιτόρου: εισπράξεις ανά χρήστη/τρόπο, παραδόσεις, υπόλοιπο που χρωστά + μετρητά συρταριού
+function WaiterCash({ d, call, reload, box }) {
+  const [open, setOpen] = useState(null), [val, setVal] = useState(""), [busy, setBusy] = useState(false), [msg, setMsg] = useState("");
+  const cell = { textAlign: "right", fontVariantNumeric: "tabular-nums", padding: "6px 6px", whiteSpace: "nowrap" };
+  async function give(w) {
+    const c = Math.round(parseFloat(String(val).replace(",", ".")) * 100);
+    if (!(c >= 0)) { setMsg("Γράψε το ποσό (π.χ. 245,50)."); return; }
+    setBusy(true); setMsg("");
+    try { const r = await call("handover", { waiter: w.name, counted: c }); setMsg(`✓ ${w.name}: παρέδωσε ${eur(c)}${r.diff ? ` · διαφορά ${r.diff > 0 ? "+" : ""}${eur(r.diff)}` : " · ακριβώς"}`); setOpen(null); setVal(""); await reload(); } catch (e) { setMsg(e.message); }
+    setBusy(false);
+  }
+  const dr = d.drawer || { expected: 0, cash_sales: 0, cash_credits: 0 };
+  return (
+    <div style={box}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap", marginBottom: 8 }}>
+        <div style={{ fontWeight: 900, color: "#7c3aed", fontSize: 15, flex: 1 }}>👤 Ταμείο ανά χρήστη</div>
+        <div style={{ fontSize: 13.5, color: "#15803d", fontWeight: 800 }}>💶 Μετρητά στο συρτάρι (αναμενόμενα): {eur(dr.expected)}</div>
+      </div>
+      {!d.waiters.length ? <div style={{ color: "#6b7280", fontSize: 14 }}>Καμία είσπραξη ακόμα.</div> : (
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <thead><tr style={{ color: "#6b7280", fontSize: 12.5, textAlign: "right" }}><th style={{ textAlign: "left", padding: 6 }}>Χρήστης</th><th style={cell}>Σύνολο</th><th style={{ ...cell, color: "#15803d" }}>Μετρητά</th><th style={{ ...cell, color: "#1d4ed8" }}>Κάρτα</th><th style={cell}>Παρέδωσε</th><th style={{ ...cell, color: "#b45309" }}>Υπόλοιπο</th><th /></tr></thead>
+            <tbody>
+              {d.waiters.map((w) => (
+                <tr key={w.name} style={{ borderTop: "1px solid #ede9fe" }}>
+                  <td style={{ padding: 6, fontWeight: 800 }}>{w.name} <span style={{ color: "#6b7280", fontWeight: 500, fontSize: 12 }}>· {w.n}</span></td>
+                  <td style={cell}>{eur(w.cents)}</td>
+                  <td style={{ ...cell, color: "#15803d", fontWeight: 800 }}>{eur(w.cash_net)}{w.cr_cash ? <div style={{ fontSize: 11, color: "#b91c1c", fontWeight: 600 }}>−{eur(w.cr_cash)} πιστ.</div> : null}</td>
+                  <td style={{ ...cell, color: "#1d4ed8" }}>{eur(w.card + (w.iris || 0))}</td>
+                  <td style={cell}>{w.handed ? eur(w.handed) : "—"}</td>
+                  <td style={{ ...cell, color: w.owed ? "#b45309" : "#15803d", fontWeight: 900 }}>{eur(w.owed)}</td>
+                  <td style={{ padding: 6, textAlign: "right" }}>
+                    {open === w.name ? (
+                      <span style={{ display: "inline-flex", gap: 4 }}>
+                        <input autoFocus inputMode="decimal" placeholder={(w.owed / 100).toFixed(2).replace(".", ",")} value={val} onChange={(e) => setVal(e.target.value)} style={{ width: 86, padding: "6px 8px", borderRadius: 8, border: "1px solid #c4b5fd", fontSize: 14 }} />
+                        <button disabled={busy} onClick={() => give(w)} style={{ padding: "6px 10px", borderRadius: 8, border: 0, background: "#7c3aed", color: "#fff", fontWeight: 800 }}>✓</button>
+                        <button onClick={() => { setOpen(null); setVal(""); }} style={{ padding: "6px 8px", borderRadius: 8, border: "1px solid #ddd", background: "#fff" }}>✕</button>
+                      </span>
+                    ) : <button onClick={() => { setOpen(w.name); setVal(""); setMsg(""); }} style={{ padding: "6px 10px", borderRadius: 8, border: "1px solid #c4b5fd", background: "#fff", color: "#6d28d9", fontWeight: 800, cursor: "pointer" }}>💶 Παράδοση</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {msg && <div style={{ marginTop: 8, fontWeight: 800, color: msg.startsWith("✓") ? "#15803d" : "#991b1b" }}>{msg}</div>}
+      {(d.handovers || []).length > 0 && (
+        <div style={{ marginTop: 10, fontSize: 13, color: "#4b5563" }}>
+          <b>Παραδόσεις:</b> {d.handovers.map((h) => `${tm(h.at).split(" ").slice(-1)[0]} ${h.waiter} ${eur(h.counted)}${h.diff ? ` (${h.diff > 0 ? "+" : ""}${eur(h.diff)})` : ""}`).join(" · ")}
+        </div>
+      )}
     </div>
   );
 }
@@ -233,7 +304,8 @@ function XDialog({ d, call, onClose, reload }) {
           </div>
           {d.waiters.length > 0 && <div style={cbox("#7c3aed", "#faf7ff")}>
             <H c="#7c3aed">👤 Ανά χρήστη</H>
-            {d.waiters.map((w) => <R key={w.name} l={w.name + ` (${w.n})`} v={eur(w.cents)} />)}
+            {d.waiters.map((w) => <R key={w.name} l={<span>{w.name} ({w.n}) <span style={{ fontSize: 12, color: "#15803d" }}>μετρ. {eur(w.cash_net)}</span>{w.owed !== w.cash_net && <span style={{ fontSize: 12, color: "#b45309" }}> · υπόλ. {eur(w.owed)}</span>}</span>} v={eur(w.cents)} />)}
+            <R l="💶 Συρτάρι (αναμενόμενα)" v={eur((d.drawer || {}).expected)} b />
           </div>}
         </div>
         <OpenBox d={d} box={cbox("#b45309", "#fffdf7")} />

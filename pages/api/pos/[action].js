@@ -92,7 +92,8 @@ export default async function handler(req, res) {
       case "reprint": return res.json(await POS.reprintOrder(CID(b.ticket_id), b.printer_id || null, who, b.mode === "summary" ? "summary" : null));
       case "bill": return res.json(await POS.printBill(CID(b.ticket_id), who, { parked: !!b.parked }));
       case "day-x": return res.json(await DAY.printX(who));
-      case "day-z": return res.json(await DAY.closeZ(who, { force: !!b.force }));
+      case "day-z": return res.json(await DAY.closeZ(who, { force: !!b.force, counted: b.counted }));
+      case "day-handover": return res.json(await DAY.handover(String(b.waiter || ""), b.counted, who));
       case "day-reprint": return res.json(await DAY.reprintZ(b.n, who));
       case "day-settle": return res.json(await DAY.settleOpen(String(b.cart_id || ""), b.mode, who, b.reason));
       case "cancel-order": return res.json(await POS.cancelCounterOrder(Number(b.ticket_id), b.reason, who));
