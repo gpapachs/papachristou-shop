@@ -555,6 +555,7 @@ function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before }) 
   for (const g of gs) init[g.id] = g.options.filter((o) => (line.extras || []).some((e) => e.group === g.name && e.name === o.name)).map((o) => o.id);
   const [sel, setSel] = useState(init);
   const [price, setPrice] = useState(null); // null = αυτόματη
+  const [why, setWhy] = useState(line.disc_reason || "");
   const [busy, setBusy] = useState(false);
   const canPrice = can(user, "price");
   const changedX = JSON.stringify(sel) !== JSON.stringify(init);
@@ -562,7 +563,9 @@ function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before }) 
   const shown = changedX ? auto : line.price_cents;
   const missing = gs.filter((g) => g.required && !(sel[g.id] || []).length);
   const pc = price == null ? null : Math.round(parseFloat(String(price).replace(",", ".")) * 100);
-  const priceOk = price == null || (pc >= 0 && pc <= 100000);
+  const base = line.orig_cents != null ? line.orig_cents : (changedX ? auto : line.price_cents);
+  const priceOk = price == null || (pc >= 0 && pc <= 100000 && (pc >= base || why.trim()));
+  const setPct = (p) => setPrice(((Math.round(base * (100 - p) / 100)) / 100).toFixed(2).replace(".", ","));
   const toggle = (g, o) => { const cur = sel[g.id] || []; setSel({ ...sel, [g.id]: cur.includes(o.id) ? cur.filter((x) => x !== o.id) : g.multi ? [...cur, o.id] : [o.id] }); };
   async function save() {
     setBusy(true);
@@ -570,7 +573,7 @@ function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before }) 
       if (before) await before();
       const body = { ticket_id: id, line_id: line.id };
       if (changedX) body.extras = Object.entries(sel).flatMap(([group, ids]) => ids.map((option) => ({ group, option })));
-      if (price != null) body.price_cents = pc;
+      if (price != null) { body.price_cents = pc; body.reason = why; }
       if (!body.extras && body.price_cents == null) { onClose(); return; }
       onSaved(await api("draft", body));
     } catch (e) { onErr(e); }
@@ -597,7 +600,17 @@ function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before }) 
               <span>€</span>
               {line.orig_cents != null && <button onClick={() => setPrice((line.orig_cents / 100).toFixed(2).replace(".", ","))}>↺ Αρχική</button>}
             </div>
-            {!priceOk && <div className="tt-warn">Γράψε έγκυρη τιμή (π.χ. 8,50).</div>}
+            <div className="le-disc">
+              {[10, 20, 50].map((p) => <button key={p} onClick={() => setPct(p)}>−{p}%</button>)}
+              <button className="treat" onClick={() => { setPrice("0,00"); if (!why) setWhy("Κέρασμα"); }}>🎁 Κέρασμα</button>
+            </div>
+            {price != null && pc < base && (
+              <>
+                <div className="tt-reasons">{["Κέρασμα", "Τακτικός πελάτης", "Παράπονο / καθυστέρηση", "Προσωπικό"].map((x) => <button key={x} className={why === x ? "on" : ""} onClick={() => setWhy(x)}>{x}</button>)}</div>
+                <input className="tt-in" placeholder="Λόγος έκπτωσης / κεράσματος…" value={why} onChange={(e) => setWhy(e.target.value)} />
+              </>
+            )}
+            {!priceOk && <div className="tt-warn">{pc < base && !why.trim() ? "Γράψε λόγο για την έκπτωση / το κέρασμα." : "Γράψε έγκυρη τιμή (π.χ. 8,50)."}</div>}
           </div>
         )}
         <div className="dr-acts" style={{ marginTop: 14 }}>
@@ -2772,6 +2785,7 @@ const CSS = `
 .le-nm{cursor:pointer}.le-tag{font-size:11.5px;font-weight:800;color:#2563eb;margin-left:4px}
 .le-price{margin-top:6px;padding:10px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0}.le-price small{color:#64748b}
 .le-row{display:flex;align-items:center;gap:8px;margin-top:6px}.le-row input{width:120px;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font-size:18px;font-weight:800}
+.le-disc{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.le-disc button{border:1px solid #fcd34d;background:#fffbeb;color:#92400e;border-radius:10px;padding:7px 12px;font-weight:900;cursor:pointer}.le-disc button.treat{border-color:#f9a8d4;background:#fdf2f8;color:#9d174d}
 .le-row button{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:8px 10px;font-weight:800;cursor:pointer;color:#111827}
 .pay-warn{background:#fff7ed;border:2px solid #fb923c;border-radius:14px;padding:10px 12px;margin-bottom:10px;color:#7c2d12;display:grid;gap:3px;font-size:14px}.pay-warn b{font-size:15.5px}.pay-warn span{font-weight:700}
 .pay-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
