@@ -1,0 +1,284 @@
+import Head from "next/head";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+// KDS — οθόνη κουζίνας. Δείχνει κάθε αποστολή του POS (τραπέζια, πακέτο, delivery) ως κάρτα,
+// με χρόνο αναμονής, είδη ανά κατηγορία/πόστο, «έγινε» ανά τεμάχιο και «ΕΤΟΙΜΟ» για όλη την κάρτα.
+// Ακυρώσεις εμφανίζονται ως κόκκινες κάρτες. Ό,τι σημειώνεται εδώ μένει στο KDS — δεν αγγίζει παραγγελίες ή παραστατικά.
+
+const WARN = 10, LATE = 20; // λεπτά
+const CH = { table: ["🍽", "Τραπέζι"], take: ["🛍", "Πακέτο"], deliv: ["🛵", "Delivery"] };
+const chanOf = (e) => (e.chan === "table" ? "table" : e.customer && e.customer.type === "delivery" ? "deliv" : e.chan === "deliv" ? "deliv" : e.chan ? "take" : "table");
+const minsSince = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+const hhmm = (iso) => new Date(iso).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Athens" });
+let DEV = "";
+const devId = () => { if (DEV) return DEV; try { DEV = localStorage.getItem("pos_dev_id") || ""; if (!DEV) { DEV = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("pos_dev_id", DEV); } } catch {} return DEV; };
+async function api(action, body, method) {
+  const r = await fetch(`/api/pos/${action}`, { method: method || "POST", headers: { "Content-Type": "application/json", "x-pos-dev": devId() }, body: method === "GET" ? undefined : JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) throw Object.assign(new Error(j.error || "Σύνδεση"), { auth: true });
+  if (!r.ok) throw new Error(j.error || "Σφάλμα");
+  return j;
+}
+const ls = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+function Login({ onIn }) {
+  const [u, setU] = useState(""), [p, setP] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  async function go(e) { e.preventDefault(); setBusy(true); setErr(""); try { await api("login", { username: u, password: p }); onIn(); } catch (x) { setErr(x.message); } setBusy(false); }
+  return (
+    <form className="k-login" onSubmit={go}>
+      <h1>👨‍🍳 Οθόνη κουζίνας</h1>
+      <input placeholder="Όνομα χρήστη" value={u} onChange={(e) => setU(e.target.value)} autoCapitalize="none" />
+      <input placeholder="Κωδικός" type="password" value={p} onChange={(e) => setP(e.target.value)} />
+      {err && <div className="k-err">{err}</div>}
+      <button disabled={busy || !u || !p}>{busy ? "…" : "Είσοδος"}</button>
+      <small>Χρήστης με δικαίωμα «Οθόνη κουζίνας (KDS)» (ρόλος «Κουζίνα» ή διαχειριστής).</small>
+    </form>
+  );
+}
+
+export default function KDS() {
+  const [auth, setAuth] = useState(null); // null = έλεγχος
+  const [feed, setFeed] = useState([]);
+  const [err, setErr] = useState("");
+  const [, tick] = useState(0);
+  const [view, setView] = useState("live"); // live | sum | done
+  const [chan, setChan] = useState("all");
+  const [posts, setPosts] = useState([]); // κενό = όλα τα πόστα
+  const [sound, setSound] = useState(true);
+  const [big, setBig] = useState(1);
+  const seen = useRef(null);
+  const audio = useRef(null);
+  const [flash, setFlash] = useState({});
+
+  useEffect(() => { setPosts(ls("kds_posts", [])); setSound(ls("kds_sound", true)); setBig(ls("kds_big", 1)); setChan(ls("kds_chan", "all")); }, []);
+  useEffect(() => { api("me", null, "GET").then(() => setAuth(true)).catch(() => setAuth(false)); }, []);
+
+  async function load() {
+    try {
+      const j = await api("kds", null, "GET");
+      setErr("");
+      const list = j.list || [];
+      // νέες κάρτες → ήχος + αναλαμπή
+      if (seen.current) {
+        const fresh = list.filter((e) => !seen.current.has(e.id) && !e.closed);
+        if (fresh.length) {
+          if (sound) beep(fresh.some((e) => e.kind === "cancel"));
+          const f = {}; fresh.forEach((e) => (f[e.id] = 1)); setFlash(f); setTimeout(() => setFlash({}), 6000);
+        }
+      }
+      seen.current = new Set(list.map((e) => e.id));
+      setFeed(list);
+    } catch (e) { if (e.auth) setAuth(false); else setErr(e.message); }
+  }
+  useEffect(() => {
+    if (!auth) return;
+    load();
+    const t = setInterval(() => { if (document.visibilityState === "visible") load(); }, 4000);
+    const c = setInterval(() => tick((x) => x + 1), 20000);
+    return () => { clearInterval(t); clearInterval(c); };
+  }, [auth, sound]);
+
+  function beep(cancel) {
+    try {
+      if (!audio.current) audio.current = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = audio.current; if (ctx.state === "suspended") ctx.resume();
+      const tones = cancel ? [440, 330, 220] : [880, 1175];
+      tones.forEach((f, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = f; o.type = "sine"; o.connect(g); g.connect(ctx.destination); const t0 = ctx.currentTime + i * 0.18; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.4, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16); o.start(t0); o.stop(t0 + 0.17); });
+    } catch {}
+  }
+
+  const allPosts = useMemo(() => { const m = new Map(); feed.forEach((e) => (e.lines || []).forEach((l) => l.post && m.set(l.post, l.post_name || "Πόστο " + l.post))); return [...m.entries()]; }, [feed]);
+  const linesOf = (e) => (e.lines || []).map((l, i) => ({ ...l, i })).filter((l) => !posts.length || !l.post || posts.includes(l.post));
+  const visible = feed.filter((e) => linesOf(e).length && (chan === "all" || chanOf(e) === chan));
+  const open = visible.filter((e) => !e.closed);
+  const closed = visible.filter((e) => e.closed).sort((a, b) => b.closed - a.closed).slice(0, 60);
+  const counts = { all: 0, table: 0, take: 0, deliv: 0 };
+  feed.filter((e) => !e.closed && linesOf(e).length).forEach((e) => { counts.all++; counts[chanOf(e)]++; });
+
+  // optimistic ενημερώσεις
+  function setDone(e, idx, n) { setFeed((f) => f.map((x) => (x.id === e.id ? { ...x, done: { ...x.done, [idx]: n } } : x))); api("kds-done", { id: e.id, idx, n }).catch((x) => setErr(x.message)); }
+  function closeEv(e, op) { setFeed((f) => f.map((x) => (x.id === e.id ? { ...x, closed: op === "reopen" ? null : Date.now() } : x))); api("kds-close", { id: e.id, op }).catch((x) => setErr(x.message)); }
+  function tapLine(e, l) { const n = Number(e.done[l.i] || 0); setDone(e, l.i, n >= l.qty ? 0 : n + 1); }
+
+  // σύνολα: τι μένει να γίνει ανά είδος
+  const sums = useMemo(() => {
+    const m = new Map();
+    for (const e of open.filter((x) => x.kind === "order")) for (const l of linesOf(e)) {
+      const left = l.qty - Math.min(l.qty, Number(e.done[l.i] || 0));
+      if (left <= 0) continue;
+      const key = l.name + (l.extras && l.extras.length ? " · " + l.extras.join(", ") : "");
+      const x = m.get(key) || { name: l.name, extras: l.extras || [], cat: l.cat || "Λοιπά", ord: l.cat_ord ?? 999, qty: 0, tables: [] };
+      x.qty += left; x.tables.push(`${e.table}×${left}`); m.set(key, x);
+    }
+    return [...m.values()].sort((a, b) => a.ord - b.ord || b.qty - a.qty);
+  }, [open, posts]);
+
+  if (auth === null) return <Shell big={big}><div className="k-center">Φόρτωση…</div></Shell>;
+  if (!auth) return <Shell big={big}><Login onIn={() => setAuth(true)} /></Shell>;
+
+  const toggleSound = () => { const v = !sound; setSound(v); lsSet("kds_sound", v); if (v) beep(false); };
+  const togglePost = (id) => { const v = posts.includes(id) ? posts.filter((x) => x !== id) : [...posts, id]; setPosts(v); lsSet("kds_posts", v); };
+  const setCh = (c) => { setChan(c); lsSet("kds_chan", c); };
+  const setSize = (d) => { const v = Math.max(0.8, Math.min(1.6, Math.round((big + d) * 10) / 10)); setBig(v); lsSet("kds_big", v); };
+
+  return (
+    <Shell big={big}>
+      <header className="k-top">
+        <b className="k-logo">👨‍🍳 Κουζίνα</b>
+        <div className="k-tabs">
+          {[["all", "Όλα"], ["table", "🍽 Τραπέζια"], ["take", "🛍 Πακέτο"], ["deliv", "🛵 Delivery"]].map(([k, l]) => (
+            <button key={k} className={chan === k ? "on" : ""} onClick={() => setCh(k)}>{l}<i>{counts[k]}</i></button>
+          ))}
+        </div>
+        <div className="k-tabs v">
+          <button className={view === "live" ? "on" : ""} onClick={() => setView("live")}>Παραγγελίες</button>
+          <button className={view === "sum" ? "on" : ""} onClick={() => setView("sum")}>Σύνολα</button>
+          <button className={view === "done" ? "on" : ""} onClick={() => setView("done")}>Έτοιμα</button>
+        </div>
+        <span style={{ flex: 1 }} />
+        <button className="k-ic" onClick={() => setSize(-0.1)} title="Μικρότερα">A−</button>
+        <button className="k-ic" onClick={() => setSize(0.1)} title="Μεγαλύτερα">A+</button>
+        <button className="k-ic" onClick={toggleSound} title="Ήχος">{sound ? "🔔" : "🔕"}</button>
+        <span className="k-clock">{new Date().toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Athens" })}</span>
+      </header>
+      {allPosts.length > 1 && (
+        <div className="k-posts">
+          <span>Πόστα:</span>
+          <button className={!posts.length ? "on" : ""} onClick={() => { setPosts([]); lsSet("kds_posts", []); }}>Όλα</button>
+          {allPosts.map(([id, n]) => <button key={id} className={posts.includes(id) ? "on" : ""} onClick={() => togglePost(id)}>{n}</button>)}
+        </div>
+      )}
+      {err && <div className="k-err bar">⚠ {err}</div>}
+
+      {view === "live" && (
+        <div className="k-grid">
+          {!open.length && <div className="k-empty">Καμία ανοιχτή παραγγελία 👌</div>}
+          {open.map((e) => {
+            const ls2 = linesOf(e);
+            const m = minsSince(e.at);
+            const lvl = e.kind === "cancel" ? "cx" : m >= LATE ? "late" : m >= WARN ? "warn" : "ok";
+            const allDone = e.kind === "order" && ls2.every((l) => Number(e.done[l.i] || 0) >= l.qty);
+            const groups = [];
+            ls2.forEach((l) => { const g = l.cat || ""; let x = groups.find((y) => y.cat === g); if (!x) groups.push((x = { cat: g, ord: l.cat_ord ?? 999, ls: [] })); x.ls.push(l); });
+            groups.sort((a, b) => a.ord - b.ord);
+            const c = chanOf(e);
+            return (
+              <div key={e.id} className={"k-card " + lvl + (flash[e.id] ? " flash" : "") + (allDone ? " alldone" : "")}>
+                <div className="k-ch">
+                  <div className="k-t1"><span>{CH[c][0]}</span><b>{e.table}</b>{e.round ? <em>Γύρος {e.round}</em> : null}</div>
+                  <div className="k-t2"><span>{hhmm(e.at)} · {e.waiter}</span><b className="k-min">{m}′</b></div>
+                  {e.kind === "cancel" && <div className="k-cxh">✖ ΑΚΥΡΩΣΗ{e.reason ? " — " + e.reason : ""}</div>}
+                  {e.customer && (e.customer.name || e.customer.address) && <div className="k-cu">{e.customer.name}{e.customer.address ? " · " + e.customer.address : ""}</div>}
+                  {e.service && <div className="k-cu">{e.service}</div>}
+                </div>
+                <div className="k-body">
+                  {groups.map((g) => (
+                    <div key={g.cat} className="k-g">
+                      {g.cat && <div className="k-gn">{g.cat}</div>}
+                      {g.ls.map((l) => {
+                        const d = Math.min(l.qty, Number(e.done[l.i] || 0));
+                        return (
+                          <button key={l.i} className={"k-l" + (d >= l.qty ? " done" : d ? " part" : "")} onClick={() => e.kind === "order" && tapLine(e, l)}>
+                            <span className="q">{l.qty}</span>
+                            <span className="n">{l.name}{(l.extras || []).length > 0 && <small>+ {l.extras.join(", ")}</small>}{l.notes && <small className="nt">📝 {l.notes}</small>}</span>
+                            {e.kind === "order" && l.qty > 1 && <span className="dn">{d}/{l.qty}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ))}
+                  {e.note && <div className="k-note">📝 {e.note}</div>}
+                </div>
+                <button className={"k-bump" + (e.kind === "cancel" ? " cx" : "")} onClick={() => closeEv(e, "close")}>{e.kind === "cancel" ? "✓ ΕΙΔΑ ΤΗΝ ΑΚΥΡΩΣΗ" : "✓ ΕΤΟΙΜΟ"}</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {view === "sum" && (
+        <div className="k-sum">
+          {!sums.length && <div className="k-empty">Τίποτα σε εκκρεμότητα 👌</div>}
+          {sums.map((x, i) => (
+            <div key={i} className="k-srow">
+              <b className="q">{x.qty}</b>
+              <div className="n">{x.name}{x.extras.length > 0 && <small>+ {x.extras.join(", ")}</small>}<small className="tb">{x.tables.join(" · ")}</small></div>
+              <span className="c">{x.cat}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {view === "done" && (
+        <div className="k-sum">
+          {!closed.length && <div className="k-empty">Δεν υπάρχουν έτοιμες κάρτες.</div>}
+          {closed.map((e) => (
+            <div key={e.id} className={"k-srow" + (e.kind === "cancel" ? " cx" : "")}>
+              <b className="q">{CH[chanOf(e)][0]}</b>
+              <div className="n">{e.table}{e.kind === "cancel" ? " · ΑΚΥΡΩΣΗ" : ""}<small className="tb">{hhmm(e.at)} → {hhmm(new Date(e.closed).toISOString())} · {(e.lines || []).map((l) => `${l.qty}× ${l.name}`).join(", ")}</small></div>
+              <button className="k-re" onClick={() => closeEv(e, "reopen")}>↺ Επαναφορά</button>
+            </div>
+          ))}
+        </div>
+      )}
+    </Shell>
+  );
+}
+
+function Shell({ children, big }) {
+  return (
+    <div className="kds" style={{ "--z": big }}>
+      <Head><title>KDS · Κουζίνα</title><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="theme-color" content="#0b1220" /></Head>
+      {children}
+      <style jsx global>{`
+        html,body{margin:0;background:#0b1220}
+        .kds{min-height:100vh;background:#0b1220;color:#e8eefb;font-family:Inter,"Segoe UI",system-ui,Roboto,Arial,sans-serif;font-size:calc(16px * var(--z))}
+        .kds button{font:inherit;cursor:pointer}
+        .k-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:#0f1830;border-bottom:1px solid #22304d}
+        .k-logo{font-size:1.25em}
+        .k-tabs{display:flex;gap:6px}.k-tabs button{border:1px solid #2a3a5e;background:#141f3a;color:#cfd9f2;border-radius:12px;padding:8px 14px;font-weight:800;display:flex;gap:8px;align-items:center}
+        .k-tabs button.on{background:#3f6fe6;border-color:#6d93ff;color:#fff}.k-tabs i{font-style:normal;background:#0b1220;border-radius:999px;padding:0 8px;font-size:.85em}
+        .k-tabs.v button.on{background:#e8eefb;color:#0b1220;border-color:#e8eefb}
+        .k-ic{border:1px solid #2a3a5e;background:#141f3a;color:#fff;border-radius:10px;padding:8px 10px;font-weight:900}
+        .k-clock{font-weight:900;font-size:1.3em;font-variant-numeric:tabular-nums}
+        .k-posts{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid #1b2742}.k-posts span{color:#8b97b3;font-weight:700}
+        .k-posts button{border:1px solid #2a3a5e;background:#141f3a;color:#cfd9f2;border-radius:999px;padding:5px 12px;font-weight:700}.k-posts button.on{background:#f59e0b;border-color:#f59e0b;color:#111}
+        .k-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(270px * var(--z)),1fr));gap:12px;padding:12px;align-items:start}
+        .k-card{background:#141c2f;border:2px solid #22304d;border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+        .k-ch{padding:10px 12px;background:#1b2a4a}
+        .k-card.ok .k-ch{background:#14532d}.k-card.warn .k-ch{background:#92400e}.k-card.late .k-ch{background:#991b1b;animation:kl 1.2s ease-in-out infinite alternate}
+        .k-card.cx{border-color:#ef4444}.k-card.cx .k-ch{background:#7f1d1d}
+        @keyframes kl{to{background:#b91c1c}}
+        .k-card.flash{box-shadow:0 0 0 4px #fde047;animation:kf .6s ease-in-out 6 alternate}@keyframes kf{to{box-shadow:0 0 0 8px rgba(253,224,71,.3)}}
+        .k-card.alldone{border-color:#22c55e}
+        .k-t1{display:flex;align-items:center;gap:8px;font-size:1.35em}.k-t1 b{font-weight:900}.k-t1 em{font-style:normal;font-size:.6em;background:rgba(0,0,0,.25);padding:2px 8px;border-radius:999px;margin-left:auto}
+        .k-t2{display:flex;justify-content:space-between;align-items:center;font-size:.9em;color:#dbe4ff;margin-top:2px}.k-min{font-size:1.4em;font-variant-numeric:tabular-nums}
+        .k-cxh{margin-top:6px;font-weight:900;background:#fff;color:#991b1b;border-radius:8px;padding:4px 8px;text-align:center}
+        .k-cu{margin-top:4px;font-size:.85em;color:#fde68a;font-weight:700}
+        .k-body{padding:6px 8px;flex:1}
+        .k-gn{font-size:.75em;font-weight:900;letter-spacing:.06em;color:#8fb0ff;text-transform:uppercase;margin:6px 4px 2px}
+        .k-l{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;border:0;background:transparent;color:#f3f6fd;padding:8px 6px;border-radius:10px}
+        .k-l:active{background:#1b2540}
+        .k-l .q{min-width:1.8em;font-weight:900;font-size:1.3em;color:#fff;text-align:center;background:#24345a;border-radius:8px}
+        .k-l .n{flex:1;font-weight:800;font-size:1.15em;line-height:1.2}.k-l small{display:block;font-weight:700;font-size:.75em;color:#a5b4d4;margin-top:2px}.k-l small.nt{color:#fde68a}
+        .k-l .dn{font-size:.8em;font-weight:900;color:#86efac}
+        .k-l.part .q{background:#a16207}.k-l.done{opacity:.45}.k-l.done .n{text-decoration:line-through}.k-l.done .q{background:#15803d}
+        .k-note{margin:6px 4px;padding:8px;border-radius:10px;background:#3b2f0b;color:#fde68a;font-weight:800}
+        .k-bump{margin:8px;border:0;border-radius:12px;padding:14px;background:#16a34a;color:#fff;font-weight:900;font-size:1.1em}.k-bump.cx{background:#dc2626}
+        .k-card.alldone .k-bump{box-shadow:0 0 0 3px #86efac}
+        .k-empty{grid-column:1/-1;text-align:center;color:#8b97b3;padding:60px 10px;font-size:1.2em}
+        .k-sum{padding:12px;display:grid;gap:8px;max-width:1100px}
+        .k-srow{display:flex;align-items:center;gap:12px;background:#141c2f;border:1px solid #22304d;border-radius:14px;padding:10px 14px}
+        .k-srow.cx{border-color:#ef4444}
+        .k-srow .q{min-width:2.2em;text-align:center;font-size:1.6em;font-weight:900}.k-srow .n{flex:1;font-weight:800;font-size:1.15em}.k-srow small{display:block;font-weight:600;font-size:.75em;color:#a5b4d4}.k-srow .c{color:#8fb0ff;font-weight:800;font-size:.85em}
+        .k-re{border:1px solid #2a3a5e;background:#141f3a;color:#fff;border-radius:10px;padding:8px 12px;font-weight:800}
+        .k-err{color:#fecaca;font-weight:700}.k-err.bar{background:#7f1d1d;padding:8px 14px}
+        .k-center{display:grid;place-items:center;min-height:100vh}
+        .k-login{max-width:340px;margin:12vh auto;display:grid;gap:10px;padding:20px;background:#141c2f;border:1px solid #22304d;border-radius:18px}
+        .k-login h1{margin:0 0 6px;font-size:1.4em}.k-login input{padding:12px;border-radius:10px;border:1px solid #2a3a5e;background:#0b1220;color:#fff;font-size:1em}
+        .k-login button{padding:12px;border:0;border-radius:12px;background:#3f6fe6;color:#fff;font-weight:900;font-size:1.05em}.k-login small{color:#8b97b3}
+      `}</style>
+    </div>
+  );
+}

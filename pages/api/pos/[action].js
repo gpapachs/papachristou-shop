@@ -2,6 +2,7 @@ import { staffLogin, setPosCookie, clearPosCookie, posUser, staffById } from "..
 import { pinLogin, trustDevice, isTrusted, trustIfNew } from "../../../lib/posPin";
 import * as POS from "../../../lib/pos";
 import * as DAY from "../../../lib/posDay";
+import * as KDS from "../../../lib/kds";
 import { allow } from "../../../lib/ratelimit";
 import { permsFor, ACTION_PERM, PERM_LABEL } from "../../../lib/posRoles";
 
@@ -105,6 +106,9 @@ export default async function handler(req, res) {
       case "inv-customers": return res.json({ list: await POS.invoiceCustomers(String(q.q || "")) });
       case "receipts": return res.json({ list: await POS.recentReceipts() });
       case "void": await POS.voidTicket(CID(b.ticket_id), who); return res.json({ ok: true });
+      case "kds": return res.json(await KDS.kdsFeed());
+      case "kds-done": return res.json(await KDS.kdsDone(b.id, b.idx, b.n));
+      case "kds-close": return res.json(await KDS.kdsClose(b.id, b.op));
       case "move": return res.json(await POS.moveTable(CID(b.ticket_id), Number(b.table_id), who, b.sel && typeof b.sel === "object" ? b.sel : null));
       case "cancel-round": await POS.cancelRound(CID(b.ticket_id), Number(b.round_id), b.reason, who); if (await POS.closeIfEmpty(CID(b.ticket_id), who)) return res.json({ closed: true }); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "void-table": await POS.voidTableOrder(CID(b.ticket_id), b.reason, who); return res.json({ ok: true });
