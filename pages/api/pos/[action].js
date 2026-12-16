@@ -66,6 +66,7 @@ export default async function handler(req, res) {
       case "lock": return res.json(await POS.lockCart(CID(b.ticket_id), who, b.mode, !!b.force));
       case "unlock": return res.json(await POS.unlockCart(CID(b.ticket_id), who));
       case "open": return res.json({ ticket_id: await POS.openTicket(Number(b.table_id), who) });
+      case "seat": return res.json({ ticket_id: await POS.seatReservation(Number(b.res_id), Number(b.table_id) || null, who) });
       case "counter": {
         const id = await POS.openCounter(b.kind, b.customer, who);
         if (b.call_id) await POS.markCall(Number(b.call_id), id);
