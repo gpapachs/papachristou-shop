@@ -1231,7 +1231,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               </div>
             )}
             {!q && catalog && (
-              <div className="pos-cats">{catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}</div>
+              <div className="pos-cats two2">{catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}</div>
             )}
           </div>
           <div className={"pos-items " + (ui.layout === "tiles" ? "tiles" : "list") + " sz-" + ui.size + (ui.catColor ? " catc" : "")}>
@@ -2094,7 +2094,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           </div>
         ) : (
           <>
-            <div className="rg-cats">
+            <div className="rg-cats two2" style={{ "--cols": Math.max(1, Math.ceil(catalog.cats.length / 2)) }}>
               {catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={{ "--h": catHue(catalog, c.id) }} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}
               <input className="rg-search" placeholder="🔍 Αναζήτηση / κωδικός" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
@@ -3184,6 +3184,15 @@ const CSS = `
 .pos.th-pro .pos-tile .badge{background:#1f2937;border-radius:4px}
 .pos.th-pro .pos-tile .tmain:active,.pos.th-pro .pos-tile:active{background:#f1f3f5}
 .pos.th-pro .pos-tile.open{border-color:#334155!important;box-shadow:0 0 0 2px rgba(51,65,85,.25)}
+/* Κατηγορίες σε 2 σειρές με μεγάλα κουμπιά (υπερισχύει των θεμάτων) */
+.pos .rg-cats.two2{display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;grid-template-rows:repeat(2,auto);grid-auto-flow:row;gap:10px!important;padding:10px 12px!important}
+.pos .rg-cats.two2 button{min-height:78px!important;font-size:19px!important;padding:10px 8px!important;border-radius:16px!important;line-height:1.15;white-space:normal;word-break:break-word;display:flex;align-items:center;justify-content:center;text-align:center}
+.pos.th-deep .rg-cats.two2 button{min-height:96px!important;flex-direction:column}
+.pos .rg-cats.two2 .rg-search{grid-column:1/-1!important;font-size:16px}
+.pos .pos-cats.two2{display:grid!important;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:minmax(118px,max-content);overflow-x:auto;gap:8px!important;padding:10px 12px!important;flex-wrap:nowrap}
+.pos .pos-cats.two2 button{min-height:56px!important;font-size:17px!important;font-weight:800;padding:10px 16px!important;border-radius:14px!important;display:flex;align-items:center;justify-content:center;gap:6px}
+.pos.th-deep .pos-cats.two2 button{min-height:84px!important;flex-direction:column}
+@media (max-width:700px){.pos .rg-cats.two2 button{min-height:60px!important;font-size:15px!important}}
 `;
 
 export default function MobilePos() { return <PosApp mode="mobile" />; }
