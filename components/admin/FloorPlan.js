@@ -155,9 +155,12 @@ export default function FloorPlan() {
         <button className="adm-btn sm" disabled={!dirty || busy} onClick={save} style={{ background: dirty ? "#15803d" : undefined }}>{busy ? "…" : "💾 Αποθήκευση"}</button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "170px minmax(0,1fr) 250px", gap: 10, alignItems: "start" }}>
+      <style>{`.fp-wrap{display:grid;gap:10px;align-items:start;grid-template-columns:minmax(150px,1fr) minmax(200px,1.3fr);grid-template-areas:"cv cv" "pl pr"}
+.fp-wrap>.fp-pl{grid-area:pl}.fp-wrap>.fp-cv{grid-area:cv}.fp-wrap>.fp-pr{grid-area:pr}
+@media (min-width:1350px){.fp-wrap{grid-template-columns:170px minmax(0,1fr) 250px;grid-template-areas:"pl cv pr"}}`}</style>
+      <div className="fp-wrap">
         {/* παλέτα */}
-        <div style={{ display: "grid", gap: 5, background: "#f8fafc", border: "1px solid #e5e7eb", borderTop: "5px solid #15803d", borderRadius: 12, padding: 8, maxHeight: "75vh", overflow: "auto" }}>
+        <div className="fp-pl" style={{ display: "grid", gap: 5, background: "#f8fafc", border: "1px solid #e5e7eb", borderTop: "5px solid #15803d", borderRadius: 12, padding: 8, maxHeight: "75vh", overflow: "auto" }}>
           <b style={{ color: "#15803d", fontSize: 13.5 }}>🪑 Τραπέζια</b>
           {TABLE_PRESETS.map((p) => (
             <button key={p.key} style={pal} onClick={() => addTable(p)}>
@@ -173,7 +176,7 @@ export default function FloorPlan() {
         </div>
 
         {/* καμβάς */}
-        <div style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 6, overflow: "auto" }}>
+        <div className="fp-cv" style={{ background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 6, overflow: "auto" }}>
           <svg ref={svgRef} viewBox={`-10 -10 ${area.width + 20} ${area.height + 20}`} style={{ width: "100%", height: "auto", display: "block", touchAction: "none", userSelect: "none" }}
             onPointerMove={onMove} onPointerUp={endDrag} onPointerLeave={endDrag} onPointerDown={() => setSel(null)}>
             <FloorBase area={area} grid />
@@ -190,7 +193,7 @@ export default function FloorPlan() {
         </div>
 
         {/* ιδιότητες */}
-        <div style={{ display: "grid", gap: 8, background: "#f8faff", border: "1px solid #e5e7eb", borderTop: "5px solid #1d4ed8", borderRadius: 12, padding: 10 }}>
+        <div className="fp-pr" style={{ display: "grid", gap: 8, background: "#f8faff", border: "1px solid #e5e7eb", borderTop: "5px solid #1d4ed8", borderRadius: 12, padding: 10 }}>
           {!o && <>
             <b style={{ color: "#1d4ed8" }}>📐 Χώρος</b>
             <label style={{ fontSize: 12.5, fontWeight: 700 }}>Όνομα<input style={inp} value={area.name} onChange={(e) => upd((n) => { n.areas.find((a) => a.id === area.id).name = e.target.value; }, false)} /></label>
