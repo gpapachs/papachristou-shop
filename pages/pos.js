@@ -1,5 +1,6 @@
 import Head from "next/head";
 import DayReport from "../components/DayReport";
+import { TableShape, DecorShape, FloorBase } from "../lib/floorDraw";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 // POS εστίασης — οθόνη σερβιτόρου (κινητό). Τραπέζια → παραγγελία (γύροι = δελτία 8.6) → πληρωμή (απόδειξη 11.1).
@@ -439,17 +440,17 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
         <button onClick={() => setView(mode === "map" ? "grid" : "map")}>{mode === "map" ? "▦ Λίστα" : "🗺 Χάρτης"}</button>
       </div>
       {mode === "map" && ar ? (
-        <div ref={boxRef} className="pos-map" style={{ height: (ar.height || 700) * scale }}>
-          {tables.map((t) => {
-            const o = openBy.get(t.id);
-            return (
-              <button key={t.id} className={"pos-mt" + (o ? " busy st-" + (o.drafts ? "draft" : o.due > 0 ? "busy" : "paid") : "") + (t.shape === "round" ? " round" : "")} onClick={() => open(t)}
-                style={{ left: t.x * scale, top: t.y * scale, width: (t.w || 70) * scale, height: (t.h || 70) * scale, transform: t.rot ? `rotate(${t.rot}deg)` : undefined }}>
-                <span className="tn">{t.name}</span>{o && o.lock && <span className="tlock">🔒 {o.lock.name}{o.lock.mode === "pay" ? " · πληρώνει" : ""}</span>}
-                {o ? <span className="tt">{eur(o.due)} · {mins(o.opened_at)}′</span> : <span className="tm">{t.seats}</span>}
-              </button>
-            );
-          })}
+        <div ref={boxRef} className="pos-map">
+          <svg viewBox={`-10 -10 ${(ar.width || 1000) + 20} ${(ar.height || 700) + 20}`} style={{ width: "100%", height: "auto", display: "block" }}>
+            <FloorBase area={ar} />
+            {(ar.decor || []).filter((d) => d.type === "zone").concat((ar.decor || []).filter((d) => d.type !== "zone")).map((d) => <DecorShape key={d.id || d.x + "_" + d.y} d={d} />)}
+            {tables.map((t) => {
+              const o = openBy.get(t.id);
+              const stc = !o ? ["#ffffff", "#475569", "#111827"] : o.drafts ? ["#dbeafe", "#1d4ed8", "#1e3a8a"] : o.due > 0 ? ["#fde68a", "#b45309", "#78350f"] : ["#bbf7d0", "#15803d", "#14532d"];
+              return <TableShape key={t.id} t={{ ...t, x: t.x ?? 100, y: t.y ?? 100 }} fill={stc[0]} stroke={stc[1]} textColor={stc[2]} sw={o ? 3 : 2}
+                line2={o ? (o.lock ? "🔒 " + o.lock.name : eur(o.due) + " · " + mins(o.opened_at) + "′") : t.seats + " θ."} onClick={() => open(t)} />;
+            })}
+          </svg>
         </div>
       ) : (
         <div className="pos-grid">
