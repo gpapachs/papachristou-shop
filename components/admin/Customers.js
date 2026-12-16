@@ -137,7 +137,7 @@ function CustomerDialog({ data, onClose, onSaved, onErased }) {
           empty={c0.orders_count ? `Καμία online παραγγελία (τα ${c0.orders_count} παραγγελίες / ${eur(c0.total_cents)} είναι από το FastOrder).` : "Καμία online παραγγελία."}
           detail={(r) => { const o = r.o; const st = ST[o.status] || [o.status, "#64748b"]; return (<>
             <div style={{ marginBottom: 6 }}><span style={{ color: st[1], fontWeight: 800 }}>{st[0]}</span> · {o.method === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"} · {o.payment === "card" ? "💳 Κάρτα" : "💶 Μετρητά"}{o.receipt && o.receipt.mark ? ` · ΜΑΡΚ ${o.receipt.mark}` : ""}</div>
-            {(o.items || []).map((l, i) => <div key={i} style={{ display: "flex", justifyContent: "space-between" }}><span>{l.qty}× {l.name}{(l.options || l.extras || []).length ? <span style={{ color: "#6b7280" }}> · {(l.options || l.extras).map((e) => e.name || e).join(", ")}</span> : null}</span><span>{eur(l.total_cents)}</span></div>)}
+            {(o.items || []).map((l, i) => <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", borderTop: i ? "1px dashed #e5e7eb" : 0 }}><span><b>{l.qty}×</b> {l.name}{(l.options || l.extras || []).map((e, j) => <div key={j} style={{ color: "#6b7280", paddingLeft: 22, fontSize: 12.5 }}>+ {e.name || e}</div>)}</span><span>{eur(l.total_cents)}</span></div>)}
             {o.delivery_fee_cents > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Κόστος διανομής</span><span>{eur(o.delivery_fee_cents)}</span></div>}
             {o.notes && <div style={{ marginTop: 4, color: "#92400e" }}>📝 {o.notes}</div>}
           </>); }} />
@@ -147,7 +147,7 @@ function CustomerDialog({ data, onClose, onSaved, onErased }) {
           detail={(r) => { const t = r.t; return (<>
             <div style={{ marginBottom: 6 }}>{t.type === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"} · {t.status === "closed" ? <b style={{ color: "#15803d" }}>Ολοκληρώθηκε</b> : t.status === "void" ? <b style={{ color: "#b91c1c" }}>Ακυρώθηκε</b> : <b style={{ color: "#b45309" }}>Ανοιχτή</b>}{t.payment ? " · " + ({ cash: "💶 Μετρητά", card: "💳 Κάρτα", iris: "IRIS" }[t.payment] || t.payment) : ""}{t.waiter ? " · " + t.waiter : ""}{t.marks.length ? " · ΜΑΡΚ " + t.marks.join(", ") : ""}</div>
             {t.address && <div style={{ color: "#6b7280" }}>📍 {t.address}</div>}
-            {t.items.length ? t.items.map((l, i) => <div key={i} style={{ display: "flex", justifyContent: "space-between" }}><span>{l.qty}× {l.name}{l.extras.length ? <span style={{ color: "#6b7280" }}> · {l.extras.join(", ")}</span> : null}</span><span>{eur(l.total_cents)}</span></div>) : <div style={{ color: "#6b7280" }}>Δεν κόπηκε απόδειξη — δεν υπάρχουν γραμμές.</div>}
+            {t.items.length ? t.items.map((l, i) => <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0", borderTop: i ? "1px dashed #e5e7eb" : 0 }}><span><b>{l.qty}×</b> {l.name}{l.extras.map((e, j) => <div key={j} style={{ color: "#6b7280", paddingLeft: 22, fontSize: 12.5 }}>+ {e}</div>)}</span><span>{eur(l.total_cents)}</span></div>) : <div style={{ color: "#6b7280" }}>Δεν κόπηκε απόδειξη — δεν υπάρχουν γραμμές.</div>}
             {t.note && <div style={{ marginTop: 4, color: "#92400e" }}>📝 {t.note}</div>}
           </>); }} />
 

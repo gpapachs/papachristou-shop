@@ -1754,7 +1754,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                   <div key={t.id} className={"pl-row" + (voided ? " void" : rc ? " ok" : " warn")}>
                     <div className="pl-info">
                       <div><b>{t.table_name}</b>{t.note ? <b className="pl-note"> · {t.note}</b> : null} <span className="pos-sub">· {new Date(t.opened_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })} · {t.waiter}</span></div>
-                      <div className="pl-items">{t.items.map((x) => `${x.qty}× ${x.name}${x.extras.length ? " (" + x.extras.join(", ") + ")" : ""}`).join(" · ") || "—"}</div>
+                      <div className="pl-items list">{t.items.length ? t.items.map((x, i) => <div key={i}><b>{x.qty}×</b> {x.name}{(x.extras || []).map((e, j) => <div key={j} className="plx">+ {e}</div>)}</div>) : "—"}</div>
                       <div className="pl-st">
                         {voided ? <><span className="b-due">ΑΚΥΡΩΘΗΚΕ</span>{(t.credits || []).map((c, i) => <span key={i} className="b-out">ΠΙΣΤΩΤΙΚΟ · {eur(c.total)}{c.mark ? " · ΜΑΡΚ " + c.mark : ""}</span>)}</>
                           : rc ? t.receipts.map((r, i) => <span key={i} className="b-paid">🧾 ΑΠΟΔΕΙΞΗ · {({ cash: "Μετρητά", card: "Κάρτα", iris: "IRIS" })[r.payment] || r.payment} · {eur(r.total)}{r.mark ? " · ΜΑΡΚ " + r.mark : ""}</span>)
@@ -1811,7 +1811,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 <div key={t.id} className="pl-row">
                   <div className="pl-info">
                     <div><b>{t.table_name}</b>{t.note ? <b className="pl-note"> · {t.note}</b> : null} <span className="pos-sub">· {mins(t.opened_at)}′ · {t.waiter}</span></div>
-                    <div className="pl-items">{(t.items || []).map((x) => `${x.qty}× ${x.name}${x.extras && x.extras.length ? " (" + x.extras.join(", ") + ")" : ""}`).join(" · ") || "χωρίς είδη"}</div>
+                    <div className="pl-items list">{(t.items || []).length ? t.items.map((x, i) => <div key={i}><b>{x.qty}×</b> {x.name}{(x.extras || []).map((e, j) => <div key={j} className="plx">+ {e}</div>)}</div>) : "χωρίς είδη"}</div>
                   </div>
                   <b className="pl-tot">{eur(t.total + (t.dsum || 0))}</b>
                   <div className="pl-acts park">
@@ -2043,6 +2043,8 @@ const CSS = `
 .lockbar{position:sticky;top:0;z-index:30;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:8px 12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .lockbar button{margin-left:auto;border:0;background:#78350f;color:#fff;border-radius:8px;padding:6px 12px;font-weight:800}
 .pl-acts.park{grid-template-columns:1fr 1fr !important}
+.pl-items.list{display:grid;gap:3px;margin-top:4px;font-size:14px}
+.pl-items.list .plx{padding-left:22px;font-size:12.5px;opacity:.75}
 .pl-pays{grid-column:1/-1;display:grid;gap:8px;margin-top:8px}
 .pl-pays .pos-btn{padding:20px 6px;font-size:18px;font-weight:900;color:#fff;border-radius:14px}
 .pos-btn.pl-restore{background:#f59e0b !important;color:#1f2937 !important;font-weight:800;border:0}
