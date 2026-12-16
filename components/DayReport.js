@@ -167,7 +167,7 @@ function OpenBox({ d, box }) {
   const row = { display: "flex", justifyContent: "space-between", gap: 10, padding: "7px 0", borderTop: "1px solid #f0f0f0", fontSize: 14.5 };
   return (
     <div style={box}>
-      <div style={{ fontWeight: 800, marginBottom: 8 }}>Ανοιχτά τραπέζια με ΔΕΠΑ ({tables.length})</div>
+      <div style={{ fontWeight: 900, marginBottom: 8, color: "#b45309", fontSize: 15 }}>🍽 Ανοιχτά τραπέζια με ΔΕΠΑ ({tables.length})</div>
       {tables.length ? tables.map((o) => (
         <div key={o.id} style={{ ...row, alignItems: "flex-start" }}>
           <span><b>{o.label}</b> <span style={{ color: "#6b7280", fontSize: 12.5 }}>· {Math.round((Date.now() - new Date(o.opened_at).getTime()) / 60000)}′</span>
@@ -190,6 +190,11 @@ function XDialog({ d, call, onClose, reload }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const box = { background: "#fff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 14 };
+  const cbox = (c, bg) => ({ ...box, borderTop: `5px solid ${c}`, background: bg || "#fff" });
+  const H = ({ c, children }) => <div style={{ fontWeight: 900, color: c, marginBottom: 4, fontSize: 15 }}>{children}</div>;
+  const PAYC = { cash: "#15803d", card: "#1d4ed8", iris: "#7c3aed" };
+  const TYPC = { table: "#b45309", counter: "#0f766e", phone: "#be185d", delivery: "#be185d", online: "#4338ca" };
+  const Dot = ({ c }) => <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: c, marginRight: 7 }} />;
   const R = ({ l, v, b, tone }) => <div style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderTop: "1px solid #f0f0f0", fontSize: 14.5, fontWeight: b ? 900 : 500, color: tone }}><span>{l}</span><span style={{ fontVariantNumeric: "tabular-nums" }}>{v}</span></div>;
   const maxH = Math.max(1, ...Object.values(d.hours || {}));
   async function print() { setBusy(true); setMsg(""); try { await call("x"); setMsg("✓ Το Χ στάλθηκε για εκτύπωση"); await reload(); } catch (e) { setMsg(e.message); } setBusy(false); }
@@ -202,34 +207,36 @@ function XDialog({ d, call, onClose, reload }) {
           <button onClick={onClose} disabled={busy} style={{ padding: "10px 14px", borderRadius: 10, border: "1px solid #d1d5db", background: "#fff", fontWeight: 800 }}>✕</button>
         </div>
         {msg && <div style={{ fontWeight: 800, color: msg.startsWith("✓") ? "#15803d" : "#991b1b" }}>{msg}</div>}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 10 }}>
+          {[["Πωλήσεις", eur(d.gross), `${d.count} αποδείξεις`, "#15803d", "#f0fdf4"], ["Πιστωτικά", d.credits ? "−" + eur(d.credits) : eur(0), "ακυρώσεις", "#b91c1c", "#fef2f2"], ["ΚΑΘΑΡΑ", eur(d.net), "πωλήσεις − πιστωτικά", "#111827", "#f1f5f9"], ["Ανοιχτά", eur(d.open_total), `${d.open.length} παραγγελίες`, "#b45309", "#fffbeb"]].map(([l, v, sub, c, bg]) => (
+            <div key={l} style={{ background: bg, border: `1px solid ${c}33`, borderLeft: `6px solid ${c}`, borderRadius: 12, padding: "10px 12px" }}>
+              <div style={{ fontSize: 12.5, fontWeight: 800, color: c, textTransform: "uppercase" }}>{l}</div>
+              <div style={{ fontSize: 22, fontWeight: 900, color: c, fontVariantNumeric: "tabular-nums" }}>{v}</div>
+              <div style={{ fontSize: 12, color: "#6b7280" }}>{sub}</div>
+            </div>
+          ))}
+        </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 12 }}>
-          <div style={box}>
-            <div style={{ fontWeight: 800 }}>Σύνολα</div>
-            <R l={`Πωλήσεις (${d.count} αποδείξεις)`} v={eur(d.gross)} />
-            <R l="Πιστωτικά" v={d.credits ? "−" + eur(d.credits) : eur(0)} tone={d.credits ? "#b91c1c" : undefined} />
-            <R l="ΚΑΘΑΡΑ" v={eur(d.net)} b />
-            <R l={`Ανοιχτά (${d.open.length})`} v={eur(d.open_total)} tone="#b45309" />
+          <div style={cbox("#1d4ed8", "#f8faff")}>
+            <H c="#1d4ed8">💳 Ανά τρόπο πληρωμής</H>
+            {d.byPay.length ? d.byPay.map((x) => <R key={x.key} l={<span><Dot c={PAYC[x.key] || "#64748b"} />{x.label} ({x.n})</span>} v={eur(x.cents - (x.cr || 0))} />) : <R l="—" v="" />}
           </div>
-          <div style={box}>
-            <div style={{ fontWeight: 800 }}>Ανά τρόπο πληρωμής</div>
-            {d.byPay.length ? d.byPay.map((x) => <R key={x.key} l={`${x.label} (${x.n})`} v={eur(x.cents - (x.cr || 0))} />) : <R l="—" v="" />}
+          <div style={cbox("#0f766e", "#f6fffd")}>
+            <H c="#0f766e">🍽 Ανά είδος παραγγελίας</H>
+            {d.byType.length ? d.byType.map((x) => <R key={x.key} l={<span><Dot c={TYPC[x.key] || "#64748b"} />{x.label} ({x.n})</span>} v={eur(x.cents - (x.cr || 0))} />) : <R l="—" v="" />}
           </div>
-          <div style={box}>
-            <div style={{ fontWeight: 800 }}>Ανά είδος παραγγελίας</div>
-            {d.byType.length ? d.byType.map((x) => <R key={x.key} l={`${x.label} (${x.n})`} v={eur(x.cents - (x.cr || 0))} />) : <R l="—" v="" />}
-          </div>
-          {d.waiters.length > 0 && <div style={box}>
-            <div style={{ fontWeight: 800 }}>Ανά χρήστη</div>
-            {d.waiters.map((w) => <R key={w.name} l={`${w.name} (${w.n})`} v={eur(w.cents)} />)}
+          {d.waiters.length > 0 && <div style={cbox("#7c3aed", "#faf7ff")}>
+            <H c="#7c3aed">👤 Ανά χρήστη</H>
+            {d.waiters.map((w) => <R key={w.name} l={w.name + ` (${w.n})`} v={eur(w.cents)} />)}
           </div>}
         </div>
-        <OpenBox d={d} box={box} />
-        <div style={box}>
-          <div style={{ fontWeight: 800, marginBottom: 8 }}>Ανά ώρα</div>
+        <OpenBox d={d} box={cbox("#b45309", "#fffdf7")} />
+        <div style={cbox("#334155")}>
+          <H c="#334155">🕒 Ανά ώρα</H>
           {Object.keys(d.hours || {}).length ? Object.keys(d.hours).map(Number).sort((a, b) => ((a + 18) % 24) - ((b + 18) % 24)).map((h) => (
             <div key={h} style={{ display: "grid", gridTemplateColumns: "48px 1fr 90px", gap: 8, alignItems: "center", fontSize: 13.5, padding: "2px 0" }}>
               <span>{String(h).padStart(2, "0")}:00</span>
-              <div style={{ height: 12, background: "#334155", borderRadius: 4, width: Math.max(2, (d.hours[h] / maxH) * 100) + "%" }} />
+              <div style={{ height: 12, background: "linear-gradient(90deg,#f59e0b,#dc2626)", borderRadius: 4, width: Math.max(2, (d.hours[h] / maxH) * 100) + "%" }} />
               <span style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{eur(d.hours[h])}</span>
             </div>
           )) : <div style={{ color: "#6b7280" }}>—</div>}
