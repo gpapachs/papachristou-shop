@@ -499,6 +499,21 @@ function UpdateBanner() {
   return <button onClick={() => location.reload()} style={{ position: "fixed", left: "50%", bottom: 16, transform: "translateX(-50%)", zIndex: 9999, background: "#15803d", color: "#fff", border: 0, borderRadius: 999, padding: "12px 22px", fontWeight: 900, fontSize: 16, boxShadow: "0 8px 24px rgba(0,0,0,.3)" }}>🔄 Νέα έκδοση — πάτα για ενημέρωση</button>;
 }
 
+// Απόλυτη ποσότητα για είδος που δεν έχει ακόμη id στον server (πατήματα σε αναμονή ή «στον αέρα»):
+// εφαρμόζεται ΜΕΤΑ το προηγούμενο αίτημα, πάνω στη γραμμή που βρήκε ο server — ώστε η διαγραφή να μην «ξαναζωντανεύει».
+const lineKey = (l) => l.item_id + "|" + JSON.stringify((l.extras || []).map((e) => e.name));
+async function applyDq(dqs, id) {
+  let last = null;
+  if (!dqs.length || !id) return null;
+  const view = await api("ticket", { id }, "GET");
+  for (const [key, d] of dqs) {
+    const ln = view.lines.find((l) => l.status === "draft" && !l.notes && lineKey(l) === key);
+    if (ln) last = await api("draft", { ticket_id: id, line_id: ln.id, qty: d.qty });
+    else if (d.qty > 0 && d.job) last = await api("add", { ticket_id: id, item_id: d.job.item_id, extras: d.job.extras, qty: d.qty });
+  }
+  return last;
+}
+
 // Επεξεργασία πρόχειρου είδους πριν την αποστολή: έξτρα και (με δικαίωμα) τιμή
 function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before }) {
   const it = catalog && catalog.items.find((x) => x.id === line.item_id);
@@ -840,16 +855,19 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   // Γρήγορη προσθήκη: το πάτημα φαίνεται αμέσως, ο server ενημερώνεται μαζεμένα λίγο μετά
   const pend = useRef(new Map()); // key → { item_id, extras, qty }
   const pq = useRef(new Map()); // line_id → νέα ποσότητα
+  const dq = useRef(new Map()); // κλειδί είδους → { qty, job } (απόλυτη ποσότητα για γραμμή χωρίς id ακόμα)
   const flushT = useRef(null);
   const flushing = useRef(null);
   async function flush() {
     clearTimeout(flushT.current); flushT.current = null;
     if (flushing.current) { await flushing.current; }
-    if (!pend.current.size && !pq.current.size) return;
+    if (!pend.current.size && !pq.current.size && !dq.current.size) return;
     const jobs = [...pend.current.values()].filter((j) => j.qty > 0); pend.current.clear();
     const qs = [...pq.current.entries()]; pq.current.clear();
+    const dqs = [...dq.current.entries()]; dq.current.clear();
     flushing.current = (async () => {
       let last = null;
+      try { last = (await applyDq(dqs, id)) || last; } catch (e) { onErr(e); }
       for (const [lid, qty] of qs) {
         try { last = await api("draft", { ticket_id: id, line_id: lid, qty }); }
         catch (e) { onErr(e); }
@@ -858,12 +876,12 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         try { last = await api("add", { ticket_id: id, item_id: j.item_id, extras: j.extras, qty: j.qty }); }
         catch (e) { onErr(e); }
       }
-      if (!pend.current.size && !pq.current.size) { if (last) setV(last); else { flushing.current = null; reload(); } }
+      if (!pend.current.size && !pq.current.size && !dq.current.size) { if (last) setV(last); else { flushing.current = null; reload(); } }
     })();
     await flushing.current; flushing.current = null;
   }
   useEffect(() => () => { if (pend.current.size) flush(); }, []);
-  async function reload() { if (pend.current.size || pq.current.size || flushing.current) return; try { const nv = await api("ticket", { id }, "GET"); if (nv.ticket && nv.ticket.status && nv.ticket.status !== "open") { say("Η παραγγελία έκλεισε από άλλη συσκευή"); onBack(); return; } setV(nv); } catch (e) { if (e.gone) { say("Η παραγγελία έκλεισε από άλλη συσκευή"); onBack(); } else onErr(e); } }
+  async function reload() { if (pend.current.size || pq.current.size || dq.current.size || flushing.current) return; try { const nv = await api("ticket", { id }, "GET"); if (nv.ticket && nv.ticket.status && nv.ticket.status !== "open") { say("Η παραγγελία έκλεισε από άλλη συσκευή"); onBack(); return; } setV(nv); } catch (e) { if (e.gone) { say("Η παραγγελία έκλεισε από άλλη συσκευή"); onBack(); } else onErr(e); } }
   useEffect(() => {
     reload();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
@@ -913,13 +931,13 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const setQty = (l, qty) => {
     qty = Math.max(0, Math.min(999, Math.round(Number(qty) || 0)));
     try { navigator.vibrate && navigator.vibrate(8); } catch (e) {}
-    if (String(l.id).startsWith("tmp-")) { const k = String(l.id).slice(4); const j = pend.current.get(k); if (j) j.qty = qty; }
+    if (String(l.id).startsWith("tmp-")) { const k = String(l.id).slice(4); const j = pend.current.get(k); pend.current.delete(k); dq.current.set(k, { qty, job: j || (dq.current.get(k) || {}).job || null }); }
     else { pq.current.set(l.id, qty); if (!l.notes) pend.current.delete(l.item_id + "|" + JSON.stringify((l.extras || []).map((e) => e.name))); } // η απόλυτη ποσότητα περιέχει ήδη τα «σε αναμονή» πατήματα
     setV((cur) => ({ ...cur, lines: qty > 0 ? cur.lines.map((x) => (x.id === l.id ? { ...x, qty } : x)) : cur.lines.filter((x) => x.id !== l.id) }));
     clearTimeout(flushT.current); flushT.current = setTimeout(flush, 450);
   };
   const clearAll = () => run(async () => {
-    clearTimeout(flushT.current); pend.current.clear(); pq.current.clear();
+    clearTimeout(flushT.current); pend.current.clear(); pq.current.clear(); dq.current.clear();
     if (flushing.current) await flushing.current;
     setV((cur) => ({ ...cur, lines: cur.lines.filter((x) => x.status !== "draft") }));
     setV(await api("clear", { ticket_id: id })); setSheet(null); say("Αφαιρέθηκαν όλα τα πρόχειρα");
@@ -1434,7 +1452,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const addTab = (id) => id && setWtabs((a) => (a.includes(id) ? a : [...a, id]));
   const dropTab = (id) => setWtabs((a) => a.filter((x) => x !== id)); // πληρωμή από αναμονή: επιβεβαίωση { t, payment }       // id προς ακύρωση (επιβεβαίωση)          // παράθυρο «σε αναμονή» με σχόλιο: { note }
   const [busy, setBusy] = useState(false);
-  const pend = useRef(new Map()), pq = useRef(new Map()), flushT = useRef(null), flushing = useRef(null), creating = useRef(null);
+  const pend = useRef(new Map()), pq = useRef(new Map()), dq = useRef(new Map()), flushT = useRef(null), flushing = useRef(null), creating = useRef(null);
   const [, tick] = useState(0);
 
   async function loadFloor() { try { const j = await api("floor", null, "GET"); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
@@ -1450,7 +1468,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
 
   async function reload() {
     const id = curRef.current;
-    if (!id || pend.current.size || pq.current.size || flushing.current) return;
+    if (!id || pend.current.size || pq.current.size || dq.current.size || flushing.current) return;
     try { const nv = await api("ticket", { id }, "GET"); if (curRef.current === id) { if (nv.ticket.status !== "open") { setCurId(null); } else setV(nv); } } catch (e) { if (e.gone) { dropTab(id); if (curRef.current === id) setCurId(null); } else onErr(e); }
   }
   function setCurId(id) { curRef.current = id; setCur(id); if (!id) setV(EMPTY_V); }
@@ -1472,17 +1490,19 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   async function flush() {
     clearTimeout(flushT.current); flushT.current = null;
     if (flushing.current) await flushing.current;
-    if (!pend.current.size && !pq.current.size) return;
+    if (!pend.current.size && !pq.current.size && !dq.current.size) return;
     const jobs = [...pend.current.values()].filter((j) => j.qty > 0); pend.current.clear();
     const qs = [...pq.current.entries()]; pq.current.clear();
+    const dqs = [...dq.current.entries()]; dq.current.clear();
     flushing.current = (async () => {
       let last = null;
       try {
-        const id = jobs.length ? await ensureId() : curRef.current;
+        const id = jobs.length || dqs.some(([, d]) => d.qty > 0 && d.job) ? await ensureId() : curRef.current;
+        try { last = (await applyDq(dqs, id)) || last; } catch (e) { onErr(e); }
         for (const [lid, qty] of qs) { try { last = await api("draft", { ticket_id: id, line_id: lid, qty }); } catch (e) { onErr(e); } }
         for (const j of jobs) { try { last = await api("add", { ticket_id: id, item_id: j.item_id, extras: j.extras, qty: j.qty }); } catch (e) { onErr(e); } }
       } catch (e) { onErr(e); }
-      if (!pend.current.size && !pq.current.size && last) setV(last);
+      if (!pend.current.size && !pq.current.size && !dq.current.size && last) setV(last);
     })();
     await flushing.current; flushing.current = null;
   }
@@ -1508,13 +1528,13 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   }
   function setQty(l, qty) {
     qty = Math.max(0, Math.min(999, Math.round(Number(qty) || 0)));
-    if (String(l.id).startsWith("tmp-")) { const j = pend.current.get(String(l.id).slice(4)); if (j) j.qty = qty; }
+    if (String(l.id).startsWith("tmp-")) { const k = String(l.id).slice(4); const j = pend.current.get(k); pend.current.delete(k); dq.current.set(k, { qty, job: j || (dq.current.get(k) || {}).job || null }); }
     else { pq.current.set(l.id, qty); if (!l.notes) pend.current.delete(l.item_id + "|" + JSON.stringify((l.extras || []).map((e) => e.name))); } // η απόλυτη ποσότητα περιέχει ήδη τα «σε αναμονή» πατήματα
     setV((c) => ({ ...c, lines: qty > 0 ? c.lines.map((x) => (x.id === l.id ? { ...x, qty } : x)) : c.lines.filter((x) => x.id !== l.id) }));
     later();
   }
   async function clearAll() {
-    clearTimeout(flushT.current); pend.current.clear(); pq.current.clear();
+    clearTimeout(flushT.current); pend.current.clear(); pq.current.clear(); dq.current.clear();
     if (flushing.current) await flushing.current;
     setV((c) => ({ ...c, lines: c.lines.filter((x) => x.status !== "draft") }));
     if (curRef.current) { try { setV(await api("clear", { ticket_id: curRef.current })); } catch (e) { onErr(e); } }
