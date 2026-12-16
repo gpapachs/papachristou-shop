@@ -2571,6 +2571,12 @@ const CSS = `
 .pos.th-deep .rg-lines{padding:10px 12px}
 .pos.th-deep .rg-l{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px;margin-bottom:10px}
 .pos.th-deep .rg-l.sent{opacity:.8;border-style:dashed}
+.pos.th-deep .rg-l,.pos.th-deep .rg-l.sent{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"nm pr" "st dl";row-gap:10px}
+.pos.th-deep .rg-l .nm{grid-area:nm;font-size:15.5px}.pos.th-deep .rg-l .pr{grid-area:pr;align-self:start}
+.pos.th-deep .rg-l .pos-step,.pos.th-deep .rg-l .q{grid-area:st;justify-self:start}.pos.th-deep .rg-l .rg-del{grid-area:dl;justify-self:end;background:transparent;border:0;font-size:18px}
+.pos.th-deep .rg-l.sent .q::before{content:"× ";color:var(--mute)}
+.pos.th-deep .rg-acts .pos-btn{display:flex;align-items:center;justify-content:center;text-align:center}
+.pos.th-deep .rg-mini.tt-row button.cx,.pos.th-deep .tt-cxg{color:#f87171 !important}
 .pos.th-deep .rg-l .nm{color:#f3f6fd}.pos.th-deep .rg-l .pr{color:#fff;font-size:16px}
 .pos.th-deep .pos-step button{background:#1b2540;border:1px solid #2a3758;color:#dbe4ff;border-radius:10px}
 .pos.th-deep .pos-step button.qn{background:transparent;border:0;color:#fff}
