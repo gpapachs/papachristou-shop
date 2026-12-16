@@ -421,6 +421,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
       <header className="pos-top">
         <div><b>Τραπέζια</b><div className="pos-sub">{tableOpen.length} ανοιχτά · {user.name}</div></div>
         <div className="pos-topacts">
+          {can(user, "kds") && <button className="pos-btn" onClick={() => { location.href = "/kds"; }}>👨‍🍳 KDS</button>}
           <button className="pos-btn" onClick={takeaway}>🛍 Πακέτο</button>
           <button className="pos-btn" onClick={onPhone}>📞 Τηλεφωνική</button>
           <button className="pos-ghost" onClick={() => setDp(true)} title="Εκτυπωτής συσκευής">🖨</button>
@@ -1812,6 +1813,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               {l}{opens[k].length ? <i>{opens[k].length}</i> : null}
             </button>
           ))}
+          {can(user, "kds") && <button className="rg-kds" onClick={() => window.open("/kds", "papa_kds")} title="Οθόνη κουζίνας (KDS)">👨‍🍳 KDS</button>}
           {can(user, "x") && <button className="rg-out" onClick={() => setDay(true)} title="Ταμείο ημέρας · Χ / Ζ" aria-label="Ταμείο ημέρας">📊</button>}
           {can(user, "reprint_receipt") && <button className="rg-out" onClick={() => setRcp(true)} title="Επανεκτύπωση απόδειξης" aria-label="Επανεκτύπωση απόδειξης">🧾</button>}
           {can(user, "soldout") && <button className="rg-out" onClick={() => setSo(true)} title="Τελείωσαν (86)" aria-label="Τελείωσαν">🚫</button>}
@@ -2865,6 +2867,7 @@ const CSS = `
 .held-tag{display:inline-block;margin:0 6px;padding:1px 7px;border-radius:999px;background:#ffedd5;color:#9a3412;font-size:11.5px;font-weight:900}
 .pos .le-btn.hold{border-color:#fdba74;background:#fff7ed;color:#9a3412}.pos .le-btn.hold.on{background:#ea580c;color:#fff!important;border-color:#ea580c}
 .pos .le-hold{width:100%;margin-bottom:10px;border:2px dashed #fdba74;background:#fff7ed;color:#9a3412!important;border-radius:12px;padding:10px;font-weight:900!important;cursor:pointer}.pos .le-hold.on{background:#ea580c;color:#fff!important;border-style:solid}
+.pos .rg-modes .rg-kds{flex:0 0 auto;border:0;border-radius:12px;padding:0 14px;background:linear-gradient(135deg,#ea580c,#c2410c);color:#fff!important;font-weight:900!important;cursor:pointer;white-space:nowrap}
 .dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
 .pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
 .pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}
