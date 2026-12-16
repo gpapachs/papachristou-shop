@@ -325,6 +325,7 @@ function Pos() {
         : MODE === "counter" ? <Register user={user} ui={ui} setUi={setUi} ext={ext} setExt={setExt} onPhone={(init) => setPhoneForm(init || {})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />
         : ticketId ? <Ticket id={ticketId} user={user} ui={ui} setUi={setUi} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
         : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
+      <UpdateBanner />
       {user && MODE === "counter" && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
       {phoneForm && MODE === "counter" && <CustomerForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onSaved={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onErr={onErr} />}
       {phoneForm && MODE !== "counter" && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); if (MODE === "counter") setExt({ id, tab: "deliv" }); else setTicketId(id); }} onErr={onErr} />}
@@ -473,6 +474,23 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
 
 // ---------------- Ταμείο: κάτοψη σάλας (Τ2) ----------------
 // Χάρτης τραπεζιών (ίδιο σχέδιο με το Πλάνο του back office) — κοινός για ταμείο/κινητό
+// Νέα έκδοση: ελέγχει κάθε 2′ και όταν η οθόνη ξαναγίνεται ενεργή· αν άλλαξε, δείχνει κουμπί ανανέωσης
+function UpdateBanner() {
+  const [nw, setNw] = useState(false);
+  useEffect(() => {
+    const mine = process.env.NEXT_PUBLIC_APP_COMMIT;
+    if (!mine) return;
+    const chk = () => fetch("/api/version", { cache: "no-store" }).then((r) => r.json()).then((j) => { if (j.commit && j.commit !== mine) setNw(true); }).catch(() => {});
+    chk();
+    const t = setInterval(chk, 120000);
+    const v = () => document.visibilityState === "visible" && chk();
+    document.addEventListener("visibilitychange", v); window.addEventListener("focus", chk);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", v); window.removeEventListener("focus", chk); };
+  }, []);
+  if (!nw) return null;
+  return <button onClick={() => location.reload()} style={{ position: "fixed", left: "50%", bottom: 16, transform: "translateX(-50%)", zIndex: 9999, background: "#15803d", color: "#fff", border: 0, borderRadius: 999, padding: "12px 22px", fontWeight: 900, fontSize: 16, boxShadow: "0 8px 24px rgba(0,0,0,.3)" }}>🔄 Νέα έκδοση — πάτα για ενημέρωση</button>;
+}
+
 function useFloorView(def = "map") {
   const [v, setV] = useState(() => { try { return localStorage.getItem("pos_floor_view") || def; } catch { return def; } });
   return [v, (x) => { setV(x); try { localStorage.setItem("pos_floor_view", x); } catch {} }];
