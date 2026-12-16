@@ -499,6 +499,19 @@ function UpdateBanner() {
   return <button onClick={() => location.reload()} style={{ position: "fixed", left: "50%", bottom: 16, transform: "translateX(-50%)", zIndex: 9999, background: "#15803d", color: "#fff", border: 0, borderRadius: 999, padding: "12px 22px", fontWeight: 900, fontSize: 16, boxShadow: "0 8px 24px rgba(0,0,0,.3)" }}>🔄 Νέα έκδοση — πάτα για ενημέρωση</button>;
 }
 
+// Τα ΔΕΠΑ (8.6) που είναι ανοιχτά στο τραπέζι και θα συσχετιστούν με την απόδειξη
+function DepaChips({ v, small }) {
+  if (!v || !v.ticket || v.ticket.kind !== "table") return null;
+  const live = (v.rounds || []).filter((r) => r.status === "sent" && (v.lines || []).some((l) => l.round_id === r.id && l.status === "sent" && l.qty - (l.paid_qty || 0) - (l.comp_qty || 0) > 0));
+  if (!live.length) return null;
+  return (
+    <div className={"depa-chips" + (small ? " sm" : "")} title="ΔΕΠΑ που θα συσχετιστούν με την απόδειξη">
+      <span>ΔΕΠΑ</span>
+      {live.map((r) => <i key={r.id} className={r.note_mark ? "" : "wait"} title={r.note_mark ? "ΜΑΡΚ " + r.note_mark : "Εκδίδεται…"}>{r.note_mark ? "#" + (r.note_num || String(r.note_mark).slice(-4)) : "⏳"}</i>)}
+    </div>
+  );
+}
+
 function useFloorView(def = "map") {
   const [v, setV] = useState(() => { try { return localStorage.getItem("pos_floor_view") || def; } catch { return def; } });
   return [v, (x) => { setV(x); try { localStorage.setItem("pos_floor_view", x); } catch {} }];
@@ -855,7 +868,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
     <div className="pos-page">
       <header className="pos-top">
         <button className="pos-ghost" onClick={onBack}>‹ Τραπέζια</button>
-        <div style={{ textAlign: "right" }}><b>{v.ticket.table_name}</b><div className="pos-sub">Υπόλοιπο {eur(v.due)}</div></div>
+        <div style={{ textAlign: "right" }}><b>{v.ticket.table_name}</b><div className="pos-sub">Υπόλοιπο {eur(v.due)}</div><DepaChips v={v} small /></div>
       </header>
       <LockBar lk={lk} />
       {v.ticket.customer && (
@@ -1778,6 +1791,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <button className="rg-back" onClick={() => setPane("menu")}>‹ Κατάλογος</button>
         <div className="rg-oh">
           <b>{tk ? tk.table_name : tab === "deliv" ? "Διάλεξε παραγγελία" : tab === "tables" ? "Διάλεξε τραπέζι" : "Νέα παραγγελία"}</b>
+          {cur && kind === "tables" && <DepaChips v={v} />}
           {tk && !tk.table_id && <button className="rg-edit" onClick={() => onPhone({ ...(tk.customer || {}), type: (tk.customer && tk.customer.type) || "delivery", ticket_id: tk.id })}>✎ {tk.customer ? "Στοιχεία πελάτη" : "Προσθήκη πελάτη"}</button>}
           {tk && tk.customer && <div className="pos-sub">{tk.customer.phone ? <a href={"tel:" + tk.customer.phone}>{tk.customer.phone}</a> : null}{tk.customer.address ? " · " + tk.customer.address : ""}{tk.customer.floor ? " · " + tk.customer.floor : ""}{tk.customer.notes ? " · " + tk.customer.notes : ""}</div>}
         </div>
@@ -2606,6 +2620,10 @@ const CSS = `
 .pos.th-deep .pos-btn.ghost{background:var(--card);border:1px solid var(--line);color:#dfe6f6}
 .pos.th-deep .rg-acts .pos-btn.big.ghost:not(:disabled){background:linear-gradient(180deg,#5b8cff,#3f6fe6);border-color:#7aa2ff;color:#fff}
 .pos.th-deep .cf-grid .pos-tbl,.pos.th-deep .pos-grid .pos-tbl{background:var(--card);border-color:var(--line)}
+.depa-chips{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:6px}.depa-chips.sm{justify-content:flex-end;margin-top:4px}
+.depa-chips span{font-size:11.5px;font-weight:900;color:#0f766e;letter-spacing:.04em}
+.depa-chips i{font-style:normal;font-size:12.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#ccfbf1;color:#115e59;border:1px solid #5eead4;font-variant-numeric:tabular-nums}
+.depa-chips i.wait{background:#fef3c7;color:#92400e;border-color:#fcd34d}
 .rg-tact{position:relative}
 .pos .rg-send,.pos .rg-more,.pos .rg-menu button{color:#fff!important;font-weight:900!important;font-family:inherit}
 .pos .rg-send:disabled{color:#64748b!important}
