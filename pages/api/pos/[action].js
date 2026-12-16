@@ -1,4 +1,5 @@
-import { staffLogin, setPosCookie, clearPosCookie, posUser } from "../../../lib/posAuth";
+import { staffLogin, setPosCookie, clearPosCookie, posUser, staffById } from "../../../lib/posAuth";
+import { pinLogin, trustDevice, isTrusted } from "../../../lib/posPin";
 import * as POS from "../../../lib/pos";
 import * as DAY from "../../../lib/posDay";
 import { allow } from "../../../lib/ratelimit";
@@ -19,8 +20,21 @@ export default async function handler(req, res) {
       const u = await staffLogin(req.body && req.body.username, req.body && req.body.password);
       if (!u) { await new Promise((r) => setTimeout(r, 700)); return res.status(401).json({ error: "Λάθος όνομα χρήστη ή κωδικός." }); }
       setPosCookie(res, u);
+      try { await trustDevice(String(req.headers["x-pos-dev"] || "").slice(0, 40), u.name); } catch {}
+      return res.status(200).json({ user: u, trusted: true });
+    }
+    if (action === "pin-login") {
+      if (req.method !== "POST") return res.status(405).end();
+      if (!allow(req, "pos-pin", 20, 10 * 60000)) return res.status(429).json({ error: "Πολλές προσπάθειες. Δοκίμασε σε λίγο." });
+      let uid;
+      try { uid = await pinLogin(String((req.body && req.body.pin) || ""), String(req.headers["x-pos-dev"] || "").slice(0, 40)); }
+      catch (e) { return res.status(403).json({ error: e.message }); }
+      const u = uid && (await staffById(uid));
+      if (!u) { await new Promise((r) => setTimeout(r, 600)); return res.status(401).json({ error: "Λάθος PIN." }); }
+      setPosCookie(res, u);
       return res.status(200).json({ user: u });
     }
+    if (action === "pin-ok") return res.json({ trusted: await isTrusted(String(req.headers["x-pos-dev"] || "").slice(0, 40)) });
     if (action === "logout") { clearPosCookie(res); return res.status(200).json({ ok: true }); }
 
     const who0 = await posUser(req);

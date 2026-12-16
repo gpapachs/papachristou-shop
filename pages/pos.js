@@ -335,11 +335,36 @@ function Pos() {
 
 function Login({ onIn }) {
   const [u, setU] = useState(""), [p, setP] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
+  const [pinMode, setPinMode] = useState(() => { try { return localStorage.getItem("pos_trusted") === "1"; } catch { return false; } });
+  const [pin, setPin] = useState("");
   async function go(e) {
     e.preventDefault(); setBusy(true); setErr("");
-    try { const j = await api("login", { username: u, password: p }); onIn(j.user); } catch (x) { setErr(x.message); }
+    try { const j = await api("login", { username: u, password: p }); try { localStorage.setItem("pos_trusted", "1"); } catch {} onIn(j.user); } catch (x) { setErr(x.message); }
     setBusy(false);
   }
+  async function goPin(v) {
+    if (busy || v.length < 4) return;
+    setBusy(true); setErr("");
+    try { const j = await api("pin-login", { pin: v }); onIn(j.user); } catch (x) { setErr(x.message); setPin(""); }
+    setBusy(false);
+  }
+  const press = (k) => {
+    if (busy) return;
+    if (k === "⌫") return setPin((x) => x.slice(0, -1));
+    if (k === "OK") return goPin(pin);
+    const v = (pin + k).slice(0, 6); setPin(v); if (v.length === 6) goPin(v);
+  };
+  if (pinMode) return (
+    <div className="pos-login pin-login">
+      <div className="pos-logo">ΠΑΠΑΧΡΗΣΤΟΥ <small>POS</small></div>
+      <div className="pin-dots">{[0, 1, 2, 3, 4, 5].map((i) => <span key={i} className={i < pin.length ? "on" : i < 4 ? "" : "opt"} />)}</div>
+      {err && <div className="pos-err">{err}</div>}
+      <div className="pin-pad">
+        {["1", "2", "3", "4", "5", "6", "7", "8", "9", "⌫", "0", "OK"].map((k) => <button key={k} type="button" disabled={busy || (k === "OK" && pin.length < 4)} className={k === "OK" ? "ok" : k === "⌫" ? "bk" : ""} onClick={() => press(k)}>{busy && k === "OK" ? "…" : k}</button>)}
+      </div>
+      <button type="button" className="pos-ghost" style={{ marginTop: 10 }} onClick={() => { setPinMode(false); setErr(""); }}>Σύνδεση με όνομα χρήστη & κωδικό</button>
+    </div>
+  );
   return (
     <form className="pos-login" onSubmit={go}>
       <div className="pos-logo">ΠΑΠΑΧΡΗΣΤΟΥ <small>POS</small></div>
@@ -348,6 +373,7 @@ function Login({ onIn }) {
       {err && <div className="pos-err">{err}</div>}
       <button className="pos-btn big" disabled={busy}>{busy ? "…" : "Σύνδεση"}</button>
       <div className="pos-hint">Ίδια στοιχεία με τις Κρατήσεις</div>
+      <button type="button" className="pos-ghost" style={{ marginTop: 6 }} onClick={() => { setPinMode(true); setErr(""); }}>🔢 Σύνδεση με SmartPIN</button>
     </form>
   );
 }
@@ -1995,6 +2021,16 @@ const CSS = `
 .dm-line button{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:5px 10px;font-weight:700;font-size:13px;color:#1f2937}
 .dm-ok{color:#15803d;font-weight:700} .dm-err{color:#b91c1c;font-weight:700} .dm-no{color:#6b7280}
 .printalert{position:fixed;left:50%;transform:translateX(-50%);bottom:12px;z-index:80;max-width:min(720px,94vw);background:#b91c1c;color:#fff;padding:10px 14px;border-radius:12px;font-size:14.5px;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.pin-login{max-width:340px}
+.pin-dots{display:flex;gap:12px;justify-content:center;margin:14px 0 8px}
+.pin-dots span{width:16px;height:16px;border-radius:50%;border:2px solid #475569;display:inline-block}
+.pin-dots span.on{background:#1f2937;border-color:#1f2937}
+.pin-dots span.opt{border-style:dashed;opacity:.45}
+.pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+.pin-pad button{font-size:26px;font-weight:800;padding:16px 0;border-radius:14px;border:1px solid #cbd5e1;background:#fff;color:#111827}
+.pin-pad button.ok{background:#1f2937;color:#fff;border:0;font-size:20px}
+.pin-pad button.bk{font-size:22px}
+.pin-pad button:active{transform:scale(.97)}
 .tlock{display:block;font-size:11.5px;font-weight:800;color:#b45309;margin-top:2px}
 .lockbar{position:sticky;top:0;z-index:30;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;padding:8px 12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .lockbar button{margin-left:auto;border:0;background:#78350f;color:#fff;border-radius:8px;padding:6px 12px;font-weight:800}

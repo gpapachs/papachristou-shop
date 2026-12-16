@@ -1,6 +1,7 @@
 // Χρήστες (κοινοί με τις Κρατήσεις) + ρόλοι/δικαιώματα POS. Μόνο από το διαχειριστικό.
 import { isAuthed } from "../../../lib/auth";
 import { getRoles, saveRoles, PERMS } from "../../../lib/posRoles";
+import { setPin, pinUsers } from "../../../lib/posPin";
 
 async function sb() {
   const { createClient } = await import("@supabase/supabase-js");
@@ -14,9 +15,9 @@ export default async function handler(req, res) {
   const s = await sb();
   try {
     if (req.method === "GET") {
-      const [{ data: staff, error }, r] = await Promise.all([s.from("staff").select("user_id,username,display_name,role,active,created_at").order("display_name"), getRoles(true)]);
+      const [{ data: staff, error }, r, pins] = await Promise.all([s.from("staff").select("user_id,username,display_name,role,active,created_at").order("display_name"), getRoles(true), pinUsers()]);
       if (error) throw new Error(error.message);
-      return res.json({ users: (staff || []).map((u) => ({ ...u, pos_role: u.role === "admin" ? "admin" : r.users[u.user_id] || "manager" })), roles: r.roles, perms: PERMS });
+      return res.json({ users: (staff || []).map((u) => ({ ...u, has_pin: pins.includes(u.user_id), pos_role: u.role === "admin" ? "admin" : r.users[u.user_id] || "manager" })), roles: r.roles, perms: PERMS });
     }
     const b = req.body || {};
     if (b.action === "create") {
@@ -53,6 +54,10 @@ export default async function handler(req, res) {
         const { error } = await s.auth.admin.updateUserById(id, { password: String(b.password) });
         if (error) throw new Error(error.message);
       }
+      return res.json({ ok: true });
+    }
+    if (b.action === "pin") {
+      await setPin(String(b.user_id || ""), b.pin ? String(b.pin).trim() : "");
       return res.json({ ok: true });
     }
     if (b.action === "roles") {
