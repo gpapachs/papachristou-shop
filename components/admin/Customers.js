@@ -15,7 +15,10 @@ export default function Customers() {
     const t = setTimeout(() => {
       fetch("/api/admin/customers?q=" + encodeURIComponent(q)).then((r) => r.json()).then((j) => setList(j.customers || [])).catch(() => setList([]));
     }, 250);
-    function exportData() {
+    return () => clearTimeout(t);
+  }, [q]);
+
+  function exportData() {
     const blob = new Blob([JSON.stringify(sel, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob); a.download = `pelatis_${sel.customer.phone || sel.customer.id}.json`; a.click();
@@ -26,8 +29,6 @@ export default function Customers() {
     if (r.ok) { toast("✓ Τα στοιχεία του πελάτη διαγράφηκαν"); setSel(null); setQ(q + " "); setTimeout(() => setQ(q), 50); } else toast("Απέτυχε", "bad");
   }
 
-  return () => clearTimeout(t);
-  }, [q]);
 
   async function open(id) {
     const j = await (await fetch("/api/admin/customers?id=" + id)).json();
