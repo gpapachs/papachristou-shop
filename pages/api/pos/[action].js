@@ -1,5 +1,5 @@
 import { staffLogin, setPosCookie, clearPosCookie, posUser, staffById } from "../../../lib/posAuth";
-import { pinLogin, trustDevice, isTrusted } from "../../../lib/posPin";
+import { pinLogin, trustDevice, isTrusted, trustIfNew } from "../../../lib/posPin";
 import * as POS from "../../../lib/pos";
 import * as DAY from "../../../lib/posDay";
 import { allow } from "../../../lib/ratelimit";
@@ -39,6 +39,7 @@ export default async function handler(req, res) {
 
     const who0 = await posUser(req);
     if (!who0) return res.status(401).json({ error: "Σύνδεση ξανά." });
+    trustIfNew(String(req.headers["x-pos-dev"] || "").slice(0, 40), who0.name).catch(() => {});
     const pr = await permsFor(who0);
     const who = { ...who0, posRole: pr.role, perms: pr.perms, devPrinter: Number(req.headers["x-pos-printer"]) || null, devPrinterDepa: Number(req.headers["x-pos-printer-depa"]) || null, dev: String(req.headers["x-pos-dev"] || "").slice(0, 40) || null };
     const b = req.body || {};

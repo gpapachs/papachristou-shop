@@ -303,6 +303,7 @@ export function PosApp({ mode = "mobile" }) {
 function Pos() {
   const [ui, setUi] = useUi();
   const [user, setUser] = useState(undefined);
+  useEffect(() => { if (user) { try { localStorage.setItem("pos_trusted", "1"); } catch {} } }, [user]);
   const [toast, setToast] = useState(null);
   const say = (m, bad) => { setToast({ m, bad }); setTimeout(() => setToast(null), bad ? 4500 : 2200); };
   const [ticketId, setTicketId] = useState(null);
