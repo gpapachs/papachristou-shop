@@ -1243,7 +1243,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               </div>
             )}
             {!q && catalog && (
-              <div className="pos-cats two2">{catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}</div>
+              <div className="pos-cats one1">{catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}</div>
             )}
           </div>
           <div className={"pos-items " + (ui.layout === "tiles" ? "tiles" : "list") + " sz-" + ui.size + (ui.catColor ? " catc" : "")}>
@@ -3206,9 +3206,11 @@ const CSS = `
 .pos .rg-cats.two2 button{min-height:78px!important;font-size:19px!important;padding:10px 8px!important;border-radius:16px!important;line-height:1.15;white-space:normal;word-break:break-word;display:flex;align-items:center;justify-content:center;text-align:center}
 .pos.th-deep .rg-cats.two2 button{min-height:96px!important;flex-direction:column}
 .pos .rg-cats.two2 .rg-search{grid-column:1/-1!important;font-size:16px}
-.pos .pos-cats.two2{display:grid!important;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:minmax(118px,max-content);overflow-x:auto;gap:8px!important;padding:10px 12px!important;flex-wrap:nowrap}
-.pos .pos-cats.two2 button{min-height:56px!important;font-size:17px!important;font-weight:800;padding:10px 16px!important;border-radius:14px!important;display:flex;align-items:center;justify-content:center;gap:6px}
-.pos.th-deep .pos-cats.two2 button{min-height:84px!important;flex-direction:column}
+/* Κινητό: κατηγορίες σε μία σειρά, μικρά κουμπιά (οριζόντιο σύρσιμο) */
+.pos .pos-cats.one1{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:6px!important;padding:6px 10px!important;scrollbar-width:none}
+.pos .pos-cats.one1::-webkit-scrollbar{display:none}
+.pos .pos-cats.one1 button{flex:none!important;min-height:34px!important;min-width:0!important;font-size:13.5px!important;font-weight:800;padding:6px 12px!important;border-radius:999px!important;display:inline-flex!important;flex-direction:row!important;align-items:center;gap:5px;white-space:nowrap}
+.pos.th-deep .pos-cats.one1 button::before{font-size:15px!important}
 @media (max-width:700px){.pos .rg-cats.two2 button{min-height:60px!important;font-size:15px!important}}
 `;
 
