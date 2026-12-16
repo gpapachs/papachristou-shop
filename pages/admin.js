@@ -342,6 +342,119 @@ export default function Admin() {
     return { tone: "ok", short: "Ανοιχτές", chip: "Παραγγελίες ανοιχτές", long: "Δέχεται παραγγελίες τώρα" };
   })();
 
+  // Κατάλογος ειδών (Μενού & τιμές) — εμφανίζεται και στο POS τραπεζιών
+  const menuView = () => (<>
+          <div className="adm-toolbar">
+            <div style={{ position: "relative", flex: "1 1 220px" }}>
+              <Icon name="search" size={16} style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", opacity: 0.55 }} />
+              <input className="adm-in" style={{ width: "100%", paddingLeft: 34 }} placeholder="Αναζήτηση προϊόντος…" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <Switch checked={details} onChange={setDetails} label="Σημειώσεις & αγγλικά" />
+            <button className="adm-btn ghost sm" onClick={() => { const all = data.categories.every((c) => openCats[c.id]); const n = {}; data.categories.forEach((c) => (n[c.id] = !all)); setOpenCats(n); }}>
+              {data.categories.every((c) => openCats[c.id]) ? "Κλείσιμο όλων" : "Άνοιγμα όλων"}
+            </button>
+          </div>
+
+          <div style={{ fontSize: 12.5, color: "var(--a-mute)", margin: "-6px 0 14px" }}>
+            {data.products.length} προϊόντα σε {data.categories.length} κατηγορίες{totalOff ? ` · ${totalOff} μη διαθέσιμα` : ""}. «Τραπέζι» = τιμή καταλόγου · «Διανομή» = τιμή παραγγελίας.
+          </div>
+
+          <div className="adm-stack" style={{ gap: 12 }}>
+            {data.categories.map((cat, ci) => {
+              const all = data.products.filter((p) => p.categoryId === cat.id);
+              const products = filtered ? all.filter((p) => filtered.has(p.id)) : all;
+              if (filtered && products.length === 0) return null;
+              const open = filtered ? true : !!openCats[cat.id];
+              const off = all.filter((p) => !p.available).length;
+              return (
+                <section key={cat.id} className={"adm-card adm-cat" + (open ? " open" : "")}>
+                  <div className="adm-cat-h" onClick={() => !filtered && setOpenCats({ ...openCats, [cat.id]: !open })}>
+                    <Icon name="chev" size={18} style={{ opacity: 0.7, transition: "transform .2s", transform: open ? "rotate(90deg)" : "none" }} />
+                    <h3>{cat.name}</h3>
+                    <span className="adm-pill">{all.length}</span>
+                    {off > 0 && <span className="adm-pill bad">{off} εκτός</span>}
+                    <span style={{ marginLeft: "auto", display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
+                      <button className="adm-btn ghost icon adm-mv" title="Πάνω" disabled={ci === 0} onClick={() => moveCategory(cat.id, -1)}><Icon name="up" size={16} /></button>
+                      <button className="adm-btn ghost icon adm-mv" title="Κάτω" disabled={ci === data.categories.length - 1} onClick={() => moveCategory(cat.id, 1)}><Icon name="down" size={16} /></button>
+                      <button className="adm-btn sm" onClick={() => addProduct(cat.id)}><Icon name="plus" size={14} /> Προϊόν</button>
+                    </span>
+                  </div>
+                  {open && (
+                    <div className="adm-cat-b">
+                      <div className="adm-row" style={{ padding: "10px 0", gap: 8 }}>
+                        <input className="adm-in" style={{ width: 200 }} value={cat.name} onChange={(e) => editCategory(cat.id, { name: e.target.value })} title="Όνομα κατηγορίας" />
+                        <input className="adm-in" style={{ width: 200 }} value={cat.nameEn || ""} onChange={(e) => editCategory(cat.id, { nameEn: e.target.value })} placeholder={"EN: " + (defaultEnglish("category", cat.name) || "English name")} />
+                        {(cat.photos || []).map((ph, i) => (
+                          <span key={i} style={{ position: "relative", width: 44, height: 44 }}>
+                            <img src={ph.src} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 10 }} />
+                            <button onClick={() => removeCategoryPhoto(cat.id, i)} title="Αφαίρεση" style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: 10, border: "none", background: "#B5524A", color: "#fff", fontSize: 11, cursor: "pointer", padding: 0 }}>✕</button>
+                          </span>
+                        ))}
+                        {(cat.photos || []).length < 3 && (
+                          <label className="adm-btn ghost sm" style={{ cursor: "pointer" }}>
+                            {busyImg === "cat-" + cat.id ? "…" : "+ Φωτογραφία κατηγορίας"}
+                            <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { addCategoryPhoto(cat.id, e.target.files?.[0]); e.target.value = ""; }} />
+                          </label>
+                        )}
+                        <button className="adm-btn danger sm" style={{ marginLeft: "auto" }} onClick={() => removeCategory(cat.id)}><Icon name="trash" size={14} /> Κατηγορία</button>
+                      </div>
+
+                      {products.length === 0 && <p style={{ fontSize: 13, color: "var(--a-mute)" }}>Δεν υπάρχουν προϊόντα ακόμα.</p>}
+                      {products.length > 0 && (
+                        <div className="adm-prod adm-prod-head" style={{ borderBottom: "none", paddingBottom: 0 }}>
+                          <span /><span className="adm-mini-h" style={{ textAlign: "left" }}>Προϊόν</span>
+                          <span className="adm-mini-h">Τραπέζι</span><span className="adm-mini-h del">Διανομή</span><span className="adm-mini-h" style={{ textAlign: "left" }}>Πού · Διαθέσιμο</span>
+                        </div>
+                      )}
+                      {products.map((p, pi) => (
+                        <div key={p.id} className={"adm-prod" + (p.available ? "" : " off")}>
+                          <div className="adm-thumb" onClick={() => fileInputs.current[p.id]?.click()} title="Φωτογραφία προϊόντος">
+                            {busyImg === p.id ? "…" : p.image ? <img src={p.image} alt="" /> : "φωτό"}
+                            <input ref={(el) => (fileInputs.current[p.id] = el)} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { onPickImage(p.id, e.target.files?.[0]); e.target.value = ""; }} />
+                          </div>
+                          <input className="adm-in adm-pname" value={p.name} onChange={(e) => editProduct(p.id, { name: e.target.value })} />
+                          <div className="adm-price">{priceIn(p.priceTableCents, (v) => editProduct(p.id, { priceTableCents: v }, true))}</div>
+                          <div className="adm-price del">{priceIn(p.priceDeliveryCents, (v) => editProduct(p.id, { priceDeliveryCents: v }, true))}</div>
+                          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                            <select className="adm-in adm-only" title="Πού διατίθεται" value={p.only || ""} onChange={(e) => { const v = e.target.value; editProduct(p.id, { only: v || undefined }, true); toast(v === "table" ? `«${p.name}»: μόνο τραπέζι` : v === "pack" ? `«${p.name}»: μόνο πακέτο / online` : `«${p.name}»: παντού`); }}
+                              style={{ width: "auto", padding: "4px 6px", fontSize: 12.5, background: p.only === "table" ? "#e8f0ff" : p.only === "pack" ? "#fff1e0" : undefined, color: p.only ? "#222" : undefined }}>
+                              <option value="">Παντού</option><option value="table">🍽 Μόνο τραπέζι</option><option value="pack">🛍 Μόνο πακέτο</option>
+                            </select>
+                            {p.available && p.orderOff && <button className="adm-btn ghost sm" title="Είναι κλειστό μόνο για τις online παραγγελίες — πάτα για να ανοίξει" style={{ padding: "3px 8px", fontSize: 12, color: "#B5524A", borderColor: "#e8b4ae", whiteSpace: "nowrap" }} onClick={() => { editProduct(p.id, { orderOff: false }, true); toast(`✓ «${p.name}» διαθέσιμο και online`); }}>εκτός online ✕</button>}
+                            <button className="adm-btn ghost icon" title="Καρτέλα είδους (τιμές, ΦΠΑ, χαρακτηρισμός…)" onClick={() => setCardId(p.id)}><Icon name="edit" size={15} /></button>
+                            <Switch checked={p.available} onChange={(v) => { editProduct(p.id, { available: v }, true); toast(v ? `✓ «${p.name}» διαθέσιμο` : `«${p.name}» εκτός`); }} />
+                            <button className="adm-btn ghost icon adm-mv" title="Πάνω" disabled={pi === 0 || !!filtered} onClick={() => moveProduct(p.id, -1)}><Icon name="up" size={15} /></button>
+                            <button className="adm-btn ghost icon adm-mv" title="Κάτω" disabled={pi === products.length - 1 || !!filtered} onClick={() => moveProduct(p.id, 1)}><Icon name="down" size={15} /></button>
+                            <button className="adm-btn danger icon" title="Διαγραφή" onClick={() => removeProduct(p.id)}><Icon name="trash" size={15} /></button>
+                          </span>
+                          {details && (
+                            <div className="adm-prod-x">
+                              <input className="adm-in" value={p.note || ""} onChange={(e) => editProduct(p.id, { note: e.target.value })} placeholder="Σημείωση / περιγραφή (ΕΛ)" />
+                              <input className="adm-in" value={p.noteEn || ""} onChange={(e) => editProduct(p.id, { noteEn: e.target.value })} placeholder={"EN: " + (defaultEnglish("note", p.note) || "Description")} />
+                              <input className="adm-in" value={p.nameEn || ""} onChange={(e) => editProduct(p.id, { nameEn: e.target.value })} placeholder={"EN όνομα: " + (defaultEnglish("product", p.name) || "English name")} />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+
+          <div className="adm-card" style={{ marginTop: 16 }}>
+            <div className="adm-row">
+              <input className="adm-in" style={{ flex: "1 1 220px" }} value={newCatName} onChange={(e) => setNewCatName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCategory()} placeholder="Όνομα νέας κατηγορίας" />
+              <button onClick={addCategory} className="adm-btn"><Icon name="plus" size={16} /> Κατηγορία</button>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 16 }}>
+            <ExcelImport data={data} onApply={(n) => persist(n, true)} />
+          </div>
+  </>);
+
   return (
     <div className="adm">
       <Head><title>{cur[1]} — Διαχειριστικό Παπαχρήστου</title></Head>
@@ -455,119 +568,9 @@ export default function Admin() {
         {tab === "backup" && <Backups />}
         {tab === "users" && <Users />}
         {tab === "apps" && <><PhoneApp /><Apps /></>}
-        {tab === "pos" && <PosSettings />}
+        {tab === "pos" && <PosSettings itemsView={menuView} />}
 
-        {tab === "menu" && <>
-          <div className="adm-toolbar">
-            <div style={{ position: "relative", flex: "1 1 220px" }}>
-              <Icon name="search" size={16} style={{ position: "absolute", left: 11, top: "50%", transform: "translateY(-50%)", opacity: 0.55 }} />
-              <input className="adm-in" style={{ width: "100%", paddingLeft: 34 }} placeholder="Αναζήτηση προϊόντος…" value={q} onChange={(e) => setQ(e.target.value)} />
-            </div>
-            <Switch checked={details} onChange={setDetails} label="Σημειώσεις & αγγλικά" />
-            <button className="adm-btn ghost sm" onClick={() => { const all = data.categories.every((c) => openCats[c.id]); const n = {}; data.categories.forEach((c) => (n[c.id] = !all)); setOpenCats(n); }}>
-              {data.categories.every((c) => openCats[c.id]) ? "Κλείσιμο όλων" : "Άνοιγμα όλων"}
-            </button>
-          </div>
-
-          <div style={{ fontSize: 12.5, color: "var(--a-mute)", margin: "-6px 0 14px" }}>
-            {data.products.length} προϊόντα σε {data.categories.length} κατηγορίες{totalOff ? ` · ${totalOff} μη διαθέσιμα` : ""}. «Τραπέζι» = τιμή καταλόγου · «Διανομή» = τιμή παραγγελίας.
-          </div>
-
-          <div className="adm-stack" style={{ gap: 12 }}>
-            {data.categories.map((cat, ci) => {
-              const all = data.products.filter((p) => p.categoryId === cat.id);
-              const products = filtered ? all.filter((p) => filtered.has(p.id)) : all;
-              if (filtered && products.length === 0) return null;
-              const open = filtered ? true : !!openCats[cat.id];
-              const off = all.filter((p) => !p.available).length;
-              return (
-                <section key={cat.id} className={"adm-card adm-cat" + (open ? " open" : "")}>
-                  <div className="adm-cat-h" onClick={() => !filtered && setOpenCats({ ...openCats, [cat.id]: !open })}>
-                    <Icon name="chev" size={18} style={{ opacity: 0.7, transition: "transform .2s", transform: open ? "rotate(90deg)" : "none" }} />
-                    <h3>{cat.name}</h3>
-                    <span className="adm-pill">{all.length}</span>
-                    {off > 0 && <span className="adm-pill bad">{off} εκτός</span>}
-                    <span style={{ marginLeft: "auto", display: "flex", gap: 6 }} onClick={(e) => e.stopPropagation()}>
-                      <button className="adm-btn ghost icon adm-mv" title="Πάνω" disabled={ci === 0} onClick={() => moveCategory(cat.id, -1)}><Icon name="up" size={16} /></button>
-                      <button className="adm-btn ghost icon adm-mv" title="Κάτω" disabled={ci === data.categories.length - 1} onClick={() => moveCategory(cat.id, 1)}><Icon name="down" size={16} /></button>
-                      <button className="adm-btn sm" onClick={() => addProduct(cat.id)}><Icon name="plus" size={14} /> Προϊόν</button>
-                    </span>
-                  </div>
-                  {open && (
-                    <div className="adm-cat-b">
-                      <div className="adm-row" style={{ padding: "10px 0", gap: 8 }}>
-                        <input className="adm-in" style={{ width: 200 }} value={cat.name} onChange={(e) => editCategory(cat.id, { name: e.target.value })} title="Όνομα κατηγορίας" />
-                        <input className="adm-in" style={{ width: 200 }} value={cat.nameEn || ""} onChange={(e) => editCategory(cat.id, { nameEn: e.target.value })} placeholder={"EN: " + (defaultEnglish("category", cat.name) || "English name")} />
-                        {(cat.photos || []).map((ph, i) => (
-                          <span key={i} style={{ position: "relative", width: 44, height: 44 }}>
-                            <img src={ph.src} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 10 }} />
-                            <button onClick={() => removeCategoryPhoto(cat.id, i)} title="Αφαίρεση" style={{ position: "absolute", top: -6, right: -6, width: 20, height: 20, borderRadius: 10, border: "none", background: "#B5524A", color: "#fff", fontSize: 11, cursor: "pointer", padding: 0 }}>✕</button>
-                          </span>
-                        ))}
-                        {(cat.photos || []).length < 3 && (
-                          <label className="adm-btn ghost sm" style={{ cursor: "pointer" }}>
-                            {busyImg === "cat-" + cat.id ? "…" : "+ Φωτογραφία κατηγορίας"}
-                            <input type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { addCategoryPhoto(cat.id, e.target.files?.[0]); e.target.value = ""; }} />
-                          </label>
-                        )}
-                        <button className="adm-btn danger sm" style={{ marginLeft: "auto" }} onClick={() => removeCategory(cat.id)}><Icon name="trash" size={14} /> Κατηγορία</button>
-                      </div>
-
-                      {products.length === 0 && <p style={{ fontSize: 13, color: "var(--a-mute)" }}>Δεν υπάρχουν προϊόντα ακόμα.</p>}
-                      {products.length > 0 && (
-                        <div className="adm-prod adm-prod-head" style={{ borderBottom: "none", paddingBottom: 0 }}>
-                          <span /><span className="adm-mini-h" style={{ textAlign: "left" }}>Προϊόν</span>
-                          <span className="adm-mini-h">Τραπέζι</span><span className="adm-mini-h del">Διανομή</span><span className="adm-mini-h" style={{ textAlign: "left" }}>Πού · Διαθέσιμο</span>
-                        </div>
-                      )}
-                      {products.map((p, pi) => (
-                        <div key={p.id} className={"adm-prod" + (p.available ? "" : " off")}>
-                          <div className="adm-thumb" onClick={() => fileInputs.current[p.id]?.click()} title="Φωτογραφία προϊόντος">
-                            {busyImg === p.id ? "…" : p.image ? <img src={p.image} alt="" /> : "φωτό"}
-                            <input ref={(el) => (fileInputs.current[p.id] = el)} type="file" accept="image/*" style={{ display: "none" }} onChange={(e) => { onPickImage(p.id, e.target.files?.[0]); e.target.value = ""; }} />
-                          </div>
-                          <input className="adm-in adm-pname" value={p.name} onChange={(e) => editProduct(p.id, { name: e.target.value })} />
-                          <div className="adm-price">{priceIn(p.priceTableCents, (v) => editProduct(p.id, { priceTableCents: v }, true))}</div>
-                          <div className="adm-price del">{priceIn(p.priceDeliveryCents, (v) => editProduct(p.id, { priceDeliveryCents: v }, true))}</div>
-                          <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                            <select className="adm-in adm-only" title="Πού διατίθεται" value={p.only || ""} onChange={(e) => { const v = e.target.value; editProduct(p.id, { only: v || undefined }, true); toast(v === "table" ? `«${p.name}»: μόνο τραπέζι` : v === "pack" ? `«${p.name}»: μόνο πακέτο / online` : `«${p.name}»: παντού`); }}
-                              style={{ width: "auto", padding: "4px 6px", fontSize: 12.5, background: p.only === "table" ? "#e8f0ff" : p.only === "pack" ? "#fff1e0" : undefined, color: p.only ? "#222" : undefined }}>
-                              <option value="">Παντού</option><option value="table">🍽 Μόνο τραπέζι</option><option value="pack">🛍 Μόνο πακέτο</option>
-                            </select>
-                            {p.available && p.orderOff && <button className="adm-btn ghost sm" title="Είναι κλειστό μόνο για τις online παραγγελίες — πάτα για να ανοίξει" style={{ padding: "3px 8px", fontSize: 12, color: "#B5524A", borderColor: "#e8b4ae", whiteSpace: "nowrap" }} onClick={() => { editProduct(p.id, { orderOff: false }, true); toast(`✓ «${p.name}» διαθέσιμο και online`); }}>εκτός online ✕</button>}
-                            <button className="adm-btn ghost icon" title="Καρτέλα είδους (τιμές, ΦΠΑ, χαρακτηρισμός…)" onClick={() => setCardId(p.id)}><Icon name="edit" size={15} /></button>
-                            <Switch checked={p.available} onChange={(v) => { editProduct(p.id, { available: v }, true); toast(v ? `✓ «${p.name}» διαθέσιμο` : `«${p.name}» εκτός`); }} />
-                            <button className="adm-btn ghost icon adm-mv" title="Πάνω" disabled={pi === 0 || !!filtered} onClick={() => moveProduct(p.id, -1)}><Icon name="up" size={15} /></button>
-                            <button className="adm-btn ghost icon adm-mv" title="Κάτω" disabled={pi === products.length - 1 || !!filtered} onClick={() => moveProduct(p.id, 1)}><Icon name="down" size={15} /></button>
-                            <button className="adm-btn danger icon" title="Διαγραφή" onClick={() => removeProduct(p.id)}><Icon name="trash" size={15} /></button>
-                          </span>
-                          {details && (
-                            <div className="adm-prod-x">
-                              <input className="adm-in" value={p.note || ""} onChange={(e) => editProduct(p.id, { note: e.target.value })} placeholder="Σημείωση / περιγραφή (ΕΛ)" />
-                              <input className="adm-in" value={p.noteEn || ""} onChange={(e) => editProduct(p.id, { noteEn: e.target.value })} placeholder={"EN: " + (defaultEnglish("note", p.note) || "Description")} />
-                              <input className="adm-in" value={p.nameEn || ""} onChange={(e) => editProduct(p.id, { nameEn: e.target.value })} placeholder={"EN όνομα: " + (defaultEnglish("product", p.name) || "English name")} />
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </section>
-              );
-            })}
-          </div>
-
-          <div className="adm-card" style={{ marginTop: 16 }}>
-            <div className="adm-row">
-              <input className="adm-in" style={{ flex: "1 1 220px" }} value={newCatName} onChange={(e) => setNewCatName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && addCategory()} placeholder="Όνομα νέας κατηγορίας" />
-              <button onClick={addCategory} className="adm-btn"><Icon name="plus" size={16} /> Κατηγορία</button>
-            </div>
-          </div>
-
-          <div style={{ marginTop: 16 }}>
-            <ExcelImport data={data} onApply={(n) => persist(n, true)} />
-          </div>
-        </>}
+        {tab === "menu" && menuView()}
       </main>
     </div>
   );

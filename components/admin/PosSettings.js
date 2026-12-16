@@ -163,7 +163,7 @@ function RoutingCard({ d, load }) {
   );
 }
 
-export default function PosSettings() {
+export default function PosSettings({ itemsView }) {
   const [d, setD] = useState(null);
   const [edit, setEdit] = useState(null);
   const [notes, setNotes] = useState(null);
@@ -194,7 +194,7 @@ export default function PosSettings() {
   }
   const inp = { width: "100%" };
 
-  const TABS = [["general", "⚙️ Γενικά & πάροχος"], ["docs", "📄 Παραστατικά"], ["printers", "🖨️ Εκτυπωτές"], ["ticket", "🧾 Δελτίο κουζίνας"], ["extras", "➕ Έξτρα"]];
+  const TABS = [["general", "⚙️ Γενικά & πάροχος"], ["docs", "📄 Παραστατικά"], ["printers", "🖨️ Εκτυπωτές"], ["ticket", "🧾 Δελτίο κουζίνας"], ["extras", "➕ Έξτρα"], ...(itemsView ? [["items", "🍖 Είδη"]] : [])];
   const fiscal = d.pos.fiscal === "viva" ? "viva" : "wrapp";
   return (
     <div style={{ display: "grid", gap: 16 }}>
@@ -351,6 +351,7 @@ export default function PosSettings() {
       )}
 
       </>)}
+      {tab === "items" && itemsView && <div style={{ marginTop: 4 }}>{itemsView()}</div>}
       {tab === "extras" && (<>
       <Card title="Έξτρα προϊόντων" sub="Ομάδες επιλογών (π.χ. Ψήσιμο, Σάλτσες +0,50€, Χωρίς…). Ο σερβιτόρος τις διαλέγει όταν προσθέτει το είδος και τυπώνονται στην κουζίνα."
         right={<button className="adm-btn sm" onClick={() => setXg({ name: "", multi: true, required: false, active: true, options: [{ name: "", price_cents: 0 }], categories: [], items: [] })}>+ Ομάδα έξτρα</button>}>
