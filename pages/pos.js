@@ -1301,6 +1301,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [area, setArea] = useState(null);
   const [fv, setFv] = useFloorView("map");
   const [tt, setTt] = useState(null); // ενέργειες τραπεζιού: "move" | "cancel"
+  const [menu, setMenu] = useState(false); // μενού ενεργειών τραπεζιού (ταμείο)
+  useEffect(() => { setMenu(false); }, [cur]);
   const [catalog, setCatalog] = useState(null);
   const [cat, setCat] = useState(null);
   const [q, setQ] = useState("");
@@ -1796,28 +1798,35 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="rg-foot">
           {drafts.length > 0 && <button className={"rg-clear" + (sure ? " sure" : "")} onClick={() => { if (!sure) { setSure(true); setTimeout(() => setSure(false), 3000); } else { setSure(false); clearAll(); } }}>{sure ? "Πάτα ξανά για αφαίρεση όλων" : "🗑 Αφαίρεση όλων"}</button>}
           <div className="rg-total"><span>Σύνολο</span><b>{eur(total)}</b></div>
-          {cur && sent.length > 0 && (
+          {cur && sent.length > 0 && kind !== "tables" && (
             <div className="rg-mini">
               <button disabled={busy} onClick={() => setRp(true)}>🖨 Επανεκτύπωση</button>
               <button disabled={busy || !(v.due > 0)} onClick={async () => { setBusy(true); try { await flush(); const r = await api("bill", { ticket_id: curRef.current }); say(`Λογαριασμός ${eur(r.total)} → εκτύπωση ✓`); } catch (e) { onErr(e); } setBusy(false); }}>🧾 Λογαριασμός</button>
             </div>
           )}
-          {kind === "tables" && cur && (sent.length > 0 || drafts.length > 0) && (
-            <div className="rg-mini tt-row">
-              {can(user, "tables") && <button disabled={busy} onClick={async () => { await flush(); setTt("move"); }}>⇄ Μεταφορά / Ένωση</button>}
-              {(can(user, "cancel_sent") || can(user, "void_order")) && sent.length > 0 && <button className="cx" disabled={busy} onClick={async () => { await flush(); setTt("cancel"); }}>✕ Ακυρώσεις</button>}
-            </div>
-          )}
-          {kind === "tables" && cur ? (
-            <div className="rg-acts">
-              <button className="pos-btn big ghost" disabled={busy || !drafts.length} onClick={sendOnly}>ΑΠΟΣΤΟΛΗ</button>
-              {(() => {
-                const nfp = sent.some((l) => l.nf);
-                const block = !sent.length ? "Πρώτα ΑΠΟΣΤΟΛΗ (ΔΕΠΑ)" : drafts.length ? "Στείλε πρώτα τα νέα" : nfp ? "Εκδίδεται ΔΕΠΑ…" : null;
-                return <button className="pos-btn big pay" disabled={busy || !total || !!block} title={block || ""} onClick={() => setPayFor({ service: null, label: "Κλείσιμο " + (tk ? tk.table_name : ""), table: true, mode: "all", sel: {} })}>{block || "ΠΛΗΡΩΜΗ / ΚΛΕΙΣΙΜΟ"}</button>;
-              })()}
-            </div>
-          ) : kind === "deliv" && cur ? (
+          {kind === "tables" && cur ? (() => {
+            const nfp = sent.some((l) => l.nf);
+            const block = !sent.length ? "Πρώτα αποστολή (ΔΕΠΑ)" : drafts.length ? "Στείλε πρώτα τα νέα" : nfp ? "Εκδίδεται ΔΕΠΑ…" : null;
+            const go = (fn) => async () => { setMenu(false); await fn(); };
+            return (
+              <div className="rg-tact">
+                {menu && <div className="rg-menu-bg" onClick={() => setMenu(false)} />}
+                {menu && (
+                  <div className="rg-menu">
+                    <button className="m-pay" disabled={busy || !total || !!block} onClick={go(async () => setPayFor({ service: null, label: "Κλείσιμο " + (tk ? tk.table_name : ""), table: true, mode: "all", sel: {} }))}>💳 Πληρωμή / Κλείσιμο{block ? <small>{block}</small> : <small>{eur(v.due || total)}</small>}</button>
+                    <button className="m-bill" disabled={busy || !(v.due > 0)} onClick={go(async () => { setBusy(true); try { await flush(); const rr = await api("bill", { ticket_id: curRef.current }); say(`Λογαριασμός ${eur(rr.total)} → εκτύπωση ✓`); } catch (e) { onErr(e); } setBusy(false); })}>🧾 Λογαριασμός<small>εκτύπωση για τον πελάτη</small></button>
+                    <button className="m-rep" disabled={busy || !sent.length} onClick={go(async () => setRp(true))}>🖨 Επανεκτύπωση<small>κουζίνα / ΔΕΠΑ</small></button>
+                    {can(user, "tables") && <button className="m-move" disabled={busy || (!sent.length && !drafts.length)} onClick={go(async () => { await flush(); setTt("move"); })}>⇄ Μεταφορά / Ένωση<small>σε άλλο τραπέζι</small></button>}
+                    {(can(user, "cancel_sent") || can(user, "void_order")) && <button className="m-cx" disabled={busy || !sent.length} onClick={go(async () => { await flush(); setTt("cancel"); })}>✕ Ακυρώσεις<small>είδος / ΔΕΠΑ / τραπέζι</small></button>}
+                  </div>
+                )}
+                <div className="rg-tbar">
+                  <button className="rg-send" disabled={busy || !drafts.length} onClick={sendOnly}>➤ ΑΠΟΣΤΟΛΗ{drafts.length ? <i>{drafts.reduce((a, l) => a + l.qty, 0)}</i> : null}</button>
+                  <button className={"rg-more" + (menu ? " on" : "")} onClick={() => setMenu((m) => !m)}>{menu ? "✕" : "☰"}<span>{menu ? "Κλείσιμο" : "Ενέργειες"}</span></button>
+                </div>
+              </div>
+            );
+          })() : kind === "deliv" && cur ? (
             <>
               <button className="pos-btn big rg-reg" disabled={busy || (!drafts.length && !sent.length)} onClick={register}>✓ ΚΑΤΑΧΩΡΗΣΗ {drafts.length ? "(χωρίς απόδειξη)" : ""}</button>
               <div className="rg-acts" style={{ marginTop: 8 }}>
@@ -2589,6 +2598,22 @@ const CSS = `
 .pos.th-deep .pos-btn.ghost{background:var(--card);border:1px solid var(--line);color:#dfe6f6}
 .pos.th-deep .rg-acts .pos-btn.big.ghost:not(:disabled){background:linear-gradient(180deg,#5b8cff,#3f6fe6);border-color:#7aa2ff;color:#fff}
 .pos.th-deep .cf-grid .pos-tbl,.pos.th-deep .pos-grid .pos-tbl{background:var(--card);border-color:var(--line)}
+.rg-tact{position:relative}
+.pos .rg-send,.pos .rg-more,.pos .rg-menu button{color:#fff!important;font-weight:900!important;font-family:inherit}
+.pos .rg-send:disabled{color:#64748b!important}
+.rg-tbar{display:grid;grid-template-columns:1fr 128px;gap:10px}
+.rg-send{display:flex;align-items:center;justify-content:center;gap:10px;min-height:68px;border:0;border-radius:16px;background:#16a34a;color:#fff;font-size:21px;font-weight:900;letter-spacing:.03em;box-shadow:0 6px 16px rgba(22,163,74,.35);cursor:pointer}
+.rg-send i{font-style:normal;background:#fff;color:#15803d;border-radius:999px;padding:2px 10px;font-size:15px}
+.rg-send:disabled{background:#cbd5e1;color:#64748b;box-shadow:none;cursor:default}
+.rg-more{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:68px;border:0;border-radius:16px;background:#1e3a8a;color:#fff;font-size:24px;font-weight:900;cursor:pointer}
+.rg-more span{font-size:12.5px;font-weight:800;letter-spacing:.02em}.rg-more.on{background:#111827}
+.rg-menu-bg{position:fixed;inset:0;z-index:40;background:rgba(15,23,42,.25)}
+.rg-menu{position:absolute;left:0;right:0;bottom:calc(100% + 10px);z-index:41;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px;border-radius:18px;background:#fff;box-shadow:0 18px 40px rgba(15,23,42,.35)}
+.rg-menu button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:74px;padding:10px 14px;border:0;border-radius:14px;color:#fff;font-size:17px;font-weight:900;text-align:left;cursor:pointer}
+.rg-menu button small{font-size:12.5px;font-weight:700;opacity:.85}
+.rg-menu button:disabled{opacity:.38;cursor:default}
+.rg-menu .m-pay{grid-column:1/-1;min-height:84px;font-size:21px;background:linear-gradient(135deg,#1d4ed8,#2563eb)}
+.rg-menu .m-bill{background:#d97706}.rg-menu .m-rep{background:#0f766e}.rg-menu .m-move{background:#7c3aed}.rg-menu .m-cx{background:#dc2626}
 .x-cancel{background:#F7C1C1 !important;color:#791F1F !important;border:0 !important;font-weight:800}
 .p-yes{background:#1D9E75 !important;color:#fff !important;font-size:20px !important} .p-no{background:#E24B4A !important;color:#fff !important;font-size:20px !important}
 .rg-modal.term{text-align:center} .term-wait{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;color:var(--mute)}
