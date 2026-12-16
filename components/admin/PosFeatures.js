@@ -58,6 +58,29 @@ export default function PosFeatures({ d, api, load }) {
         </div>
       </Card>
 
+      <Card title="👥 Άτομα τραπεζιού" sub="Ερώτηση «Πόσα άτομα;» όταν ανοίγει νέο τραπέζι· προαιρετικά μπαίνει αυτόματα ένα είδος ανά άτομο (π.χ. ψωμί) ως πρόχειρο. Σε κράτηση παίρνει τα άτομα της κράτησης.">
+        <div style={col}>{sw("covers_ask", "Ερώτηση για άτομα στο άνοιγμα τραπεζιού")}</div>
+        <div style={grid}>
+          <label style={{ display: "grid", gap: 3, fontSize: 12.5 }}>Είδος ανά άτομο
+            <select className="adm-in" value={F.cover_item} onChange={(e) => set("cover_item", e.target.value)}>
+              <option value="">— κανένα —</option>
+              {(d.items || []).slice().sort((a, b) => a.name.localeCompare(b.name, "el")).map((it) => <option key={it.id} value={it.id}>{it.name}</option>)}
+            </select>
+          </label>
+          {nm("cover_per_person", "Τεμάχια ανά άτομο", "τεμ.", { min: 1, max: 10, off: !F.cover_item })}
+          {nm("covers_max", "Μέγιστα άτομα", "άτομα", { min: 1, max: 99 })}
+        </div>
+      </Card>
+
+      <Card title="➕ Εμφάνιση έξτρα" sub="Πώς ανοίγουν τα έξτρα όταν πατάς «＋» σε ένα είδος (ταμείο και κινητό).">
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {[["inline", "⬇ Κάτω από το είδος"], ["modal", "🪟 Αναδυόμενο παράθυρο"]].map(([k, l]) => <button key={k} className={"adm-btn sm" + (F.extras_view === k ? "" : " ghost")} onClick={() => set("extras_view", k)}>{l}</button>)}
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
+          {[["chips", "Ετικέτες (όπως τώρα)"], ["big", "Μεγάλα κουμπιά"], ["list", "Λίστα με ✓"], ["compact", "Μικρά / πυκνά"]].map(([k, l]) => <button key={k} className={"adm-btn sm" + (F.extras_style === k ? "" : " ghost")} onClick={() => set("extras_style", k)}>{l}</button>)}
+        </div>
+      </Card>
+
       <Card title="🚫 «Τελείωσε» (86)" sub="Είδη που τελείωσαν για σήμερα — κρύβονται από ταμείο, κινητό και online.">
         <div style={col}>
           {sw("soldout_enabled", "Κουμπί 🚫 «Τελείωσαν» στο ταμείο / κινητό / KDS")}

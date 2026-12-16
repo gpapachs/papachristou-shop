@@ -342,6 +342,7 @@ function Pos() {
       {phoneForm && MODE === "counter" && <CustomerForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onSaved={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onErr={onErr} />}
       {phoneForm && MODE !== "counter" && <PhoneForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); if (MODE === "counter") setExt({ id, tab: "deliv" }); else setTicketId(id); }} onErr={onErr} />}
       {user && <TerminalWait />}
+      {user && <CoversHost />}
       {toast && <div className={"pos-toast" + (toast.bad ? " bad" : "")}>{toast.m}</div>}
       <style jsx global>{CSS}</style>
     </div>
@@ -417,7 +418,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
   const openBy = new Map(tableOpen.map((t) => [t.table_id, t]));
   const ar = f.areas.find((a) => a.id === area) || f.areas[0];
   const tables = f.tables.filter((t) => !ar || t.area_id === ar.id);
-  async function openPlain(t) { try { const j = await api("open", { table_id: t.id }); onOpen(j.ticket_id); } catch (e) { onErr(e); } }
+  async function openPlain(t) { try { const j = await api("open", { table_id: t.id }); await askCovers(j, t.name); onOpen(j.ticket_id); } catch (e) { onErr(e); } }
   const open = (t) => RS.tryOpen(t, openPlain);
   async function takeaway() { try { const j = await api("counter", { kind: "counter" }); onOpen(j.ticket_id); } catch (e) { onErr(e); } }
   const scale = ar && ar.width ? boxW / ar.width : 1;
@@ -847,6 +848,37 @@ function PlatformBtn({ onCreated, onErr }) {
   </>;
 }
 
+// Έξτρα: μέσα στη λίστα (κάτω από το είδος) ή σε αναδυόμενο παράθυρο — Λειτουργίες → Εμφάνιση έξτρα
+function xWrap(key, close, node) {
+  if (FEAT.extras_view !== "modal") return node;
+  return <div key={key + "-xm"} className="pos-kpw xm-wrap" onClick={close}><div className="xmodal" onClick={(e) => e.stopPropagation()}>{node}</div></div>;
+}
+
+// ===== Άτομα κατά το άνοιγμα τραπεζιού =====
+let _coversAsk = null; // (ticketId, tableName) => Promise<void>
+function CoversHost() {
+  const [q, setQ] = useState(null);
+  const [n, setN] = useState("");
+  useEffect(() => { _coversAsk = (id, name) => new Promise((done) => { setN(""); setQ({ id, name, done }); }); return () => { _coversAsk = null; }; }, []);
+  if (!q) return null;
+  const finish = async (k) => { const cur = q; setQ(null); if (k > 0) { try { await api("covers", { ticket_id: cur.id, n: k }); } catch (e) {} } cur.done(); };
+  const max = Math.min(FEAT.covers_max || 20, 20);
+  return (
+    <div className="pos-kpw">
+      <div className="rg-modal cv-modal">
+        <h3>👥 Πόσα άτομα; <small>{q.name}</small></h3>
+        <div className="cv-grid">{Array.from({ length: Math.min(12, max) }, (_, i) => i + 1).map((k) => <button key={k} onClick={() => finish(k)}>{k}</button>)}</div>
+        <div className="cv-row">
+          <input inputMode="numeric" placeholder="άλλο…" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, "").slice(0, 2))} />
+          <button className="cv-ok" disabled={!Number(n)} onClick={() => finish(Number(n))}>OK</button>
+          <button className="cv-skip" onClick={() => finish(0)}>Χωρίς</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+const askCovers = async (j, name) => { if (j && j.fresh && FEAT.covers_ask && _coversAsk) await _coversAsk(j.ticket_id, name); };
+
 function FloorMap({ area, tables, openBy, onPick, resBy }) {
   return (
     <div className="pos-map" style={{ margin: 12 }}>
@@ -1271,8 +1303,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               };
               const missing = gs.filter((g) => g.required && !(sel[g.id] || []).length);
               const extra = gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, oid) => b + ((g.options.find((o) => o.id === oid) || {}).price_cents || 0), 0), 0);
-              return [tile, (
-                <div key={it.id + "-x"} className="pos-xbox">
+              return [tile, xWrap(it.id, () => setOpenX(null), (
+                <div key={it.id + "-x"} className={"pos-xbox xs-" + (FEAT.extras_style || "chips")}>
                   <div className="xh"><b>{it.name}</b> · {it.soldout ? <span className="so-lbl">ΤΕΛΕΙΩΣΕ</span> : "έξτρα"}</div>
                   {gs.map((g) => (
                     <div key={g.id} className="xg">
@@ -1295,7 +1327,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                     }}>{missing.length ? `Διάλεξε: ${missing.map((g) => g.name).join(", ")}` : `Προσθήκη · ${eur(it.price + extra)}`}</button>}
                   </div>
                 </div>
-              )];
+              ))];
             })}
             {!items.length && <div className="pos-empty">Τίποτα εδώ.</div>}
           </div>
@@ -2017,13 +2049,13 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         </div>
 
         {showTables && ar && fv === "map" ? (
-          <FloorMap area={ar} tables={f.tables.filter((t) => t.area_id === ar.id)} openBy={openBy} resBy={RS.resBy} onPick={(t) => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })} />
+          <FloorMap area={ar} tables={f.tables.filter((t) => t.area_id === ar.id)} openBy={openBy} resBy={RS.resBy} onPick={(t) => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); await askCovers(j, t.name); pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })} />
         ) : showTables ? (
           <div className="cf-grid">
             {f.tables.filter((t) => !ar || t.area_id === ar.id).map((t) => {
               const o = openBy.get(t.id);
               return (
-                <button key={t.id} className={"cf-t " + st(o) + (!o && RS.resBy.get(t.id) ? " rsv" : "")} onClick={() => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })}>
+                <button key={t.id} className={"cf-t " + st(o) + (!o && RS.resBy.get(t.id) ? " rsv" : "")} onClick={() => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); await askCovers(j, t.name); pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })}>
                   <span className="n">{t.name}</span>{o && o.lock && <span className="tlock">🔒 {o.lock.name}{o.lock.mode === "pay" ? " · πληρώνει" : ""}</span>}
                   <span className="v">{o ? (o.drafts ? `${o.drafts} πρόχειρα` : o.due > 0 ? eur(o.due) : "εξοφλήθηκε") : t.seats + " θέσεις"}</span>
                   {!o && RS.resBy.get(t.id) && <span className="m rs-badge">📅 {RS.resBy.get(t.id).time} · {RS.resBy.get(t.id).name} ({RS.resBy.get(t.id).party})</span>}
@@ -2137,8 +2169,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 };
                 const missing = gs.filter((g) => g.required && !(sel[g.id] || []).length);
                 const extra = gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, oid) => b + ((g.options.find((o) => o.id === oid) || {}).price_cents || 0), 0), 0);
-                return [tile, (
-                  <div key={it.id + "-x"} className="pos-xbox">
+                return [tile, xWrap(it.id, () => setOpenX(null), (
+                  <div key={it.id + "-x"} className={"pos-xbox xs-" + (FEAT.extras_style || "chips")}>
                     <div className="xh"><b>{it.name}</b> · {it.soldout ? <span className="so-lbl">ΤΕΛΕΙΩΣΕ</span> : "έξτρα"}</div>
                     {gs.map((g) => (
                       <div key={g.id} className="xg">
@@ -2154,7 +2186,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                       </button>}
                     </div>
                   </div>
-                )];
+                ))];
               })}
               {!items.length && <div className="pos-empty">Τίποτα εδώ.</div>}
             </div>
@@ -3071,6 +3103,20 @@ const CSS = `
 .hb-bar{display:grid;gap:3px;margin:8px 10px;padding:10px 12px;border-radius:12px;background:#7f1d1d;color:#fff;font-weight:800;font-size:13.5px;cursor:pointer}.hb-bar small{opacity:.7;font-weight:600}
 .pos .so-tg{background:#dc2626!important;border-color:#dc2626!important;color:#fff!important;font-weight:900!important}.pos .so-tg.back{background:#16a34a!important;border-color:#16a34a!important}
 .so-lbl{background:#dc2626;color:#fff;border-radius:6px;padding:1px 8px;font-weight:900;font-size:12px}
+.cv-modal{max-width:420px}.cv-modal h3{margin:0 0 12px}.cv-modal h3 small{font-weight:700;opacity:.6;margin-left:6px}
+.cv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.pos .cv-grid button{min-height:64px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-size:24px;font-weight:900!important;cursor:pointer}
+.cv-row{display:flex;gap:8px;margin-top:10px}.cv-row input{flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:18px;background:var(--bg);color:inherit}
+.pos .cv-ok{border:0;border-radius:12px;padding:0 18px;background:#16a34a;color:#fff!important;font-weight:900!important}.pos .cv-skip{border:2px solid var(--line);border-radius:12px;padding:0 14px;background:var(--bg);font-weight:800}
+.xm-wrap{z-index:60}.xmodal{width:min(640px,96vw);max-height:88vh;overflow:auto}.xmodal .pos-xbox{box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.pos .pos-xbox.xs-big .pos-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;flex-wrap:wrap;overflow:visible}
+.pos .pos-xbox.xs-big .pos-chips button{min-height:64px;font-size:16px;font-weight:800;border-radius:14px;white-space:normal}
+.pos .pos-xbox.xs-big .xa .pos-btn{min-height:56px;font-size:17px}
+.pos .pos-xbox.xs-list .pos-chips{display:grid;grid-template-columns:1fr;gap:4px;overflow:visible}
+.pos .pos-xbox.xs-list .pos-chips button{display:flex;justify-content:flex-start;align-items:center;gap:10px;border-radius:10px;min-height:46px;font-size:15px;text-align:left;white-space:normal}
+.pos .pos-xbox.xs-list .pos-chips button::before{content:"";flex:none;width:20px;height:20px;border-radius:6px;border:2px solid currentColor;opacity:.6}
+.pos .pos-xbox.xs-list .pos-chips button.on::before{content:"✓";display:grid;place-items:center;opacity:1;font-size:14px;font-weight:900}
+.pos .pos-xbox.xs-compact .pos-chips button{min-height:30px;padding:4px 10px;font-size:13px}
+.pos .pos-xbox.xs-compact{padding:8px 10px;gap:6px}
 .dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
 .pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
 .pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}
