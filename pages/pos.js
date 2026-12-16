@@ -1194,8 +1194,9 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
       )}
       {sheet && sheet.k === "pay" && (() => {
         const open = sent.filter((l) => l.qty - l.paid_qty - l.comp_qty > 0);
-        const partial = Object.values(sheet.sel).some((x) => x > 0);
-        const amount = partial ? open.reduce((a, l) => a + (sheet.sel[l.id] || 0) * l.price_cents, 0) : v.due;
+        const selAmt = open.reduce((a, l) => a + (sheet.sel[l.id] || 0) * l.price_cents, 0);
+        const partial = Object.values(sheet.sel).some((x) => x > 0) && selAmt < v.due;
+        const amount = partial ? selAmt : v.due;
         const setSel = (l, n) => setSheet({ ...sheet, sel: { ...sheet.sel, [l.id]: Math.max(0, Math.min(l.qty - l.paid_qty - l.comp_qty, n)) } });
         async function doPay() {
           const body = partial
@@ -1209,6 +1210,17 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         }
         return (
           <Sheet title="Πληρωμή" onClose={() => setSheet(null)}>
+            {drafts.length > 0 && (
+              <div className="pay-warn">
+                <b>⚠ {drafts.reduce((a, l) => a + l.qty, 0)} είδη δεν έχουν σταλεί</b>
+                <span>{drafts.map((l) => `${l.qty}× ${l.name}`).join(", ")}</span>
+                <div>Στείλ' τα (βγαίνει ΔΕΠΑ) ή αφαίρεσέ τα, και μετά πληρωμή.</div>
+                <div className="dr-acts" style={{ marginTop: 8 }}>
+                  <button className="dr-cx" onClick={() => setSheet({ k: "drafts" })}>✎ Έλεγχος</button>
+                  <button className="rg-send dr-go" disabled={busy} onClick={() => run(async () => { await flush(); const rr = await api("send", { ticket_id: id }); if (rr.note_pending) issueNoteBg(id, onErr); say("Στάλθηκε ✓ — περίμενε το ΔΕΠΑ και ξαναπάτα Πληρωμή"); setSheet(null); await reload(); })}>➤ ΑΠΟΣΤΟΛΗ</button>
+                </div>
+              </div>
+            )}
             <div className="pos-sub" style={{ marginBottom: 6 }}>Όλο τον λογαριασμό ή διάλεξε τι πληρώνει (π.χ. 1 από τις 4 Coca Cola):</div>
             {open.map((l) => {
               const left = l.qty - l.paid_qty - l.comp_qty;
@@ -1219,13 +1231,13 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                 </div>
               );
             })}
-            <div className="pos-chips" style={{ margin: "12px 0" }}>
-              <button className={sheet.payment === "cash" ? "on" : ""} onClick={() => setSheet({ ...sheet, payment: "cash" })}>💶 Μετρητά</button>
-              <button className={sheet.payment === "card" ? "on" : ""} onClick={() => setSheet({ ...sheet, payment: "card" })}>💳 Κάρτα</button>
+            <div className="pay-modes">
+              <button className={"pm-cash" + (sheet.payment === "cash" ? " on" : "")} onClick={() => setSheet({ ...sheet, payment: "cash" })}>💶 Μετρητά</button>
+              <button className={"pm-card" + (sheet.payment === "card" ? " on" : "")} onClick={() => setSheet({ ...sheet, payment: "card" })}>💳 Κάρτα</button>
             </div>
             {can(user, "invoice") && <InvoicePicker value={sheet.invoice} onChange={(inv) => setSheet((s) => s && { ...s, invoice: inv })} onErr={onErr} />}
-            <button className="pos-btn big pay" disabled={busy || amount <= 0} onClick={() => run(doPay)}>
-              {busy ? "Έκδοση…" : `${sheet.invoice ? "Τιμολόγιο · " : ""}${partial ? "Μερική πληρωμή" : "Εξόφληση"} · ${eur(amount)}`}
+            <button className={"pay-go" + (partial ? " part" : "")} disabled={busy || amount <= 0 || drafts.length > 0} onClick={() => run(doPay)}>
+              {busy ? "Έκδοση…" : drafts.length ? "Στείλε πρώτα τα νέα είδη" : `${sheet.invoice ? "📄 Τιμολόγιο · " : "✓ "}${partial ? "Μερική πληρωμή" : "Εξόφληση"} · ${eur(amount)}`}
             </button>
           </Sheet>
         );
@@ -1301,13 +1313,13 @@ function InvoicePicker({ value, onChange, onErr }) {
   }
   const set = (k, val) => { const nf = { ...f, [k]: val }; setF(nf); onChange(nf.name && nf.vat ? nf : null); };
   const inp = { padding: "9px 10px", borderRadius: 9, border: "1px solid #cbd5e1", fontSize: 15, width: "100%", boxSizing: "border-box" };
-  if (!open) return <button className="pos-btn ghost" style={{ width: "100%", margin: "6px 0" }} onClick={() => setOpen(true)}>📄 Τιμολόγιο αντί για απόδειξη</button>;
+  if (!open) return <button className="inv-open" onClick={() => setOpen(true)}>📄 Τιμολόγιο αντί για απόδειξη</button>;
   return (
-    <div style={{ border: "2px solid #1f2937", borderRadius: 12, padding: 10, margin: "6px 0", display: "grid", gap: 6, textAlign: "left" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}><b style={{ flex: 1 }}>📄 Τιμολόγιο πώλησης</b><button className="pos-btn ghost" style={{ padding: "4px 10px" }} onClick={() => { setOpen(false); setF(null); onChange(null); }}>✕ Απόδειξη</button></div>
+    <div className="inv-box">
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}><b style={{ flex: 1, color: "#92400e" }}>📄 Τιμολόγιο πώλησης</b><button className="inv-x" onClick={() => { setOpen(false); setF(null); onChange(null); }}>✕ Απόδειξη</button></div>
       <div style={{ display: "flex", gap: 6 }}>
         <input style={inp} inputMode="numeric" placeholder="ΑΦΜ πελάτη (9 ψηφία)" value={vat} onChange={(e) => setVat(e.target.value.replace(/\D/g, "").slice(0, 9))} onKeyDown={(e) => e.key === "Enter" && find()} />
-        <button className="pos-btn" disabled={busy || vat.length !== 9} onClick={() => find()}>{busy ? "…" : "Αναζήτηση"}</button>
+        <button className="inv-find" disabled={busy || vat.length !== 9} onClick={() => find()}>{busy ? "…" : "🔍 Αναζήτηση"}</button>
       </div>
       {!f && recent.length > 0 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{recent.slice(0, 6).map((c) => <button key={c.vat} className="pos-btn ghost" style={{ padding: "5px 9px", fontSize: 13 }} onClick={() => { setVat(c.vat); const nf = { vat: c.vat, name: c.name, street: c.street || "", number: c.number || "", postal_code: c.postal_code || "", city: c.city || "", doy: c.doy || "", activity: c.activity || "" }; setF(nf); onChange(nf); }}>{c.name}</button>)}</div>}
       {f && <>
@@ -2698,6 +2710,18 @@ const CSS = `
 .le-price{margin-top:6px;padding:10px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0}.le-price small{color:#64748b}
 .le-row{display:flex;align-items:center;gap:8px;margin-top:6px}.le-row input{width:120px;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font-size:18px;font-weight:800}
 .le-row button{border:1px solid #cbd5e1;background:#fff;border-radius:10px;padding:8px 10px;font-weight:800;cursor:pointer;color:#111827}
+.pay-warn{background:#fff7ed;border:2px solid #fb923c;border-radius:14px;padding:10px 12px;margin-bottom:10px;color:#7c2d12;display:grid;gap:3px;font-size:14px}.pay-warn b{font-size:15.5px}.pay-warn span{font-weight:700}
+.pay-modes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.pos .pay-modes button{min-height:60px;border-radius:14px;font-size:18px;font-weight:900!important;cursor:pointer;background:#fff}
+.pos .pay-modes .pm-cash{border:2px solid #16a34a;color:#15803d!important}.pos .pay-modes .pm-cash.on{background:#16a34a;color:#fff!important;box-shadow:0 4px 12px rgba(22,163,74,.35)}
+.pos .pay-modes .pm-card{border:2px solid #2563eb;color:#1d4ed8!important}.pos .pay-modes .pm-card.on{background:#2563eb;color:#fff!important;box-shadow:0 4px 12px rgba(37,99,235,.35)}
+.pos .pay-go{width:100%;min-height:66px;margin-top:10px;border:0;border-radius:16px;background:#16a34a;color:#fff!important;font-size:20px;font-weight:900!important;box-shadow:0 6px 16px rgba(22,163,74,.35);cursor:pointer}
+.pos .pay-go.part{background:#0d9488;box-shadow:0 6px 16px rgba(13,148,136,.35)}.pos .pay-go:disabled{background:#cbd5e1;color:#64748b!important;box-shadow:none}
+.pos .inv-open{width:100%;margin:6px 0;min-height:50px;border-radius:14px;border:2px dashed #d97706;background:#fffbeb;color:#92400e!important;font-weight:900!important;font-size:16px;cursor:pointer}
+.inv-box{border:2px solid #d97706;background:#fffbeb;border-radius:14px;padding:10px;margin:6px 0;display:grid;gap:6px;text-align:left;color:#111827}
+.inv-box input{background:#fff;color:#111827}
+.pos .inv-x{border:1px solid #fca5a5;background:#fff;color:#b91c1c!important;border-radius:10px;padding:6px 10px;font-weight:800!important;cursor:pointer}
+.pos .inv-find{flex:none;border:0;border-radius:10px;padding:0 14px;background:#d97706;color:#fff!important;font-weight:900!important;font-size:15px;cursor:pointer}.pos .inv-find:disabled{background:#fcd34d;color:#78350f!important}
 .dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
 .pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
 .pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}
