@@ -386,7 +386,8 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
   const wide = useWide();
   const [f, setF] = useState(null);
   const [area, setArea] = useState(null);
-  const [view, setView] = useState(null); // map | grid
+  const [view, setViewRaw] = useState(() => { try { return localStorage.getItem("pos_floor_view") || null; } catch { return null; } }); // map | grid (θυμάται ανά συσκευή)
+  const setView = (v) => { setViewRaw(v); try { localStorage.setItem("pos_floor_view", v); } catch {} };
   const [, tick] = useState(0);
   const boxRef = useRef(null);
   const [boxW, setBoxW] = useState(800);
