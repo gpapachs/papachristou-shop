@@ -201,6 +201,14 @@ export default function FloorPlan() {
               <label style={{ fontSize: 12.5, fontWeight: 700 }}>Πλάτος<input style={inp} type="number" step={50} value={area.width} onChange={(e) => upd((n) => { n.areas.find((a) => a.id === area.id).width = +e.target.value || 1000; })} /></label>
               <label style={{ fontSize: 12.5, fontWeight: 700 }}>Βάθος<input style={inp} type="number" step={50} value={area.height} onChange={(e) => upd((n) => { n.areas.find((a) => a.id === area.id).height = +e.target.value || 700; })} /></label>
             </div>
+            <div style={{ fontSize: 12, color: "#475569", background: "#fff", border: "1px dashed #cbd5e1", borderRadius: 8, padding: "6px 8px" }}>
+              Κλίμακα: 1 μονάδα = 1 εκ. (100 = 1 μέτρο). Μέτρα τον χώρο σε πλακάκια 60×60:
+              <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: 4 }}>
+                <input style={{ ...inp, width: 64 }} type="number" min={3} max={60} placeholder="φάρδος" value={Math.round(area.width / 60)} onChange={(e) => upd((n) => { n.areas.find((a) => a.id === area.id).width = Math.max(5, +e.target.value || 0) * 60; })} />
+                × <input style={{ ...inp, width: 64 }} type="number" min={3} max={60} placeholder="βάθος" value={Math.round(area.height / 60)} onChange={(e) => upd((n) => { n.areas.find((a) => a.id === area.id).height = Math.max(5, +e.target.value || 0) * 60; })} />
+                πλακάκια = {(area.width / 100).toFixed(1)}×{(area.height / 100).toFixed(1)} μ.
+              </div>
+            </div>
             <div style={{ fontSize: 12.5, fontWeight: 700 }}>Δάπεδο (φόντο)</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(64px,1fr))", gap: 6 }}>
               {FLOORS.map(([k, l]) => (

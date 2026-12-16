@@ -4,7 +4,7 @@ import { db } from "../../../lib/orders";
 import { getResSettings, patchResSettings } from "../../../lib/store";
 
 const SHAPES = new Set(["rect", "round", "oval", "booth", "stool"]);
-const DTYPES = new Set(["wall", "window", "door", "bar", "kitchen", "cashier", "wc", "column", "zone", "plant", "label"]);
+const DTYPES = new Set(["wall", "window", "door", "bar", "kitchen", "cashier", "wc", "column", "zone", "plant", "label", "greenwall", "mirror", "slats", "shelf"]);
 const int = (v, d = 0) => (Number.isFinite(+v) ? Math.round(+v) : d);
 
 export default async function handler(req, res) {
