@@ -74,6 +74,8 @@ export default async function handler(req, res) {
       }
       case "customer": { await POS.updateCustomer(CID(b.ticket_id), b.customer, who); return res.json(await POS.ticketView(CID(b.ticket_id))); }
       case "calls": return res.json({ calls: await POS.recentCalls() });
+      case "platform-inbox": return res.json(await POS.platformInbox());
+      case "platform-done": return res.json(await POS.platformDone(Number(b.id)));
       case "caller": return res.json(await POS.lookupCaller(String(q.number || b.number || "")));
       case "call-done": await POS.markCall(Number(b.id)); return res.json({ ok: true });
       case "ticket": return res.json(await POS.ticketView(CID(q.id || b.id)));

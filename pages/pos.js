@@ -765,6 +765,59 @@ function ResList({ f, openIds, onSeat, onClose }) {
   );
 }
 
+// ===== Παραγγελίες πλατφορμών (Wolt / efood / box) =====
+const PLAT = [["wolt", "WOLT", "#00a3e0"], ["efood", "EFOOD", "#e2001a"], ["box", "BOX", "#f59e0b"]];
+function PlatformBtn({ onCreated, onErr }) {
+  const [open, setOpen] = useState(false);
+  const [inbox, setInbox] = useState([]);
+  const [fm, setFm] = useState({ platform: "wolt", pcode: "", name: "", notes: "", cap: null });
+  const [busy, setBusy] = useState(false);
+  const load = () => api("platform-inbox", null, "GET").then((j) => setInbox(j.list || [])).catch(() => {});
+  useEffect(() => { load(); const t = setInterval(() => document.visibilityState === "visible" && load(), 15000); return () => clearInterval(t); }, []);
+  const prev = useRef(0);
+  useEffect(() => { if (inbox.length > prev.current) { try { navigator.vibrate && navigator.vibrate(200); } catch {} } prev.current = inbox.length; }, [inbox.length]);
+  async function create() {
+    if (busy) return; setBusy(true);
+    try {
+      const j = await api("counter", { kind: "counter", customer: { platform: fm.platform, pcode: fm.pcode, name: fm.name, notes: fm.notes, pay: "paid", type: "pickup" } });
+      if (fm.cap) await api("platform-done", { id: fm.cap }).catch(() => {});
+      setOpen(false); setFm({ platform: fm.platform, pcode: "", name: "", notes: "", cap: null }); load(); onCreated(j.ticket_id);
+    } catch (e) { onErr(e); }
+    setBusy(false);
+  }
+  return <>
+    <button className={"pend plat" + (inbox.length ? " has" : "")} onClick={() => { setOpen(true); load(); }}>🛵 Wolt / efood / box{inbox.length ? <i>{inbox.length}</i> : null}</button>
+    {open && (
+      <div className="pos-kpw" onClick={() => setOpen(false)}>
+        <div className="rg-modal pl-modal" onClick={(e) => e.stopPropagation()}>
+          <h3>🛵 Παραγγελία πλατφόρμας</h3>
+          <div className="pl-chips">{PLAT.map(([k, l, c]) => <button key={k} className={fm.platform === k ? "on" : ""} style={fm.platform === k ? { background: c, borderColor: c } : { borderColor: c, color: c }} onClick={() => setFm({ ...fm, platform: k })}>{l}</button>)}</div>
+          <div className="pl-row">
+            <label>Κωδικός παραγγελίας<input value={fm.pcode} onChange={(e) => setFm({ ...fm, pcode: e.target.value })} placeholder="π.χ. 4F2A" /></label>
+            <label>Όνομα πελάτη<input value={fm.name} onChange={(e) => setFm({ ...fm, name: e.target.value })} placeholder="προαιρετικό" /></label>
+          </div>
+          <label className="pl-n">Σημείωση<input value={fm.notes} onChange={(e) => setFm({ ...fm, notes: e.target.value })} placeholder="π.χ. χωρίς κρεμμύδι, ώρα παραλαβής 21:40" /></label>
+          <button className="pl-go" disabled={busy} onClick={create}>➤ Άνοιγμα — μετά βάζεις τα είδη από το μενού</button>
+          <div className="pl-inbox">
+            <b>📥 Ήρθαν από τον εικονικό εκτυπωτή (τελ. 4 ώρες)</b>
+            {!inbox.length && <div className="tt-hint">Τίποτα ακόμη. Όταν το tablet της πλατφόρμας τυπώνει στον υπολογιστή του ταμείου, οι παραγγελίες εμφανίζονται εδώ.</div>}
+            {inbox.map((c) => (
+              <div key={c.id} className={"pl-cap" + (fm.cap === c.id ? " on" : "")}>
+                <div className="pl-cap-h"><span>{(c.label || "?").toUpperCase()}</span> {new Date(c.at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}
+                  <button onClick={() => setFm({ ...fm, platform: PLAT.some((p) => p[0] === c.label) ? c.label : fm.platform, cap: c.id })}>Χρήση</button>
+                  <button className="x" onClick={async () => { await api("platform-done", { id: c.id }).catch(onErr); load(); }}>✓ Έγινε</button>
+                </div>
+                <pre>{c.text}</pre>
+              </div>
+            ))}
+          </div>
+          <button className="pos-ghost" onClick={() => setOpen(false)}>Κλείσιμο</button>
+        </div>
+      </div>
+    )}
+  </>;
+}
+
 function FloorMap({ area, tables, openBy, onPick, resBy }) {
   return (
     <div className="pos-map" style={{ margin: 12 }}>
@@ -1919,6 +1972,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             ); })}
             {!cur && <button className="wtab on">Νέα παραγγελία</button>}
             <button className="add" onClick={() => pick(null)}>＋ Νέα</button>
+            <PlatformBtn onCreated={(id) => pick(id, "take")} onErr={onErr} />
             <button className={"pend hold" + (parked.length ? " has" : "")} onClick={() => setPendList(true)}>⏸ Σε αναμονή{parked.length ? <i>{parked.length}</i> : null}</button>
             <button className="pend" onClick={openHist}>✅ Ολοκληρωμένες</button>
 
@@ -2971,6 +3025,16 @@ const CSS = `
 .pos .rs-btn{background:#7c3aed!important;color:#fff!important;border-color:#7c3aed!important;font-weight:900!important}
 .rs-badge{color:#6d28d9!important;font-weight:800}
 .pos .cf-t.rsv{border-color:#a78bfa;background:#f5f3ff}
+.pos .pend.plat{border-color:#00a3e0!important;color:#0369a1}.pos .pend.plat.has{background:#00a3e0!important;color:#fff!important;animation:rdy .5s}
+.pl-modal{max-width:560px;max-height:88vh;overflow:auto}.pl-modal h3{margin:0 0 10px}
+.pl-chips{display:flex;gap:8px;margin-bottom:10px}.pos .pl-chips button{flex:1;border:2px solid;border-radius:12px;padding:12px;background:var(--bg);font-weight:900!important;font-size:16px;cursor:pointer}.pos .pl-chips button.on{color:#fff!important}
+.pl-row{display:flex;gap:8px}.pl-row label,.pl-n{flex:1;display:grid;gap:4px;font-size:12.5px;font-weight:800;margin-bottom:8px}
+.pl-row input,.pl-n input{border:1px solid var(--line);border-radius:10px;padding:10px;font-size:15px;background:var(--bg);color:inherit}
+.pos .pl-go{width:100%;border:0;border-radius:12px;padding:14px;background:#16a34a;color:#fff!important;font-weight:900!important;font-size:16px;cursor:pointer;margin:4px 0 12px}
+.pl-inbox{border-top:1px solid var(--line);padding-top:10px;margin-bottom:10px;display:grid;gap:8px}
+.pl-cap{border:1px solid var(--line);border-radius:10px;padding:8px}.pl-cap.on{border:2px solid #16a34a}
+.pl-cap-h{display:flex;gap:8px;align-items:center;font-size:13px}.pl-cap-h span{font-weight:900}.pos .pl-cap-h button{margin-left:auto;border:0;border-radius:8px;padding:6px 10px;background:#0369a1;color:#fff!important;font-weight:800!important;cursor:pointer}.pos .pl-cap-h button.x{margin-left:0;background:#64748b}
+.pl-cap pre{white-space:pre-wrap;font-size:11.5px;max-height:160px;overflow:auto;margin:6px 0 0;background:var(--bg);padding:6px;border-radius:8px}
 .dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
 .pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
 .pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}
