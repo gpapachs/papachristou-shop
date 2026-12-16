@@ -51,6 +51,7 @@ function CustomerDialog({ data, onClose, onSaved, onErased }) {
   const c0 = data.customer;
   const [f, setF] = useState(() => ({ name: c0.name || "", phone: c0.phone || "", email: c0.email || "", notes: c0.notes || "", addresses: (c0.addresses || []).map((a) => ({ ...a })) }));
   const [busy, setBusy] = useState(false);
+  const [mapI, setMapI] = useState(0);
   const dirty = JSON.stringify(f) !== JSON.stringify({ name: c0.name || "", phone: c0.phone || "", email: c0.email || "", notes: c0.notes || "", addresses: (c0.addresses || []).map((a) => ({ ...a })) });
   const orders = data.orders || [];
   const spent = orders.filter((o) => o.status !== "cancelled").reduce((a, o) => a + (o.total_cents || 0), 0);
@@ -117,6 +118,8 @@ function CustomerDialog({ data, onClose, onSaved, onErased }) {
           <div style={{ display: "flex", alignItems: "center" }}><H c="#0f766e">📍 Διευθύνσεις ({f.addresses.length})</H><span style={{ flex: 1 }} />
             <button className="adm-btn ghost sm" onClick={() => setF({ ...f, addresses: [...f.addresses, { street: "", number: "", area: "", floor: "", bell: "", notes: "" }] })}>+ Διεύθυνση</button></div>
           {!f.addresses.length && <div style={{ color: "#6b7280", fontSize: 13.5 }}>Καμία διεύθυνση.</div>}
+          {f.addresses.length > 0 && <AddrMap a={f.addresses[Math.min(mapI, f.addresses.length - 1)]} />}
+          {f.addresses.length > 1 && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", margin: "6px 0" }}>{f.addresses.map((a, i) => <button key={i} className={"adm-btn sm " + (i === mapI ? "" : "ghost")} onClick={() => setMapI(i)}>🗺 {[a.street, a.number].filter(Boolean).join(" ") || "—"}</button>)}</div>}
           {f.addresses.map((a, i) => (
             <div key={i} style={{ display: "grid", gridTemplateColumns: "2fr 0.7fr 1.3fr 1fr 1.2fr auto", gap: 6, padding: "8px 0", borderTop: i ? "1px solid #e2e8f0" : 0, alignItems: "end" }}>
               <L t="Οδός"><input style={inp} value={a.street || ""} onChange={(e) => setA(i, "street", e.target.value)} /></L>
@@ -130,26 +133,65 @@ function CustomerDialog({ data, onClose, onSaved, onErased }) {
           ))}
         </div>
 
-        <div style={cbox("#7c3aed", "#faf7ff")}>
-          <H c="#7c3aed">🧾 Online παραγγελίες ({orders.length})</H>
-          {!orders.length && <div style={{ color: "#6b7280", fontSize: 13.5 }}>Καμία online παραγγελία{c0.orders_count ? ` (τα ${c0.orders_count} παραγγελίες/${eur(c0.total_cents)} είναι από το FastOrder)` : ""}.</div>}
-          {orders.map((o) => {
-            const st = ST[o.status] || [o.status, "#64748b"];
-            return (
-              <div key={o.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "7px 0", borderTop: "1px solid #ede9fe", fontSize: 13.5 }}>
-                <span style={{ flex: 1 }}><b>#{o.code}</b> · {day(o.created_at)} · <span style={{ color: st[1], fontWeight: 800 }}>{st[0]}</span> · {o.method === "delivery" ? "🛵" : "🛍"} {o.payment === "card" ? "💳" : "💶"}
-                  <div style={{ color: "#6b7280" }}>{(o.items || []).map((l) => `${l.qty}× ${l.name}`).join(", ")}</div></span>
-                <b style={{ whiteSpace: "nowrap" }}>{eur(o.total_cents)}</b>
-              </div>
-            );
-          })}
-        </div>
+        <OrdersBox title="🧾 Online παραγγελίες" c="#7c3aed" bg="#faf7ff" rows={orders.map((o) => ({ key: "o" + o.id, no: "#" + o.code, at: o.created_at, total: o.total_cents, cancelled: o.status === "cancelled", o }))}
+          empty={c0.orders_count ? `Καμία online παραγγελία (τα ${c0.orders_count} παραγγελίες / ${eur(c0.total_cents)} είναι από το FastOrder).` : "Καμία online παραγγελία."}
+          detail={(r) => { const o = r.o; const st = ST[o.status] || [o.status, "#64748b"]; return (<>
+            <div style={{ marginBottom: 6 }}><span style={{ color: st[1], fontWeight: 800 }}>{st[0]}</span> · {o.method === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"} · {o.payment === "card" ? "💳 Κάρτα" : "💶 Μετρητά"}{o.receipt && o.receipt.mark ? ` · ΜΑΡΚ ${o.receipt.mark}` : ""}</div>
+            {(o.items || []).map((l, i) => <div key={i} style={{ display: "flex", justifyContent: "space-between" }}><span>{l.qty}× {l.name}{(l.options || l.extras || []).length ? <span style={{ color: "#6b7280" }}> · {(l.options || l.extras).map((e) => e.name || e).join(", ")}</span> : null}</span><span>{eur(l.total_cents)}</span></div>)}
+            {o.delivery_fee_cents > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Κόστος διανομής</span><span>{eur(o.delivery_fee_cents)}</span></div>}
+            {o.notes && <div style={{ marginTop: 4, color: "#92400e" }}>📝 {o.notes}</div>}
+          </>); }} />
+
+        <OrdersBox title="☎ Τηλεφωνικές / ταμείου" c="#be185d" bg="#fff7fb" rows={(data.phone_orders || []).map((t) => ({ key: "t" + t.id, no: t.no ? "#" + t.no : "#" + t.id, at: t.at, total: t.total_cents, cancelled: t.status === "void", t }))}
+          empty="Καμία τηλεφωνική παραγγελία με αυτό το τηλέφωνο."
+          detail={(r) => { const t = r.t; return (<>
+            <div style={{ marginBottom: 6 }}>{t.type === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"} · {t.status === "closed" ? <b style={{ color: "#15803d" }}>Ολοκληρώθηκε</b> : t.status === "void" ? <b style={{ color: "#b91c1c" }}>Ακυρώθηκε</b> : <b style={{ color: "#b45309" }}>Ανοιχτή</b>}{t.payment ? " · " + ({ cash: "💶 Μετρητά", card: "💳 Κάρτα", iris: "IRIS" }[t.payment] || t.payment) : ""}{t.waiter ? " · " + t.waiter : ""}{t.marks.length ? " · ΜΑΡΚ " + t.marks.join(", ") : ""}</div>
+            {t.address && <div style={{ color: "#6b7280" }}>📍 {t.address}</div>}
+            {t.items.length ? t.items.map((l, i) => <div key={i} style={{ display: "flex", justifyContent: "space-between" }}><span>{l.qty}× {l.name}{l.extras.length ? <span style={{ color: "#6b7280" }}> · {l.extras.join(", ")}</span> : null}</span><span>{eur(l.total_cents)}</span></div>) : <div style={{ color: "#6b7280" }}>Δεν κόπηκε απόδειξη — δεν υπάρχουν γραμμές.</div>}
+            {t.note && <div style={{ marginTop: 4, color: "#92400e" }}>📝 {t.note}</div>}
+          </>); }} />
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
           <button className="adm-btn ghost sm" onClick={exportData}>⬇ Εξαγωγή στοιχείων (αίτημα πρόσβασης)</button>
           <button className="adm-btn danger sm" onClick={erase}>Διαγραφή πελάτη (αίτημα διαγραφής)</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Χάρτης διεύθυνσης (πόλη προεπιλογή: Τρίκαλα)
+function AddrMap({ a }) {
+  const q = [[a.street, a.number].filter(Boolean).join(" "), a.area, /τρ[ιί]καλ/i.test(a.area || "") ? "" : "Τρίκαλα"].filter(Boolean).join(", ");
+  if (!a.street) return null;
+  const src = a.lat && a.lng ? `https://maps.google.com/maps?q=${a.lat},${a.lng}&z=17&output=embed` : `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=17&output=embed`;
+  return (
+    <div style={{ margin: "6px 0 10px" }}>
+      <iframe title="Χάρτης" src={src} style={{ width: "100%", height: 260, border: 0, borderRadius: 10 }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+      <a href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(q)} target="_blank" rel="noreferrer" style={{ fontSize: 12.5 }}>Άνοιγμα στους χάρτες ↗</a>
+    </div>
+  );
+}
+
+// Λίστα παραγγελιών: μόνο αριθμός · ημερομηνία · ποσό — πάτημα ανοίγει τις λεπτομέρειες
+function OrdersBox({ title, c, bg, rows, detail, empty }) {
+  const [open, setOpen] = useState(null);
+  const sum = rows.filter((r) => !r.cancelled).reduce((a, r) => a + (r.total || 0), 0);
+  return (
+    <div style={cbox(c, bg)}>
+      <div style={{ display: "flex", alignItems: "baseline" }}><H c={c}>{title} ({rows.length})</H><span style={{ flex: 1 }} /><b style={{ color: c }}>{eur(sum)}</b></div>
+      {!rows.length && <div style={{ color: "#6b7280", fontSize: 13.5 }}>{empty}</div>}
+      {rows.map((r) => (
+        <div key={r.key} style={{ borderTop: "1px solid #e5e7eb" }}>
+          <div onClick={() => setOpen(open === r.key ? null : r.key)} style={{ display: "flex", gap: 10, padding: "8px 2px", cursor: "pointer", fontSize: 14, opacity: r.cancelled ? 0.55 : 1, textDecoration: r.cancelled ? "line-through" : "none" }}>
+            <b style={{ minWidth: 64 }}>{r.no}</b>
+            <span style={{ flex: 1, color: "#475569" }}>{r.at ? new Date(r.at).toLocaleString("el-GR", { timeZone: "Europe/Athens", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}</span>
+            <b style={{ fontVariantNumeric: "tabular-nums" }}>{eur(r.total)}</b>
+            <span style={{ color: c, width: 14 }}>{open === r.key ? "▾" : "▸"}</span>
+          </div>
+          {open === r.key && <div style={{ background: "#fff", border: `1px solid ${c}33`, borderRadius: 10, padding: 10, margin: "0 0 8px", fontSize: 13.5 }}>{detail(r)}</div>}
+        </div>
+      ))}
     </div>
   );
 }

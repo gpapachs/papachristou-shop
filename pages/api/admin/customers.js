@@ -11,7 +11,29 @@ export default async function handler(req, res) {
         if (!c) return res.status(404).json({ error: "Δεν βρέθηκε." });
         const { pw_hash, ...rest } = c;
         const orders = await listOrders({ customerId: c.id, limit: 100 });
-        return res.status(200).json({ customer: { ...rest, has_account: !!pw_hash }, orders });
+        // τηλεφωνικές / ταμείου (POS) με το ίδιο τηλέφωνο
+        let phone_orders = [];
+        try {
+          const { db } = await import("../../../lib/orders");
+          const s = await db();
+          const ph = String(c.phone || "").replace(/\D/g, "").slice(-10);
+          if (ph.length >= 10) {
+            const { data: ts } = await s.from("pos_tickets").select("id,day_no,kind,table_name,customer,opened_at,closed_at,status,note,waiter").neq("kind", "table").ilike("customer->>phone", "%" + ph + "%").order("id", { ascending: false }).limit(60);
+            const ids = (ts || []).map((t) => t.id);
+            const [{ data: ls }, { data: rcs }] = ids.length ? await Promise.all([
+              s.from("pos_lines").select("ticket_id,name,qty,price_cents,extras").in("ticket_id", ids),
+              s.from("pos_receipts").select("ticket_id,total_cents,payment,receipt_mark,created_at").in("ticket_id", ids),
+            ]) : [{ data: [] }, { data: [] }];
+            phone_orders = (ts || []).map((t) => {
+              const lines = (ls || []).filter((l) => l.ticket_id === t.id);
+              const r = (rcs || []).filter((x) => x.ticket_id === t.id);
+              return { id: t.id, no: t.day_no, label: t.table_name, kind: t.kind, type: t.customer && t.customer.type, status: t.status, at: t.opened_at, closed_at: t.closed_at, note: t.note, waiter: t.waiter,
+                address: t.customer && t.customer.address, total_cents: r.reduce((a, x) => a + (x.total_cents || 0), 0) || lines.reduce((a, l) => a + l.qty * l.price_cents, 0),
+                payment: r[0] && r[0].payment, marks: r.map((x) => x.receipt_mark).filter(Boolean), items: lines.map((l) => ({ name: l.name, qty: l.qty, total_cents: l.qty * l.price_cents, extras: (l.extras || []).map((e) => e.name) })) };
+            });
+          }
+        } catch (e) { phone_orders = []; }
+        return res.status(200).json({ customer: { ...rest, has_account: !!pw_hash }, orders, phone_orders });
       }
       return res.status(200).json({ customers: await listCustomers({ q: req.query.q || "" }) });
     }
