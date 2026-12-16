@@ -7,7 +7,7 @@ import { permsFor, ACTION_PERM, PERM_LABEL } from "../../../lib/posRoles";
 
 // API του POS (σερβιτόροι). Όλες οι κινήσεις περνούν από εδώ με τον χρήστη του cookie pos_auth.
 const PAYS = ["cash", "card", "iris"];
-const MUT = new Set(["add", "clear", "draft", "send", "cancel", "pay", "checkout", "dispatch", "note", "void", "close", "cancel-order", "customer", "reopen"]);
+const MUT = new Set(["move", "cancel-round", "void-table", "add", "clear", "draft", "send", "cancel", "pay", "checkout", "dispatch", "note", "void", "close", "cancel-order", "customer", "reopen"]);
 const CID = (x) => { const v = String(x || ""); if (!/^[0-9a-f-]{36}$/i.test(v)) throw Object.assign(new Error("Η παραγγελία δεν είναι πια ανοιχτή."), { gone: true }); return v; };
 
 export default async function handler(req, res) {
@@ -105,6 +105,9 @@ export default async function handler(req, res) {
       case "inv-customers": return res.json({ list: await POS.invoiceCustomers(String(q.q || "")) });
       case "receipts": return res.json({ list: await POS.recentReceipts() });
       case "void": await POS.voidTicket(CID(b.ticket_id), who); return res.json({ ok: true });
+      case "move": return res.json(await POS.moveTable(CID(b.ticket_id), Number(b.table_id), who));
+      case "cancel-round": await POS.cancelRound(CID(b.ticket_id), Number(b.round_id), b.reason, who); return res.json(await POS.ticketView(CID(b.ticket_id)));
+      case "void-table": await POS.voidTableOrder(CID(b.ticket_id), b.reason, who); return res.json({ ok: true });
       case "close": await POS.closeTicket(CID(b.ticket_id), who); return res.json({ ok: true });
       case "open-notes": if (who.role !== "admin") return res.status(403).json({ error: "Μόνο διαχειριστές." }); return res.json({ notes: await POS.openNotes() });
       default: return res.status(404).json({ error: "Άγνωστη ενέργεια." });

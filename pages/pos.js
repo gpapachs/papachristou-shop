@@ -512,6 +512,126 @@ function FloorMap({ area, tables, openBy, onPick }) {
   );
 }
 
+// ===== Ενέργειες τραπεζιού: μεταφορά / ένωση, ακύρωση είδους / ΔΕΠΑ / ολόκληρου τραπεζιού =====
+const CX_REASONS = ["Λάθος παραγγελία", "Δεν το ήθελε ο πελάτης", "Άργησε / έφυγε ο πελάτης", "Πρόβλημα στο φαγητό"];
+function TableTools({ id, user, start = "move", onClose, onChanged, onMoved, onVoided, say, onErr }) {
+  const [tab, setTab] = useState(start);
+  const [v, setV] = useState(null);
+  const [fl, setFl] = useState(null);
+  const [area, setArea] = useState(null);
+  const [pick, setPick] = useState(null);   // τραπέζι-στόχος
+  const [cx, setCx] = useState(null);       // { kind: line|round|all, line?, round?, qty }
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = () => api("ticket", { id }, "GET").then(setV).catch(onErr);
+  useEffect(() => { load(); api("floor", null, "GET").then((f) => { setFl(f); }).catch(onErr); }, [id]);
+  async function run(fn) { if (busy) return; setBusy(true); try { await fn(); } catch (e) { onErr(e); } setBusy(false); }
+  if (!v || !fl) return <div className="pos-kpw" onClick={onClose}><div className="rg-modal tt-modal" onClick={(e) => e.stopPropagation()}>Φόρτωση…</div></div>;
+  const me = v.ticket;
+  const openBy = new Map(fl.open.filter((t) => t.table_id).map((t) => [t.table_id, t]));
+  const ar = fl.areas.find((a) => a.id === area) || fl.areas.find((a) => fl.tables.some((t) => t.id === me.table_id && t.area_id === a.id)) || fl.areas[0];
+  const sent = v.lines.filter((l) => l.status === "sent");
+  const rounds = v.rounds.filter((r) => r.status === "sent").map((r, i) => ({ ...r, n: i + 1, ls: sent.filter((l) => l.round_id === r.id) })).filter((r) => r.ls.length);
+  const anyPaid = sent.some((l) => l.paid_qty > 0 || l.comp_qty > 0);
+  const eurL = (ls) => eur(ls.reduce((a, l) => a + l.qty * l.price_cents, 0));
+  const tgtOpen = pick && openBy.get(pick.id);
+  return (
+    <div className="pos-kpw" onClick={onClose}>
+      <div className="rg-modal tt-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="tt-h"><b>{me.table_name}</b><span>{eur(v.due)} υπόλοιπο</span><button className="tt-x" onClick={onClose}>✕</button></div>
+        <div className="tt-tabs">
+          {can(user, "tables") && <button className={tab === "move" ? "on" : ""} onClick={() => setTab("move")}>⇄ Μεταφορά / Ένωση</button>}
+          {(can(user, "cancel_sent") || can(user, "void_order")) && <button className={tab === "cancel" ? "on cx" : "cx"} onClick={() => setTab("cancel")}>✕ Ακυρώσεις</button>}
+        </div>
+
+        {tab === "move" && (
+          <>
+            <div className="tt-hint">Πάτα <b className="g">άδειο</b> τραπέζι για <b>μεταφορά</b> ή <b className="o">ανοιχτό</b> για <b>ένωση</b> (όλα τα είδη και τα ΔΕΠΑ πάνε εκεί).</div>
+            <div className="tt-areas">{fl.areas.map((a) => <button key={a.id} className={ar && ar.id === a.id ? "on" : ""} onClick={() => { setArea(a.id); setPick(null); }}>{a.name}</button>)}</div>
+            <div className="tt-grid">
+              {fl.tables.filter((t) => ar && t.area_id === ar.id).map((t) => {
+                const o = openBy.get(t.id), mine = t.id === me.table_id;
+                return (
+                  <button key={t.id} disabled={mine} className={"tt-t " + (mine ? "me" : o ? "open" : "free") + (pick && pick.id === t.id ? " sel" : "")} onClick={() => setPick(t)}>
+                    <b>{t.name}</b><span>{mine ? "αυτό" : o ? eur(o.due) + (o.lock ? " · 🔒" : "") : t.seats + " θέσεις"}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {pick && (
+              <div className={"tt-conf " + (tgtOpen ? "o" : "g")}>
+                {tgtOpen
+                  ? <>Ένωση: όλα τα είδη του <b>{me.table_name}</b> πάνε στο <b>{pick.name}</b> ({eur(tgtOpen.due)}) και το {me.table_name} κλείνει.{anyPaid && <div className="tt-warn">Το {me.table_name} έχει μερική πληρωμή — κάνε την ένωση ανάποδα (άνοιξε το {pick.name} και ένωσέ το εδώ).</div>}</>
+                  : <>Μεταφορά: το <b>{me.table_name}</b> πάει στο <b>{pick.name}</b> με όλα τα είδη και τα ΔΕΠΑ του.</>}
+                <div className="tt-acts">
+                  <button className="pos-btn x-cancel" onClick={() => setPick(null)}>Άκυρο</button>
+                  <button className="pos-btn big pay" disabled={busy || (tgtOpen && anyPaid)} onClick={() => run(async () => {
+                    const r = await api("move", { ticket_id: id, table_id: pick.id });
+                    say(r.mode === "merge" ? `Ενώθηκε με ${r.to} ✓` : `Μεταφέρθηκε στο ${r.to} ✓`);
+                    onMoved && onMoved(r.ticket_id, r.mode);
+                  })}>{busy ? "…" : tgtOpen ? "⇄ ΕΝΩΣΗ" : "⇄ ΜΕΤΑΦΟΡΑ"}</button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+
+        {tab === "cancel" && !cx && (
+          <div className="tt-cx">
+            {!rounds.length && <div className="pos-empty">Δεν έχουν σταλεί είδη.</div>}
+            {rounds.map((r) => (
+              <div key={r.id} className="tt-round">
+                <div className="tt-rh">
+                  <span>Γύρος {r.n} · {new Date(r.sent_at).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" })}{r.note_num ? ` · ΔΕΠΑ ${r.note_num}` : r.note_mark ? " · ΔΕΠΑ" : " · χωρίς ΔΕΠΑ ακόμα"}</span>
+                  <b>{eurL(r.ls)}</b>
+                  {can(user, "cancel_sent") && <button className="tt-cxb" disabled={r.ls.some((l) => l.paid_qty > 0 || l.comp_qty > 0)} onClick={() => { setCx({ kind: "round", round: r }); setReason(""); }}>Ακύρωση ΔΕΠΑ</button>}
+                </div>
+                {r.ls.map((l) => {
+                  const left = l.qty - l.paid_qty - l.comp_qty;
+                  return (
+                    <div key={l.id} className="tt-line">
+                      <span><b>{l.qty}×</b> {l.name}{l.paid_qty > 0 && <i> · πληρωμένα {l.paid_qty}</i>}{l.from_table && <i> · από {l.from_table}</i>}</span>
+                      <span>{eur(l.qty * l.price_cents)}</span>
+                      {can(user, "cancel_sent") && left > 0 && <button className="tt-cxb sm" onClick={() => { setCx({ kind: "line", line: l, qty: 1, max: left }); setReason(""); }}>− Ακύρωση</button>}
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+            {can(user, "void_order") && rounds.length > 0 && (
+              <button className="pos-btn big danger" style={{ width: "100%", marginTop: 10 }} disabled={anyPaid} title={anyPaid ? "Έχει μερική πληρωμή" : ""} onClick={() => { setCx({ kind: "all" }); setReason(""); }}>
+                ✕ Ακύρωση ολόκληρου τραπεζιού {anyPaid ? "(έχει μερική πληρωμή)" : `· ${eur(v.total)}`}
+              </button>
+            )}
+          </div>
+        )}
+
+        {tab === "cancel" && cx && (
+          <div className="tt-cx">
+            <div className="tt-conf o">
+              {cx.kind === "line" && <>Ακύρωση <b>{cx.line.name}</b> — πόσα;
+                <div className="pos-step" style={{ margin: "8px 0" }}><button onClick={() => setCx({ ...cx, qty: Math.max(1, cx.qty - 1) })}>−</button><button className="qn">{cx.qty}</button><button onClick={() => setCx({ ...cx, qty: Math.min(cx.max, cx.qty + 1) })}>+</button></div></>}
+              {cx.kind === "round" && <>Ακύρωση ολόκληρου του <b>Γύρου {cx.round.n}</b> ({cx.round.ls.map((l) => `${l.qty}× ${l.name}`).join(", ")}) — {eurL(cx.round.ls)}. Βγαίνει ακυρωτικό ΔΕΠΑ.</>}
+              {cx.kind === "all" && <>Ακύρωση <b>όλου του {me.table_name}</b> ({eur(v.total)}). Ακυρώνονται όλα τα ΔΕΠΑ και το τραπέζι κλείνει χωρίς απόδειξη.</>}
+              <div className="tt-reasons">{CX_REASONS.map((x) => <button key={x} className={reason === x ? "on" : ""} onClick={() => setReason(x)}>{x}</button>)}</div>
+              <input className="tt-in" placeholder="Λόγος ακύρωσης…" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <div className="tt-acts">
+                <button className="pos-btn x-cancel" onClick={() => setCx(null)}>Πίσω</button>
+                <button className="pos-btn big danger" disabled={busy || !reason.trim()} onClick={() => run(async () => {
+                  if (cx.kind === "line") { const nv = await api("cancel", { ticket_id: id, line_id: cx.line.id, qty: cx.qty, reason }); setV(nv); onChanged && onChanged(nv); say("Ακυρώθηκε ✓"); }
+                  else if (cx.kind === "round") { const nv = await api("cancel-round", { ticket_id: id, round_id: cx.round.id, reason }); setV(nv); onChanged && onChanged(nv); say("Ακυρώθηκε το ΔΕΠΑ ✓"); }
+                  else { await api("void-table", { ticket_id: id, reason }); say(`Ακυρώθηκε το ${me.table_name} ✓`); onVoided && onVoided(); return; }
+                  setCx(null);
+                })}>{busy ? "…" : "✕ ΑΚΥΡΩΣΗ"}</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
   const [fv, setFv] = useFloorView("map");
   const [f, setF] = useState(null);
@@ -592,6 +712,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const [catalog, setCatalog] = useState(null);
   const [view, setView] = useState("menu"); // menu | bill
   const [sheet, setSheet] = useState(null); // drafts | cancel{line} | pay | note{line}
+  const [tools, setTools] = useState(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [kp, setKp] = useState(null); // { line, val } αριθμητικό πληκτρολόγιο
@@ -832,6 +953,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
           </div>
           {sent.length > 0 && (
             <div className="pos-mini-acts">
+              {v.ticket.kind === "table" && can(user, "tables") && <button className="pos-btn ghost" onClick={() => setTools("move")}>⇄ Μεταφορά</button>}
+              {v.ticket.kind === "table" && (can(user, "cancel_sent") || can(user, "void_order")) && <button className="pos-btn ghost tt-cxg" onClick={() => setTools("cancel")}>✕ Ακυρώσεις</button>}
               <button className="pos-btn ghost" onClick={() => setSheet({ k: "reprint" })}>🖨 Επανεκτύπωση</button>
               <button className="pos-btn ghost" disabled={busy || v.due <= 0} onClick={() => run(async () => { const r = await api("bill", { ticket_id: id }); say(`Λογαριασμός ${eur(r.total)} → εκτύπωση ✓`); })}>🧾 Λογαριασμός</button>
             </div>
@@ -888,6 +1011,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         </div>
       )}
 
+      {tools && <TableTools id={id} user={user} start={tools} say={say} onErr={onErr} onClose={() => { setTools(null); reload(); }}
+        onChanged={(nv) => setV(nv)} onMoved={(nid, mode) => { setTools(null); if (mode === "merge") onBack(); else reload(); }} onVoided={() => { setTools(null); onBack(); }} />}
       {sheet && sheet.k === "cancel" && (() => {
         const l = sheet.line, max = l.qty - l.paid_qty - l.comp_qty;
         return (
@@ -1141,6 +1266,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [f, setF] = useState(null);
   const [area, setArea] = useState(null);
   const [fv, setFv] = useFloorView("map");
+  const [tt, setTt] = useState(null); // ενέργειες τραπεζιού: "move" | "cancel"
   const [catalog, setCatalog] = useState(null);
   const [cat, setCat] = useState(null);
   const [q, setQ] = useState("");
@@ -1642,6 +1768,12 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               <button disabled={busy || !(v.due > 0)} onClick={async () => { setBusy(true); try { await flush(); const r = await api("bill", { ticket_id: curRef.current }); say(`Λογαριασμός ${eur(r.total)} → εκτύπωση ✓`); } catch (e) { onErr(e); } setBusy(false); }}>🧾 Λογαριασμός</button>
             </div>
           )}
+          {kind === "tables" && cur && (sent.length > 0 || drafts.length > 0) && (
+            <div className="rg-mini tt-row">
+              {can(user, "tables") && <button disabled={busy} onClick={async () => { await flush(); setTt("move"); }}>⇄ Μεταφορά / Ένωση</button>}
+              {(can(user, "cancel_sent") || can(user, "void_order")) && sent.length > 0 && <button className="cx" disabled={busy} onClick={async () => { await flush(); setTt("cancel"); }}>✕ Ακυρώσεις</button>}
+            </div>
+          )}
           {kind === "tables" && cur ? (
             <div className="rg-acts">
               <button className="pos-btn big ghost" disabled={busy || !drafts.length} onClick={sendOnly}>ΑΠΟΣΤΟΛΗ</button>
@@ -1672,6 +1804,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         </div>
       </div>
 
+      {tt && cur && <TableTools id={cur} user={user} start={tt} say={say} onErr={onErr} onClose={() => { setTt(null); reload(); }}
+        onChanged={(nv) => setV(nv)}
+        onMoved={async (nid, mode) => { setTt(null); if (mode === "merge") { const old = cur; setCurId(null); dropTab(old); await pick(nid, "tables"); } else reload(); loadFloor(); }}
+        onVoided={() => { setTt(null); const old = cur; setCurId(null); dropTab(old); loadFloor(); }} />}
       {thm && (
         <div className="pos-kpw" onClick={() => setThm(false)}>
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
@@ -2342,6 +2478,28 @@ const CSS = `
 .x-close.sq{width:44px;height:44px;border-radius:12px;font-size:20px;display:inline-flex;align-items:center;justify-content:center}
 .rg-strip button.wtab{border-radius:12px 12px 4px 4px;border-bottom:3px solid var(--line);font-weight:800}
 .rg-strip button.wtab.on{background:#E1F5EE;border:2px solid #5DCAA5;border-bottom:4px solid #1D9E75;color:#085041}
+.tt-modal{width:min(760px,96vw);max-height:92vh;overflow:auto;text-align:left;background:#fff;color:#111827}
+.tt-h{display:flex;align-items:center;gap:10px;margin-bottom:10px}.tt-h b{font-size:20px;flex:1}.tt-h span{font-weight:800;color:#b45309}
+.tt-x{border:0;background:#f1f5f9;border-radius:10px;width:38px;height:38px;font-size:18px;cursor:pointer;color:#111827}
+.tt-tabs{display:flex;gap:8px;margin-bottom:10px}.tt-tabs button{flex:1;padding:11px;border-radius:12px;border:2px solid #cbd5e1;background:#fff;font-weight:900;font-size:15px;cursor:pointer;color:#111827}
+.tt-tabs button.on{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.tt-tabs button.cx.on{background:#b91c1c;border-color:#b91c1c}
+.tt-hint{font-size:13.5px;color:#475569;margin:2px 0 8px}.tt-hint .g{color:#15803d}.tt-hint .o{color:#b45309}
+.tt-areas{display:flex;gap:6px;margin-bottom:8px}.tt-areas button{padding:7px 14px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;font-weight:800;cursor:pointer;color:#111827}.tt-areas button.on{background:#111827;color:#fff}
+.tt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.tt-t{display:grid;gap:2px;padding:10px 6px;border-radius:12px;border:2px solid #cbd5e1;background:#fff;cursor:pointer;color:#111827;text-align:center}
+.tt-t b{font-size:15px}.tt-t span{font-size:12px;color:#475569}
+.tt-t.free{border-color:#86efac;background:#f0fdf4}.tt-t.open{border-color:#fdba74;background:#fff7ed}.tt-t.me{opacity:.45;cursor:default}
+.tt-t.sel{outline:4px solid #1d4ed8;outline-offset:1px}
+.tt-conf{margin-top:12px;padding:12px;border-radius:14px;font-size:15px;line-height:1.4}.tt-conf.g{background:#dcfce7}.tt-conf.o{background:#fff1e6}
+.tt-warn{margin-top:6px;color:#b91c1c;font-weight:800;font-size:13.5px}
+.tt-acts{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:10px}
+.tt-round{border:1px solid #e5e7eb;border-radius:12px;margin-bottom:8px;overflow:hidden}
+.tt-rh{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f8fafc;font-weight:800;font-size:13.5px}.tt-rh span{flex:1}
+.tt-line{display:flex;align-items:center;gap:8px;padding:7px 10px;border-top:1px solid #f1f5f9;font-size:14px}.tt-line span:first-child{flex:1}.tt-line i{color:#64748b;font-size:12px}
+.tt-cxb{border:0;border-radius:9px;padding:7px 10px;background:#fee2e2;color:#991b1b;font-weight:900;cursor:pointer;white-space:nowrap}.tt-cxb.sm{padding:5px 8px;font-size:12.5px}.tt-cxb:disabled{opacity:.4}
+.tt-reasons{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 6px}.tt-reasons button{padding:6px 10px;border-radius:999px;border:1px solid #fca5a5;background:#fff;font-size:13px;cursor:pointer;color:#111827}.tt-reasons button.on{background:#b91c1c;color:#fff;border-color:#b91c1c}
+.tt-in{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #cbd5e1;font-size:15px}
+.rg-mini.tt-row button{font-weight:900}.rg-mini.tt-row button.cx,.tt-cxg{color:#b91c1c !important}
 .x-cancel{background:#F7C1C1 !important;color:#791F1F !important;border:0 !important;font-weight:800}
 .p-yes{background:#1D9E75 !important;color:#fff !important;font-size:20px !important} .p-no{background:#E24B4A !important;color:#fff !important;font-size:20px !important}
 .rg-modal.term{text-align:center} .term-wait{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:800;color:var(--mute)}
