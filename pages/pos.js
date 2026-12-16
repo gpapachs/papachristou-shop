@@ -1043,8 +1043,10 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
             </div>
           ))}
           <div className="pos-sum">Σύνολο γύρου <b>{eur(draftSum)}</b></div>
-          {drafts.length > 0 && <button className={"pos-btn big " + (sure ? "danger" : "ghost")} style={{ marginBottom: 8 }} onClick={() => { if (!sure) { setSure(true); setTimeout(() => setSure(false), 3000); } else { setSure(false); clearAll(); } }}>{sure ? "Πάτα ξανά για αφαίρεση όλων" : "🗑 Αφαίρεση όλων των ειδών"}</button>}
-          <button className="pos-btn big" disabled={busy || !drafts.length} onClick={send}>{busy ? "Αποστολή…" : "Αποστολή στην κουζίνα"}</button>
+          <div className="dr-acts">
+            <button className={"dr-cx" + (sure ? " sure" : "")} disabled={busy || !drafts.length} onClick={() => { if (!sure) { setSure(true); setTimeout(() => setSure(false), 3000); } else { setSure(false); clearAll(); } }}>{sure ? "Πάτα ξανά" : "✕ Ακύρωση"}<small>{sure ? "για αφαίρεση όλων" : "όλων των ειδών"}</small></button>
+            <button className="rg-send dr-go" disabled={busy || !drafts.length} onClick={send}>{busy ? "Αποστολή…" : "➤ ΑΠΟΣΤΟΛΗ"}</button>
+          </div>
         </Sheet>
       )}
 
@@ -2624,6 +2626,12 @@ const CSS = `
 .depa-chips span{font-size:11.5px;font-weight:900;color:#0f766e;letter-spacing:.04em}
 .depa-chips i{font-style:normal;font-size:12.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#ccfbf1;color:#115e59;border:1px solid #5eead4;font-variant-numeric:tabular-nums}
 .depa-chips i.wait{background:#fef3c7;color:#92400e;border-color:#fcd34d}
+.dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
+.pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
+.pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}
+@keyframes drp{to{box-shadow:0 0 0 6px rgba(220,38,38,.35)}}
+.pos .dr-cx:disabled{background:#cbd5e1;color:#64748b!important;box-shadow:none}
+.pos .dr-go{min-height:64px;font-size:20px}
 .rg-tact{position:relative}
 .pos .rg-send,.pos .rg-more,.pos .rg-menu button{color:#fff!important;font-weight:900!important;font-family:inherit}
 .pos .rg-send:disabled{color:#64748b!important}
