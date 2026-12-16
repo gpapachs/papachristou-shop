@@ -499,6 +499,39 @@ function UpdateBanner() {
   return <button onClick={() => location.reload()} style={{ position: "fixed", left: "50%", bottom: 16, transform: "translateX(-50%)", zIndex: 9999, background: "#15803d", color: "#fff", border: 0, borderRadius: 999, padding: "12px 22px", fontWeight: 900, fontSize: 16, boxShadow: "0 8px 24px rgba(0,0,0,.3)" }}>🔄 Νέα έκδοση — πάτα για ενημέρωση</button>;
 }
 
+// «Τελείωσε» (86): σήμανση/επαναφορά ειδών — κρύβονται από POS και site μέχρι να επανέλθουν (αυτόματα κάθε πρωί)
+function SoldOutPanel({ catalog, onClose, onChanged, say, onErr }) {
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState(null);
+  if (!catalog) return null;
+  const sold = catalog.items.filter((i) => i.soldout);
+  const t = q.trim().toLowerCase();
+  const found = t.length >= 2 ? catalog.items.filter((i) => !i.soldout && i.name.toLowerCase().includes(t)).slice(0, 12) : [];
+  async function set(it, on) {
+    setBusy(it.id);
+    try { await api("soldout", { item_id: it.id, on }); say(on ? `🚫 «${it.name}» — ΤΕΛΕΙΩΣΕ` : `✓ «${it.name}» — διαθέσιμο ξανά`); await onChanged(); if (on) setQ(""); } catch (e) { onErr(e); }
+    setBusy(null);
+  }
+  return (
+    <div className="pos-kpw" onClick={onClose}>
+      <div className="rg-modal tt-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="tt-h"><b>🚫 Τελείωσαν</b><span>{sold.length ? sold.length + " είδη" : ""}</span><button className="tt-x" onClick={onClose}>✕</button></div>
+        <div className="tt-hint">Όσα σημειώσεις εδώ κρύβονται από το POS και την online παραγγελία. Επανέρχονται αυτόματα κάθε πρωί, ή πατάς «Υπάρχει ξανά».</div>
+        <input className="tt-in" placeholder="🔍 Γράψε είδος που τελείωσε…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        {found.map((it) => (
+          <div key={it.id} className="tt-line"><span>{it.name}</span><button className="tt-cxb" disabled={busy === it.id} onClick={() => set(it, true)}>🚫 Τελείωσε</button></div>
+        ))}
+        <div style={{ marginTop: 12 }}>
+          {!sold.length && <div className="pos-empty" style={{ padding: 16 }}>Όλα τα είδη είναι διαθέσιμα 👌</div>}
+          {sold.map((it) => (
+            <div key={it.id} className="tt-line so-row"><span><b>{it.name}</b></span><button className="so-back" disabled={busy === it.id} onClick={() => set(it, false)}>✓ Υπάρχει ξανά</button></div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Απόλυτη ποσότητα για είδος που δεν έχει ακόμη id στον server (πατήματα σε αναμονή ή «στον αέρα»):
 // εφαρμόζεται ΜΕΤΑ το προηγούμενο αίτημα, πάνω στη γραμμή που βρήκε ο server — ώστε η διαγραφή να μην «ξαναζωντανεύει».
 const lineKey = (l) => l.item_id + "|" + JSON.stringify((l.extras || []).map((e) => e.name));
@@ -842,6 +875,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const [tools, setTools] = useState(null);
   const [menu, setMenu] = useState(false); // μενού «Ενέργειες» στον λογαριασμό
   const [le, setLe] = useState(null);       // επεξεργασία πρόχειρου είδους
+  const [so, setSo] = useState(false);      // «Τελείωσαν»
+  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") api("catalog", null, "GET").then((c) => setCatalog((o) => (o && JSON.stringify(o.items.map((i) => i.soldout ? i.id : "")) === JSON.stringify(c.items.map((i) => i.soldout ? i.id : "")) && o.items.length === c.items.length ? o : c))).catch(() => {}); }, 60000); return () => clearInterval(t); }, []);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [kp, setKp] = useState(null); // { line, val } αριθμητικό πληκτρολόγιο
@@ -923,6 +958,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
     clearTimeout(flushT.current); flushT.current = setTimeout(flush, 450);
   };
   const add = (it) => {
+    if (it.soldout) { say(`🚫 Το «${it.name}» έχει τελειώσει`, true); return; }
     if (openX) { const same = openX.id === it.id; setOpenX(null); if (same) return; }
     if (groupsOf(it).some((g) => g.required)) setOpenX({ id: it.id, pick: {} }); else addNow(it);
   };
@@ -968,6 +1004,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
           <div className="pos-menuhead">
             <div className="pos-search">
               <input placeholder="🔍 Αναζήτηση ή κωδικός…" value={q} onChange={(e) => setQ(e.target.value)} />
+              {can(user, "soldout") && <button className="pos-ghost" onClick={() => setSo(true)} title="Τελείωσαν">🚫</button>}
               <button className="pos-ghost" onClick={() => setShowUi((x) => !x)} title="Εμφάνιση">⚙</button>
             </div>
             {showUi && (
@@ -993,7 +1030,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               const gs = catalog ? groupsOf(it) : [];
               const isOpen = openX && openX.id === it.id;
               const tile = (
-                <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "") + (it.color ? " pc" : "")} data-c={catName(catalog, it.cat)} style={tileStyle(catalog, it)}>
+                <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "") + (it.color ? " pc" : "") + (it.soldout ? " sold" : "")} data-c={catName(catalog, it.cat)} style={tileStyle(catalog, it)}>
                   <button className="tmain" onClick={() => add(it)}>
                     <span className="in">{nameFor(ui, it.name)}</span>
                     {ui.prices && <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>}
@@ -1150,6 +1187,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         </div>
       )}
 
+      {so && <SoldOutPanel catalog={catalog} say={say} onErr={onErr} onClose={() => setSo(false)} onChanged={async () => setCatalog(await api("catalog", null, "GET"))} />}
       {le && <LineEdit id={id} line={le} catalog={catalog} user={user} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
       {tools && <TableTools id={id} user={user} start={tools} say={say} onErr={onErr} onClose={() => { setTools(null); reload(); }}
         onChanged={(nv) => setV(nv)} onMoved={(nid, mode) => { setTools(null); if (mode === "merge") onBack(); else reload(); }} onVoided={() => { setTools(null); onBack(); }} />}
@@ -1421,6 +1459,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [tt, setTt] = useState(null); // ενέργειες τραπεζιού: "move" | "cancel"
   const [menu, setMenu] = useState(false); // μενού ενεργειών τραπεζιού (ταμείο)
   const [le, setLe] = useState(null);       // επεξεργασία πρόχειρου είδους
+  const [so, setSo] = useState(false);      // «Τελείωσαν»
+  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") api("catalog", null, "GET").then((c) => setCatalog((o) => (o && JSON.stringify(o.items.map((i) => i.soldout ? i.id : "")) === JSON.stringify(c.items.map((i) => i.soldout ? i.id : "")) && o.items.length === c.items.length ? o : c))).catch(() => {}); }, 60000); return () => clearInterval(t); }, []);
   useEffect(() => { setMenu(false); }, [cur]);
   const [catalog, setCatalog] = useState(null);
   const [cat, setCat] = useState(null);
@@ -1540,6 +1580,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     if (curRef.current) { try { setV(await api("clear", { ticket_id: curRef.current })); } catch (e) { onErr(e); } }
   }
   function tapItem(it) {
+    if (it.soldout) { say(`🚫 Το «${it.name}» έχει τελειώσει`, true); return; }
     if (openX) { const same = openX.id === it.id; setOpenX(null); if (same) return; }
     if (groupsOf(it).some((g) => g.required)) setOpenX({ id: it.id, pick: {} }); else addNow(it);
   }
@@ -1709,6 +1750,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           ))}
           {can(user, "x") && <button className="rg-out" onClick={() => setDay(true)} title="Ταμείο ημέρας · Χ / Ζ" aria-label="Ταμείο ημέρας">📊</button>}
           {can(user, "reprint_receipt") && <button className="rg-out" onClick={() => setRcp(true)} title="Επανεκτύπωση απόδειξης" aria-label="Επανεκτύπωση απόδειξης">🧾</button>}
+          {can(user, "soldout") && <button className="rg-out" onClick={() => setSo(true)} title="Τελείωσαν (86)" aria-label="Τελείωσαν">🚫</button>}
           <button className="rg-out" onClick={() => setThm(true)} title="Θέμα εμφάνισης" aria-label="Θέμα εμφάνισης">🎨</button>
           <button className="rg-out" onClick={onOut} title={user.name}>⏻</button>
         </div>
@@ -1837,7 +1879,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 const gs = groupsOf(it);
                 const isOpen = openX && openX.id === it.id;
                 const tile = (
-                  <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "") + (it.color ? " pc" : "")} data-c={catName(catalog, it.cat)} style={tileStyle(catalog, it)}>
+                  <div key={it.id} className={"pos-tile" + (isOpen ? " open" : "") + (gs.length ? " hasx" : "") + (it.color ? " pc" : "") + (it.soldout ? " sold" : "")} data-c={catName(catalog, it.cat)} style={tileStyle(catalog, it)}>
                     <button className="tmain" onClick={() => tapItem(it)}>
                       <span className="in">{nameFor(ui, it.name)}</span>
                       <span className="tpr"><span className="tl">Τιμή:</span><span className="ip">{eur(it.price)}</span></span>
@@ -1969,6 +2011,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         </div>
       </div>
 
+      {so && <SoldOutPanel catalog={catalog} say={say} onErr={onErr} onClose={() => setSo(false)} onChanged={async () => setCatalog(await api("catalog", null, "GET"))} />}
       {le && cur && <LineEdit id={cur} line={le} catalog={catalog} user={user} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
       {tt && cur && <TableTools id={cur} user={user} start={tt} say={say} onErr={onErr} onClose={() => { setTt(null); reload(); }}
         onChanged={(nv) => setV(nv)}
@@ -2742,6 +2785,8 @@ const CSS = `
 .inv-box input{background:#fff;color:#111827}
 .pos .inv-x{border:1px solid #fca5a5;background:#fff;color:#b91c1c!important;border-radius:10px;padding:6px 10px;font-weight:800!important;cursor:pointer}
 .pos .inv-find{flex:none;border:0;border-radius:10px;padding:0 14px;background:#d97706;color:#fff!important;font-weight:900!important;font-size:15px;cursor:pointer}.pos .inv-find:disabled{background:#fcd34d;color:#78350f!important}
+.pos-tile.sold{opacity:.45;filter:grayscale(1)}.pos-tile.sold::before{content:"ΤΕΛΕΙΩΣΕ";position:absolute;z-index:3;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-12deg);background:#dc2626;color:#fff;font-weight:900;font-size:13px;padding:3px 10px;border-radius:6px;letter-spacing:.05em;pointer-events:none}
+.so-row{background:#fef2f2;border-radius:10px;margin-bottom:6px}.pos .so-back{border:0;border-radius:10px;padding:8px 12px;background:#16a34a;color:#fff!important;font-weight:900!important;cursor:pointer;white-space:nowrap}
 .dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
 .pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
 .pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}

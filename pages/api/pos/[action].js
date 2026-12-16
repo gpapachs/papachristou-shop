@@ -61,6 +61,7 @@ export default async function handler(req, res) {
     switch (action) {
       case "me": return res.json({ user: who });
       case "catalog": return res.json(await POS.catalog());
+      case "soldout": return res.json(await POS.setSoldOut(String(b.item_id), !!b.on, who));
       case "floor": { try { await POS.sweep(); } catch {} return res.json(await POS.floor(who)); }
       case "lock": return res.json(await POS.lockCart(CID(b.ticket_id), who, b.mode, !!b.force));
       case "unlock": return res.json(await POS.unlockCart(CID(b.ticket_id), who));

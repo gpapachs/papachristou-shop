@@ -22,6 +22,30 @@ async function api(action, body, method) {
 const ls = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
+function SoldOut({ onClose, onErr }) {
+  const [cat, setCat] = useState(null), [q, setQ] = useState(""), [busy, setBusy] = useState(null);
+  const load = () => api("catalog", null, "GET").then(setCat).catch(onErr);
+  useEffect(() => { load(); }, []);
+  async function set(it, on) { setBusy(it.id); try { await api("soldout", { item_id: it.id, on }); await load(); if (on) setQ(""); } catch (e) { onErr(e); } setBusy(null); }
+  const sold = cat ? cat.items.filter((i) => i.soldout) : [];
+  const t = q.trim().toLowerCase();
+  const found = cat && t.length >= 2 ? cat.items.filter((i) => !i.soldout && i.name.toLowerCase().includes(t)).slice(0, 12) : [];
+  return (
+    <div className="k-modal-bg" onClick={onClose}>
+      <div className="k-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="k-mh"><b>🚫 Τελείωσαν</b><button className="k-ic" onClick={onClose}>✕</button></div>
+        <div className="k-hint">Κρύβονται από POS και online παραγγελία. Επανέρχονται αυτόματα κάθε πρωί.</div>
+        <input className="k-in" placeholder="🔍 Γράψε είδος που τελείωσε…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+        {found.map((it) => <div key={it.id} className="k-mrow"><span>{it.name}</span><button className="k-red" disabled={busy === it.id} onClick={() => set(it, true)}>🚫 Τελείωσε</button></div>)}
+        <div style={{ marginTop: 10 }}>
+          {cat && !sold.length && <div className="k-hint">Όλα διαθέσιμα 👌</div>}
+          {sold.map((it) => <div key={it.id} className="k-mrow sold"><b>{it.name}</b><button className="k-green" disabled={busy === it.id} onClick={() => set(it, false)}>✓ Υπάρχει ξανά</button></div>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Login({ onIn }) {
   const [u, setU] = useState(""), [p, setP] = useState(""), [err, setErr] = useState(""), [busy, setBusy] = useState(false);
   async function go(e) { e.preventDefault(); setBusy(true); setErr(""); try { await api("login", { username: u, password: p }); onIn(); } catch (x) { setErr(x.message); } setBusy(false); }
@@ -50,6 +74,7 @@ export default function KDS() {
   const seen = useRef(null);
   const audio = useRef(null);
   const [flash, setFlash] = useState({});
+  const [so, setSo] = useState(false);
 
   useEffect(() => { setPosts(ls("kds_posts", [])); setSound(ls("kds_sound", true)); setBig(ls("kds_big", 1)); setChan(ls("kds_chan", "all")); }, []);
   useEffect(() => { api("me", null, "GET").then(() => setAuth(true)).catch(() => setAuth(false)); }, []);
@@ -139,6 +164,7 @@ export default function KDS() {
         <span style={{ flex: 1 }} />
         <button className="k-ic" onClick={() => setSize(-0.1)} title="Μικρότερα">A−</button>
         <button className="k-ic" onClick={() => setSize(0.1)} title="Μεγαλύτερα">A+</button>
+        <button className="k-ic" onClick={() => setSo(true)} title="Τελείωσαν">🚫</button>
         <button className="k-ic" onClick={toggleSound} title="Ήχος">{sound ? "🔔" : "🔕"}</button>
         <span className="k-clock">{new Date().toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Athens" })}</span>
       </header>
@@ -150,6 +176,7 @@ export default function KDS() {
         </div>
       )}
       {err && <div className="k-err bar">⚠ {err}</div>}
+      {so && <SoldOut onClose={() => setSo(false)} onErr={(e) => setErr(e.message)} />}
 
       {view === "live" && (
         <div className="k-grid">
@@ -274,6 +301,12 @@ function Shell({ children, big }) {
         .k-srow .q{min-width:2.2em;text-align:center;font-size:1.6em;font-weight:900}.k-srow .n{flex:1;font-weight:800;font-size:1.15em}.k-srow small{display:block;font-weight:600;font-size:.75em;color:#a5b4d4}.k-srow .c{color:#8fb0ff;font-weight:800;font-size:.85em}
         .k-re{border:1px solid #2a3a5e;background:#141f3a;color:#fff;border-radius:10px;padding:8px 12px;font-weight:800}
         .k-err{color:#fecaca;font-weight:700}.k-err.bar{background:#7f1d1d;padding:8px 14px}
+        .k-modal-bg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.55);display:grid;place-items:start center;padding-top:8vh}
+        .k-modal{width:min(560px,94vw);max-height:80vh;overflow:auto;background:#141c2f;border:1px solid #2a3a5e;border-radius:16px;padding:14px}
+        .k-mh{display:flex;align-items:center;justify-content:space-between;font-size:1.2em;margin-bottom:6px}.k-hint{color:#8b97b3;font-size:.9em;margin:4px 0 8px}
+        .k-in{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #2a3a5e;background:#0b1220;color:#fff;font-size:1em}
+        .k-mrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 4px;border-bottom:1px solid #22304d}.k-mrow.sold{background:#3b0d0d;border-radius:10px;padding:8px}
+        .k-red{border:0;border-radius:10px;padding:8px 12px;background:#dc2626;color:#fff;font-weight:900}.k-green{border:0;border-radius:10px;padding:8px 12px;background:#16a34a;color:#fff;font-weight:900}
         .k-center{display:grid;place-items:center;min-height:100vh}
         .k-login{max-width:340px;margin:12vh auto;display:grid;gap:10px;padding:20px;background:#141c2f;border:1px solid #22304d;border-radius:18px}
         .k-login h1{margin:0 0 6px;font-size:1.4em}.k-login input{padding:12px;border-radius:10px;border:1px solid #2a3a5e;background:#0b1220;color:#fff;font-size:1em}

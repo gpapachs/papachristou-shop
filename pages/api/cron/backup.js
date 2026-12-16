@@ -23,7 +23,10 @@ export default async function handler(req, res) {
         await sendMail({ to: STAFF_EMAILS, subject: `⚠ POS: ${issues.length} εκκρεμότητες ΔΕΠΑ`, html: "<p>Νυχτερινός έλεγχος παραστατικών ταμείου:</p><ul>" + issues.map((x) => "<li>" + String(x).replace(/[<>&]/g, "") + "</li>").join("") + "</ul>" });
       }
     } catch (e) { issues.push("Ο έλεγχος απέτυχε: " + e.message); }
-    return res.json({ ok: true, ...r, issues });
+    // τα είδη «Τελείωσε» επανέρχονται κάθε πρωί
+    let soldout = null;
+    if (cronOk) { try { const { restoreSoldOut } = await import("../../../lib/pos"); soldout = await restoreSoldOut(); } catch (e) { soldout = { error: e.message }; } }
+    return res.json({ ok: true, ...r, issues, soldout });
   } catch (e) {
     return res.status(500).json({ error: e.message });
   }
