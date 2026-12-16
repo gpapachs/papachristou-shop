@@ -1232,9 +1232,9 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       setPayFor(null);
       const r = await payApi("checkout", { ticket_id: id, service, payment, invoice: (payFor && payFor.invoice) || null });
       setPane("menu");
-      if (kind === "deliv") { if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment }); setCurId(null); loadFloor(); setBusy(false); return; }
-      if (!r.nothing && rcOnly) { try { await api("print-receipt", { ticket_id: r.ticket_no }); say("Πληρώθηκε ✓ · τυπώνεται μόνο η απόδειξη 🧾"); } catch (e) { onErr(e); } }
-      else if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
+      if (kind === "deliv") { if (!r.nothing) askOrPrint({ ticket_id: r.ticket_no, total: r.total, payment }, r); setCurId(null); loadFloor(); setBusy(false); return; }
+      if (!r.nothing && rcOnly) { try { if (!r.printed) await api("print-receipt", { ticket_id: r.ticket_no }); say("Πληρώθηκε ✓ · τυπώνεται μόνο η απόδειξη 🧾"); } catch (e) { onErr(e); } }
+      else if (!r.nothing) askOrPrint({ ticket_id: r.ticket_no, total: r.total, payment }, r);
       if (r.closed) { dropTab(id); setCurId(null); if (tab === "tables") setTab("tables"); } else if (r.view) setV(r.view); else reload();
       loadFloor();
     } catch (e) {
@@ -1264,7 +1264,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       setPayFor(null);
       const r = await payApi("pay", { ticket_id: id, payment, sel, invoice: (payFor && payFor.invoice) || null });
       if (r.verified === false) say("⚠ Η απόδειξη βγήκε αλλά δεν επιβεβαιώθηκε το κλείσιμο δελτίων — ενημέρωσε τον διαχειριστή.", true);
-      if (!r.nothing) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
+      if (!r.nothing) askOrPrint({ ticket_id: r.ticket_no, total: r.total, payment }, r);
       if (r.closed) { dropTab(id); setCurId(null); say("Το τραπέζι εξοφλήθηκε και έκλεισε ✓"); } else if (r.view) setV(r.view); else reload();
       loadFloor();
     } catch (e) {
@@ -1281,6 +1281,11 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
     catch (e) { onErr(e); }
     setBusy(false);
   }
+  // μετά την πληρωμή: με αυτόματη εκτύπωση η απόδειξη έχει ήδη σταλεί στον εκτυπωτή — αλλιώς ρωτάμε
+  function askOrPrint(a, r) {
+    if ((f && f.cfg && f.cfg.autoprint !== false) || (r && r.printed)) { setTimeout(() => say("🧾 Τυπώνεται η απόδειξη"), 1200); return; }
+    setAskPrint(a);
+  }
   async function doDispatch(payment, rcOnly) {
     const t = disp && disp.t; if (!t) return;
     setBusy(true);
@@ -1289,8 +1294,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       setDisp(null);
       const r = await payApi("dispatch", { ticket_id: t.id, payment, noPrint: !!rcOnly, invoice: (disp && disp.invoice) || null });
       setDisp(null);
-      if (r.receipt && rcOnly) { try { await api("print-receipt", { ticket_id: r.ticket_no }); say("Τυπώνεται μόνο η απόδειξη 🧾"); } catch (e) { onErr(e); } }
-      else if (r.receipt) setAskPrint({ ticket_id: r.ticket_no, total: r.total, payment });
+      if (r.receipt && rcOnly) { try { if (!r.printed) await api("print-receipt", { ticket_id: r.ticket_no }); say("Τυπώνεται μόνο η απόδειξη 🧾"); } catch (e) { onErr(e); } }
+      else if (r.receipt) askOrPrint({ ticket_id: r.ticket_no, total: r.total, payment }, r);
       else say(t.customer && t.customer.type === "pickup" ? "Παραδόθηκε ✓" : "Στάλθηκε στον διανομέα 🛵");
       if (r.dm && r.dm.ok) setTimeout(() => say("DeliveryMan ✓ στα πρόχειρα"), 1800);
       if (r.dm && r.dm.error) onErr(new Error("DeliveryMan: " + r.dm.error));
@@ -1609,8 +1614,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             <>
             <button className="pos-btn big rg-hold full" disabled={busy || !v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ ΑΝΑΜΟΝΗ</button>
             <div className="rg-acts">
-              <button className="pos-btn big rg-pack" disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ · τυπώνεται παραγγελία" })}>🛍 ΠΑΚΕΤΟ</button>
-              <button className="pos-btn big rg-hand" disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ · χωρίς χαρτί" })}>🤲 ΣΤΟ ΧΕΡΙ</button>
+              <button className="pos-btn big rg-pack" style={f && f.cfg && f.cfg.hand ? undefined : { gridColumn: "1/-1" }} disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ · τυπώνεται παραγγελία" })}>🛍 ΠΑΚΕΤΟ</button>
+              {f && f.cfg && f.cfg.hand && <button className="pos-btn big rg-hand" disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ · χωρίς χαρτί" })}>🤲 ΣΤΟ ΧΕΡΙ</button>}
             </div>
             <button className="pos-btn big pl-print" style={{ width: "100%", marginTop: 8 }} disabled={busy || !total} onClick={() => setPayFor({ service: "hand", rcOnly: true, label: "ΜΟΝΟ ΑΠΟΔΕΙΞΗ · χωρίς χαρτί παραγγελίας" })}>🧾 ΜΟΝΟ ΑΠΟΔΕΙΞΗ</button>
             </>

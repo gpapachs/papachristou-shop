@@ -567,6 +567,8 @@ function FiscalCard({ d, load, api }) {
   const [pv, setPv] = useState(d.provider || {});
   const [footer, setFooter] = useState(d.pos.receipt_footer || "Ευχαριστούμε!");
   const [auto, setAuto] = useState(!!d.pos.depa_auto);
+  const [rcAuto, setRcAuto] = useState(d.pos.receipt_autoprint !== false);
+  const [hand, setHand] = useState(!!d.pos.hand_enabled);
   const [img, setImg] = useState({});
   const show = async () => {
     const get = async (kind) => { const r = await fetch("/api/admin/pos", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "preview", kind }) }); if (!r.ok) throw new Error("Αποτυχία προεπισκόπησης"); return URL.createObjectURL(await r.blob()); };
@@ -579,7 +581,7 @@ function FiscalCard({ d, load, api }) {
     </label>
   );
   const save = async () => {
-    try { await api({ action: "save_pos", pos: { issuer: is, provider: pv, receipt_footer: footer, depa_auto: auto } }); toast("Αποθηκεύτηκε"); await load(); show(); } catch (e) { toast(e.message, "bad"); }
+    try { await api({ action: "save_pos", pos: { issuer: is, provider: pv, receipt_footer: footer, depa_auto: auto, receipt_autoprint: rcAuto, hand_enabled: hand } }); toast("Αποθηκεύτηκε"); await load(); show(); } catch (e) { toast(e.message, "bad"); }
   };
   const test = async (kind) => { try { await api({ action: "fiscal_test", kind }); toast("Στάλθηκε δοκιμαστική εκτύπωση"); } catch (e) { toast(e.message, "bad"); } };
   return (
@@ -602,6 +604,12 @@ function FiscalCard({ d, load, api }) {
       </div>
       <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginTop: 10 }}>
         <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Αυτόματη εκτύπωση ΔΕΠΑ για τον πελάτη σε κάθε αποστολή γύρου τραπεζιού
+      </label>
+      <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginTop: 8 }}>
+        <input type="checkbox" checked={rcAuto} onChange={(e) => setRcAuto(e.target.checked)} /> <b>Εκτύπωση απόδειξης σε κάθε πληρωμή</b> — αυτόματα, χωρίς ερώτηση (ταμείο, κινητό, κάρτα, διανομές). Κλειστό = ρωτά αν θα τυπωθεί.
+      </label>
+      <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginTop: 8 }}>
+        <input type="checkbox" checked={hand} onChange={(e) => setHand(e.target.checked)} /> Κουμπί «🤲 ΣΤΟ ΧΕΡΙ» στο ταμείο (πακέτο χωρίς χαρτί παραγγελίας)
       </label>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
         <button className="adm-btn sm" onClick={save}>Αποθήκευση</button>
