@@ -22,19 +22,25 @@ export default function DayReport({ call, compact, canZ = true }) {
   const hrs = Array.from({ length: 24 }, (_, i) => (i + 6) % 24).filter((h) => h >= 10 || h <= 2 || d.hours[h]);
   const box = { background: "var(--dr-card, #fff)", border: "1px solid var(--dr-line, #e5e7eb)", borderRadius: 12, padding: 14 };
   const btn = (primary) => ({ padding: "10px 16px", borderRadius: 10, border: primary ? "0" : "1px solid var(--dr-line, #d1d5db)", background: primary ? "#1f2937" : "#fff", color: primary ? "#fff" : "#111827", fontWeight: 800, fontSize: 15, cursor: "pointer" });
-  const Kpi = ({ l, v, sub, tone }) => (
-    <div style={{ ...box, padding: "12px 14px" }}>
-      <div style={{ fontSize: 12.5, color: "#6b7280", fontWeight: 600 }}>{l}</div>
-      <div style={{ fontSize: 24, fontWeight: 800, color: tone || "#111827", fontVariantNumeric: "tabular-nums" }}>{v}</div>
-      {sub && <div style={{ fontSize: 12, color: "#6b7280" }}>{sub}</div>}
-    </div>
-  );
-  const Table = ({ title, rows }) => (
-    <div style={box}>
-      <div style={{ fontWeight: 800, marginBottom: 8 }}>{title}</div>
+  const KC = { net: ["#111827", "#f1f5f9"], cash: ["#15803d", "#f0fdf4"], card: ["#1d4ed8", "#eff6ff"], iris: ["#7c3aed", "#faf5ff"], cr: ["#b91c1c", "#fef2f2"], open: ["#b45309", "#fffbeb"] };
+  const DOTC = { cash: "#15803d", card: "#1d4ed8", iris: "#7c3aed", table: "#b45309", counter: "#0f766e", phone: "#be185d", delivery: "#be185d", online: "#4338ca" };
+  const cbox = (c, bg) => ({ ...box, borderTop: `5px solid ${c}`, background: bg || "#fff" });
+  const Kpi = ({ l, v, sub, k = "net" }) => {
+    const [c, bg] = KC[k] || KC.net;
+    return (
+      <div style={{ background: bg, border: `1px solid ${c}33`, borderLeft: `6px solid ${c}`, borderRadius: 12, padding: "10px 12px" }}>
+        <div style={{ fontSize: 12.5, fontWeight: 800, color: c, textTransform: "uppercase" }}>{l}</div>
+        <div style={{ fontSize: 23, fontWeight: 900, color: c, fontVariantNumeric: "tabular-nums" }}>{v}</div>
+        {sub && <div style={{ fontSize: 12, color: "#6b7280" }}>{sub}</div>}
+      </div>
+    );
+  };
+  const Table = ({ title, rows, c = "#334155", bg }) => (
+    <div style={cbox(c, bg)}>
+      <div style={{ fontWeight: 900, marginBottom: 8, color: c, fontSize: 15 }}>{title}</div>
       {rows.length ? rows.map((r) => (
         <div key={r.key} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "6px 0", borderTop: "1px solid var(--dr-line, #f0f0f0)", fontSize: 14.5 }}>
-          <span>{r.label} <span style={{ color: "#6b7280", fontSize: 12.5 }}>· {r.n}</span></span>
+          <span>{DOTC[r.key] && <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: DOTC[r.key], marginRight: 7 }} />}{r.label} <span style={{ color: "#6b7280", fontSize: 12.5 }}>· {r.n}</span></span>
           <b style={{ fontVariantNumeric: "tabular-nums" }}>{eur(r.cents - (r.cr || 0))}{r.cr ? <span style={{ color: "#b91c1c", fontWeight: 600, fontSize: 12 }}> (−{eur(r.cr)})</span> : null}</b>
         </div>
       )) : <div style={{ color: "#6b7280", fontSize: 14 }}>Καμία κίνηση ακόμα.</div>}
@@ -53,25 +59,25 @@ export default function DayReport({ call, compact, canZ = true }) {
       {msg && <div style={{ ...box, borderColor: "#fecaca", background: "#fef2f2", color: "#991b1b", fontWeight: 700 }}>{msg}</div>}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))", gap: 10 }}>
-        <Kpi l="Καθαρές πωλήσεις" v={eur(d.net)} sub={`${d.count} αποδείξεις`} />
-        {["cash", "card", "iris"].map((k) => { const x = d.byPay.find((y) => y.key === k); return x ? <Kpi key={k} l={x.label} v={eur(x.cents - (x.cr || 0))} sub={`${x.n} αποδείξεις`} /> : null; })}
-        <Kpi l="Πιστωτικά" v={d.credits ? "−" + eur(d.credits) : eur(0)} tone={d.credits ? "#b91c1c" : undefined} />
-        <Kpi l="Ανοιχτά" v={eur(d.open_total)} sub={`${d.open.length} λογαριασμοί · ${d.open_depa} με ΔΕΠΑ`} tone={d.open_depa ? "#b45309" : undefined} />
+        <Kpi k="net" l="Καθαρές πωλήσεις" v={eur(d.net)} sub={`${d.count} αποδείξεις`} />
+        {["cash", "card", "iris"].map((k) => { const x = d.byPay.find((y) => y.key === k); return x ? <Kpi key={k} k={k} l={x.label} v={eur(x.cents - (x.cr || 0))} sub={`${x.n} αποδείξεις`} /> : null; })}
+        <Kpi k="cr" l="Πιστωτικά" v={d.credits ? "−" + eur(d.credits) : eur(0)} sub="ακυρώσεις" />
+        <Kpi k="open" l="Ανοιχτά" v={eur(d.open_total)} sub={`${d.open.length} λογαριασμοί · ${d.open_depa} με ΔΕΠΑ`} />
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: compact ? "1fr" : "repeat(auto-fit,minmax(300px,1fr))", gap: 12 }}>
-        <Table title="Ανά είδος παραγγελίας" rows={d.byType} />
-        <Table title="Ανά τρόπο πληρωμής" rows={d.byPay} />
+        <Table title="🍽 Ανά είδος παραγγελίας" rows={d.byType} c="#0f766e" bg="#f6fffd" />
+        <Table title="💳 Ανά τρόπο πληρωμής" rows={d.byPay} c="#1d4ed8" bg="#f8faff" />
       </div>
 
-      <div style={box}>
-        <div style={{ fontWeight: 800, marginBottom: 8 }}>Πωλήσεις ανά ώρα</div>
+      <div style={cbox("#334155")}>
+        <div style={{ fontWeight: 900, marginBottom: 8, color: "#334155", fontSize: 15 }}>🕒 Πωλήσεις ανά ώρα</div>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 4, height: 120 }}>
           {hrs.map((h) => {
             const v = d.hours[h] || 0;
             return (
               <div key={h} title={`${h}:00 · ${eur(v)}`} style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, minWidth: 18 }}>
-                <div style={{ width: "100%", height: Math.max(2, (v / maxH) * 96), background: v ? "#334155" : "#e5e7eb", borderRadius: 4 }} />
+                <div style={{ width: "100%", height: Math.max(2, (v / maxH) * 96), background: v ? "linear-gradient(180deg,#f59e0b,#dc2626)" : "#e5e7eb", borderRadius: 4 }} />
                 <div style={{ fontSize: 10.5, color: "#6b7280" }}>{h}</div>
               </div>
             );
@@ -79,13 +85,13 @@ export default function DayReport({ call, compact, canZ = true }) {
         </div>
       </div>
 
-      <OpenBox d={d} box={box} />
+      <OpenBox d={d} box={cbox("#b45309", "#fffdf7")} />
 
-      {d.waiters.length > 0 && <Table title="Ανά χρήστη (ταμείο)" rows={d.waiters.map((w) => ({ key: w.name, label: w.name, n: w.n, cents: w.cents }))} />}
+      {d.waiters.length > 0 && <Table title="👤 Ανά χρήστη (ταμείο)" c="#7c3aed" bg="#faf7ff" rows={d.waiters.map((w) => ({ key: "u_" + w.name, label: w.name, n: w.n, cents: w.cents }))} />}
 
       {d.reports.length > 0 && (
-        <div style={box}>
-          <div style={{ fontWeight: 800, marginBottom: 8 }}>Προηγούμενα Ζ</div>
+        <div style={cbox("#111827")}>
+          <div style={{ fontWeight: 900, marginBottom: 8, fontSize: 15 }}>🔒 Προηγούμενα Ζ</div>
           {d.reports.map((r) => (
             <div key={r.n} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "6px 0", borderTop: "1px solid #f0f0f0", fontSize: 14, flexWrap: "wrap" }}>
               <span><b>Ζ #{r.n}</b> · {tm(r.from)} → {tm(r.to)} · {r.count} αποδ.</span>
