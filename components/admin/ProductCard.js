@@ -41,7 +41,9 @@ export default function ProductCard({ p, cats, cfg, onEdit, onClose, onPickImage
           <button className="adm-btn ghost icon" onClick={onClose} title="Κλείσιμο" style={{ alignSelf: "flex-start" }}>✕</button>
         </div>
 
-        <h4>Τιμές & διαθεσιμότητα</h4>
+        <div className="pc-cols">
+        <section className="pc-sec pc-price">
+        <h4>💶 Τιμές & διαθεσιμότητα</h4>
         <div className="adm-pcard-g">
           <label className="adm-lbl">🍽 Τιμή τραπεζιού €<div className="adm-price">{priceIn(p.priceTableCents || 0, (v) => onEdit({ priceTableCents: v }, true))}</div></label>
           <label className="adm-lbl">🛍 Τιμή πακέτου / διανομής €<div className="adm-price del">{priceIn(p.priceDeliveryCents || 0, (v) => onEdit({ priceDeliveryCents: v }, true))}</div></label>
@@ -61,14 +63,18 @@ export default function ProductCard({ p, cats, cfg, onEdit, onClose, onPickImage
           </label>
         </div>
 
-        <h4>ΦΠΑ</h4>
+        </section>
+        <section className="pc-sec pc-vat">
+        <h4>🧮 ΦΠΑ</h4>
         <div className="adm-pcard-g">
           <label className="adm-lbl">🍽 Επιτόπια (τραπέζι){vatSel("vatTable", "table")}</label>
           <label className="adm-lbl">🛍 Πακέτο / διανομή / online{vatSel("vatPack", "pack")}</label>
         </div>
         <p className="adm-pcard-note">Ισχύει: τραπέζι <b>{eff.t}%</b> ({vatSource(p, c, "table")}) · πακέτο <b>{eff.k}%</b> ({vatSource(p, c, "pack")}).</p>
 
-        <h4>Χαρακτηρισμός myDATA</h4>
+        </section>
+        <section className="pc-sec pc-my">
+        <h4>🏛 Χαρακτηρισμός myDATA</h4>
         <div className="adm-pcard-g">
           <label className="adm-lbl">Κατηγορία
             <select className="adm-in" value={p.myCat || ""} onChange={(e) => onEdit({ myCat: e.target.value || undefined }, true)}>
@@ -85,11 +91,15 @@ export default function ProductCard({ p, cats, cfg, onEdit, onClose, onPickImage
         </div>
         <p className="adm-pcard-note">Στέλνεται: <b>{eff.cl.cat} / {eff.cl.type}</b></p>
 
-        <h4>Περιγραφή</h4>
+        </section>
+        <section className="pc-sec pc-desc">
+        <h4>📝 Περιγραφή</h4>
         <div className="adm-stack" style={{ gap: 6 }}>
-          <textarea className="adm-in" rows={2} value={p.note || ""} onChange={(e) => onEdit({ note: e.target.value })} placeholder="Περιγραφή (ΕΛ)" />
+          <textarea className="adm-in" rows={4} value={p.note || ""} onChange={(e) => onEdit({ note: e.target.value })} placeholder="Περιγραφή (ΕΛ)" />
           <input className="adm-in" value={p.nameEn || ""} onChange={(e) => onEdit({ nameEn: e.target.value })} placeholder={"EN όνομα: " + (defaultEnglish("product", p.name) || "English name")} />
-          <textarea className="adm-in" rows={2} value={p.noteEn || ""} onChange={(e) => onEdit({ noteEn: e.target.value })} placeholder={"EN: " + (defaultEnglish("note", p.note) || "Description")} />
+          <textarea className="adm-in" rows={3} value={p.noteEn || ""} onChange={(e) => onEdit({ noteEn: e.target.value })} placeholder={"EN: " + (defaultEnglish("note", p.note) || "Description")} />
+        </div>
+        </section>
         </div>
         <div style={{ textAlign: "right", marginTop: 14 }}><button className="adm-btn" onClick={onClose}>Τέλος</button></div>
       </div>
