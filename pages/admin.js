@@ -102,6 +102,8 @@ const TABS = [
 const POS_TABS = ["pos", "menu", "day", "log", "users"];
 // stats.psitopoleiopapachristou.gr: μόνο στατιστικά (διαχειριστές)
 const STATS_TABS = ["hub", "day", "stats", "receipts"];
+// σύντομοι τίτλοι για την κάτω μπάρα του κινητού
+const SHORT = { home: "Αρχική", orders: "Παραγγελίες", customers: "Πελάτες", menu: "Μενού", res: "Κρατήσεις", site: "Site", day: "Ταμείο", hub: "Σύνολο", stats: "Site στατ.", receipts: "Αποδείξεις", log: "Κινήσεις", pos: "POS", users: "Χρήστες", backup: "Backup", apps: "Εφαρμογές" };
 const SECTIONS = [["main", "Καθημερινή λειτουργία"], ["shop", "Διαχείριση καταστήματος"], ["rep", "Αναφορές"], ["tools", "Εργαλεία"]];
 
 export default function Admin() {
@@ -539,7 +541,7 @@ export default function Admin() {
       <nav className="adm-mbar">
         {TABS_V.map(([k, label, icon]) => (
           <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
-            <Icon name={icon} />{label.split(" ")[0]}
+            <Icon name={icon} />{SHORT[k] || label.split(" ")[0]}
             {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
             {k === "orders" && newOrders > 0 && <span className="adm-badge">{newOrders}</span>}
           </button>
