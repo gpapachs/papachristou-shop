@@ -220,6 +220,9 @@ export default async function handler(req, res) {
         const d = await W.createPosDevice({ name: String(b.name || "Viva").slice(0, 60), pos_type: b.pos_type || "viva", terminal_id: String(b.terminal_id).trim(), merchant_id: String(b.merchant_id || "").trim() || undefined });
         return res.json({ ok: true, device: d });
       }
+      if (b.action === "wrapp_tables") {
+        try { return res.json({ tables: await W.listTables() }); } catch (e) { return res.json({ error: e.message }); }
+      }
       if (b.action === "backfill_nums") {
         const { backfillNums } = await import("../../../lib/pos");
         return res.json(await backfillNums());
