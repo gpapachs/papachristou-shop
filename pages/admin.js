@@ -13,6 +13,7 @@ import Customers from "../components/admin/Customers";
 import OrderAvailability from "../components/admin/OrderAvailability";
 import OrdersHistory from "../components/admin/OrdersHistory";
 import Sales from "../components/admin/Sales";
+import StatsHub from "../components/admin/StatsHub";
 import Receipts from "../components/admin/Receipts";
 import ProductCard from "../components/admin/ProductCard";
 import { Icon, Switch, Toasts, toast } from "../components/admin/ui";
@@ -88,6 +89,7 @@ const TABS = [
   ["res", "Κρατήσεις", "res", "Online κρατήσεις, ωράριο, κλειστές μέρες. Κοινές ρυθμίσεις με την εφαρμογή Κρατήσεων.", "shop"],
   ["site", "Ιστοσελίδα", "site", "Κείμενα, ανακοίνωση, φωτογραφίες, κριτικές και εικονίδια.", "shop"],
   ["day", "Ταμείο ημέρας", "stats", "Ζωντανά: ανά είδος παραγγελίας & πληρωμής · Χ και Ζ ημέρας", "rep"],
+  ["hub", "Στατιστικά POS + Site", "stats", "Τζίρος, κανάλια, πληρωμές, ώρες, σερβιτόροι και είδη — ταμείο, κινητά και online μαζί.", "rep"],
   ["stats", "Στατιστικά", "stats", "Πωλήσεις, κανάλια & προϊόντα", "rep"],
   ["receipts", "Αποδείξεις", "receipt", "Αποδείξεις λιανικής των online παραγγελιών", "rep"],
   ["log", "Ημερολόγιο κινήσεων", "receipt", "Ποιος έκανε τι στο POS: ακυρώσεις, εκπτώσεις/αλλαγές τιμής, μεταφορές, «τελείωσε», παραδόσεις ταμείου.", "rep"],
@@ -98,6 +100,8 @@ const TABS = [
 ];
 // pos.psitopoleiopapachristou.gr: μόνο το διαχειριστικό του POS
 const POS_TABS = ["pos", "menu", "day", "log", "users"];
+// stats.psitopoleiopapachristou.gr: μόνο στατιστικά (διαχειριστές)
+const STATS_TABS = ["hub", "day", "stats", "receipts"];
 const SECTIONS = [["main", "Καθημερινή λειτουργία"], ["shop", "Διαχείριση καταστήματος"], ["rep", "Αναφορές"], ["tools", "Εργαλεία"]];
 
 export default function Admin() {
@@ -133,8 +137,12 @@ export default function Admin() {
     if (TABS.some((t) => t[0] === h)) setTab(h);
   }, []);
   const [posOnly, setPosOnly] = useState(false);
-  useEffect(() => { if (/^pos\./.test(location.hostname)) { setPosOnly(true); const h = (location.hash || "").slice(1); if (!POS_TABS.includes(h)) setTab("pos"); } }, []);
-  const TABS_V = posOnly ? TABS.filter((t) => POS_TABS.includes(t[0])) : TABS;
+  const [hostTabs, setHostTabs] = useState(null);
+  useEffect(() => {
+    const H = location.hostname, list = /^pos\./.test(H) ? POS_TABS : /^stats\./.test(H) ? STATS_TABS : null;
+    if (list) { setPosOnly(true); setHostTabs(list); const h = (location.hash || "").slice(1); if (!list.includes(h)) setTab(list[0]); }
+  }, []);
+  const TABS_V = hostTabs ? TABS.filter((t) => hostTabs.includes(t[0])) : TABS;
   const go = (k) => { setTab(k); try { history.replaceState(null, "", "#" + k); } catch {} window.scrollTo({ top: 0 }); };
 
   useEffect(() => {
@@ -580,6 +588,7 @@ export default function Admin() {
         {tab === "site" && <SiteEditor />}
         {tab === "res" && <ResSettings />}
         {tab === "stats" && <Sales />}
+        {tab === "hub" && <StatsHub />}
         {tab === "receipts" && <Receipts />}
         {tab === "day" && <DayReport call={dayCall} />}
         {tab === "backup" && <Backups />}

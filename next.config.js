@@ -48,6 +48,8 @@ module.exports = {
         // admin.psitopoleiopapachristou.gr → διαχειριστικό ως ξεχωριστή εφαρμογή (δικό του origin, δεν μπερδεύεται με την εφαρμογή πελατών)
         { source: "/", has: [{ type: "host", value: "admin.psitopoleiopapachristou.gr" }], destination: "/admin" },
         // POS σε 3 subdomains: mobile = σερβιτόροι, tameio = ταμείο, pos = διαχειριστικό POS μόνο
+        // stats.psitopoleiopapachristou.gr → μόνο στατιστικά POS + site (σύνδεση διαχειριστή)
+        { source: "/", has: [{ type: "host", value: "stats.psitopoleiopapachristou.gr" }], destination: "/admin" },
         { source: "/", has: [{ type: "host", value: "mobile.psitopoleiopapachristou.gr" }], destination: "/pos" },
         { source: "/", has: [{ type: "host", value: "tameio.psitopoleiopapachristou.gr" }], destination: "/tameio" },
         // ΠΡΟΣΩΡΙΝΑ: μέχρι να μπουν στο DNS τα mobile./tameio., το pos. μένει η εφαρμογή σερβιτόρου (μετά → "/admin")
