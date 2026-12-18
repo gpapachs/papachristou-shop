@@ -1342,6 +1342,11 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
     <div className="pos-page">
       <header className="pos-top">
         <button className="pos-ghost tb-back" onClick={onBack}>‹ Τραπέζια</button>
+        {(wide || view === "menu") && <div className="pos-top-tools">
+          <button className={"pos-ghost" + (srch || q ? " on" : "")} onClick={() => { if (srch || q) { setQ(""); setSrch(false); } else setSrch(true); }} title="Αναζήτηση">🔍</button>
+          {FEAT.soldout_enabled && can(user, "soldout") && <button className="pos-ghost" onClick={() => setSo(true)} title="Τελείωσαν">🚫</button>}
+          <button className={"pos-ghost" + (showUi ? " on" : "")} onClick={() => setShowUi((x) => !x)} title="Εμφάνιση">⚙</button>
+        </div>}
         <div style={{ textAlign: "right" }}><b>{v.ticket.table_name}</b><div className="pos-sub">Υπόλοιπο {eur(v.due)}</div><DepaChips v={v} small /></div>
       </header>
       <div style={{ padding: "0 10px" }}><StuckBar v={v} setV={setV} onErr={onErr} /></div>
@@ -1383,11 +1388,6 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               {!q && catalog ? (
                 <div className={"pos-cats one1 rows" + (FEAT.m_cat_rows || 2)}>{catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}</div>
               ) : <div style={{ flex: 1 }} />}
-              <div className={"pos-mh-tools rows" + (FEAT.m_cat_rows || 2)}>
-                {!srch && !q && <button className="pos-ghost" onClick={() => setSrch(true)} title="Αναζήτηση">🔍</button>}
-                {FEAT.soldout_enabled && can(user, "soldout") && <button className="pos-ghost" onClick={() => setSo(true)} title="Τελείωσαν">🚫</button>}
-                <button className="pos-ghost" onClick={() => setShowUi((x) => !x)} title="Εμφάνιση">⚙</button>
-              </div>
             </div>
           </div>
           <div className={"pos-items " + (ui.layout === "tiles" ? "tiles" : "list") + " sz-" + ui.size + (ui.catColor ? " catc" : "")}>
@@ -3425,7 +3425,8 @@ const CSS = `
 .pos .cv-foot button{min-height:48px;border-radius:12px;font-weight:900!important;font-size:15px;cursor:pointer}
 .pos .cv-foot .cv-cancel{background:#fee2e2;border:2px solid #ef4444;color:#b91c1c!important}
 .pos .cv-foot .cv-skip{background:var(--card);border:2px solid var(--line);color:inherit}
-.pos .pos-mh-row{display:flex;gap:6px;align-items:flex-start;padding:6px 8px 4px 0}
+.pos .pos-mh-row{display:flex;gap:6px;align-items:flex-start;padding:6px 10px 4px 0}
+.pos .pos-top-tools{display:flex;gap:6px;margin:0 auto 0 8px}.pos .pos-top-tools button{width:42px;height:40px;padding:0!important;border-radius:10px;font-size:17px;display:flex;align-items:center;justify-content:center}.pos .pos-top-tools button.on{background:#e0ecff;border-color:#3b82f6}
 .pos .pos-mh-row .pos-cats.one1{flex:1;min-width:0;padding:0 0 0 10px!important}
 .pos .pos-cats.one1.rows2,.pos .pos-cats.one1.rows3{display:grid!important;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:repeat(2,auto);overflow-x:auto}
 .pos .pos-cats.one1.rows3{grid-template-rows:repeat(3,auto)}
