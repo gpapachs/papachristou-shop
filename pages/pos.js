@@ -1087,7 +1087,7 @@ function TableTools({ id, user, start = "move", onClose, onChanged, onMoved, onV
                   return (
                     <div key={l.id} className="tt-line">
                       <span>{l.name}{l.status === "draft" && <i> · πρόχειρο</i>} <i>(έως {max})</i></span>
-                      <div className="pos-step"><button onClick={() => setPart({ ...part, [l.id]: Math.max(0, q - 1) })}>−</button><button className="qn" onClick={() => setPart({ ...part, [l.id]: q === max ? 0 : max })}>{q}</button><button onClick={() => setPart({ ...part, [l.id]: Math.min(max, q + 1) })}>+</button></div>
+                      <div className="pos-step"><button onClick={() => setPart({ ...part, [l.id]: Math.max(0, q - 1) })}>−</button><button className="qn" onClick={() => setPart({ ...part, [l.id]: q === max ? 0 : max })}>{q}</button><button className="ps-p" onClick={() => setPart({ ...part, [l.id]: Math.min(max, q + 1) })}>+</button></div>
                     </div>
                   );
                 })}
@@ -1160,7 +1160,7 @@ function TableTools({ id, user, start = "move", onClose, onChanged, onMoved, onV
           <div className="tt-cx">
             <div className="tt-conf o">
               {cx.kind === "line" && <>Ακύρωση <b>{cx.line.name}</b> — πόσα;
-                <div className="pos-step" style={{ margin: "8px 0" }}><button onClick={() => setCx({ ...cx, qty: Math.max(1, cx.qty - 1) })}>−</button><button className="qn">{cx.qty}</button><button onClick={() => setCx({ ...cx, qty: Math.min(cx.max, cx.qty + 1) })}>+</button></div></>}
+                <div className="pos-step" style={{ margin: "8px 0" }}><button onClick={() => setCx({ ...cx, qty: Math.max(1, cx.qty - 1) })}>−</button><button className="qn">{cx.qty}</button><button className="ps-p" onClick={() => setCx({ ...cx, qty: Math.min(cx.max, cx.qty + 1) })}>+</button></div></>}
               {cx.kind === "round" && <>Ακύρωση ολόκληρου του <b>Γύρου {cx.round.n}</b> ({cx.round.ls.map((l) => `${l.qty}× ${l.name}`).join(", ")}) — {eurL(cx.round.ls)}. Βγαίνει ακυρωτικό ΔΕΠΑ.</>}
               {cx.kind === "all" && <>Ακύρωση <b>όλου του {me.table_name}</b> ({eur(v.total)}). Ακυρώνονται όλα τα ΔΕΠΑ και το τραπέζι κλείνει χωρίς απόδειξη.</>}
               <div className="tt-reasons">{CX_REASONS.map((x) => <button key={x} className={reason === x ? "on" : ""} onClick={() => setReason(x)}>{x}</button>)}</div>
@@ -1580,7 +1580,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               <div className="pos-step">
                 <button onClick={() => setQty(l, l.qty - 1)}>−</button>
                 <button className="qn" onClick={() => setKp({ line: l, val: "" })}>{l.qty}</button>
-                <button onClick={() => setQty(l, l.qty + 1)}>+</button>
+                <button className="ps-p" onClick={() => setQty(l, l.qty + 1)}>+</button>
                 <button className="del" onClick={() => setQty(l, 0)} title="Αφαίρεση">🗑</button>
               </div>
             </div>
@@ -1620,7 +1620,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         return (
           <Sheet title={`Ακύρωση · ${l.name}`} onClose={() => setSheet(null)}>
             <div className="pos-row">Ποσότητα
-              <div className="pos-step"><button onClick={() => setSheet({ ...sheet, qty: Math.max(1, sheet.qty - 1) })}>−</button><b>{sheet.qty}</b><button onClick={() => setSheet({ ...sheet, qty: Math.min(max, sheet.qty + 1) })}>+</button></div>
+              <div className="pos-step"><button onClick={() => setSheet({ ...sheet, qty: Math.max(1, sheet.qty - 1) })}>−</button><b>{sheet.qty}</b><button className="ps-p" onClick={() => setSheet({ ...sheet, qty: Math.min(max, sheet.qty + 1) })}>+</button></div>
             </div>
             <div className="pos-sub" style={{ margin: "10px 0 6px" }}>Λόγος (υποχρεωτικό)</div>
             <div className="pos-chips">{REASONS.map((r) => <button key={r} className={sheet.reason === r ? "on" : ""} onClick={() => setSheet({ ...sheet, reason: r })}>{r}</button>)}</div>
@@ -1708,7 +1708,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               return (
                 <div key={l.id} className="pos-dline">
                   <div className="dn">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="ip">{eur(l.price_cents)} · απομένουν {left}</div></div>
-                  <div className="pos-step"><button onClick={() => setSel(l, (sheet.sel[l.id] || 0) - 1)}>−</button><b>{sheet.sel[l.id] || 0}</b><button onClick={() => setSel(l, (sheet.sel[l.id] || 0) + 1)}>+</button></div>
+                  <div className="pos-step"><button onClick={() => setSel(l, (sheet.sel[l.id] || 0) - 1)}>−</button><b>{sheet.sel[l.id] || 0}</b><button className="ps-p" onClick={() => setSel(l, (sheet.sel[l.id] || 0) + 1)}>+</button></div>
                 </div>
               );
             })}
@@ -2393,7 +2393,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               <div className="pos-step">
                 <button onClick={() => setQty(l, l.qty - 1)}>−</button>
                 <button className="qn" onClick={() => setKp({ line: l, val: "" })}>{l.qty}</button>
-                <button onClick={() => setQty(l, l.qty + 1)}>+</button>
+                <button className="ps-p" onClick={() => setQty(l, l.qty + 1)}>+</button>
               </div>
               <div className="pr">{eur(l.qty * l.price_cents)}</div>
               <button className="rg-del" onClick={() => setQty(l, 0)} aria-label="Διαγραφή">🗑</button>
@@ -2526,7 +2526,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                     {open.map((l) => (
                       <div key={l.id} className="rg-pl">
                         <div className="pn">{l.name}{(l.extras || []).length > 0 && <div className="lext">+ {l.extras.map((e) => e.name).join(", ")}</div>}<div className="ip">{eur(l.price_cents)} · απομένουν {leftOf(l)}</div></div>
-                        <div className="pos-step"><button onClick={() => setQ(l, (sel[l.id] || 0) - 1)}>−</button><b>{sel[l.id] || 0}</b><button onClick={() => setQ(l, (sel[l.id] || 0) + 1)}>+</button><button className="pall" onClick={() => setQ(l, leftOf(l))}>όλα</button></div>
+                        <div className="pos-step"><button onClick={() => setQ(l, (sel[l.id] || 0) - 1)}>−</button><b>{sel[l.id] || 0}</b><button className="ps-p" onClick={() => setQ(l, (sel[l.id] || 0) + 1)}>+</button><button className="pall" onClick={() => setQ(l, leftOf(l))}>όλα</button></div>
                       </div>
                     ))}
                     {!open.length && <div className="pos-sub">Δεν υπάρχουν είδη για πληρωμή.</div>}
@@ -3515,11 +3515,12 @@ const CSS = `
 .pos .rg-cats.two2 .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 .pos .rg-srow{padding:0 12px 8px}.pos .rg-srow .rg-search{width:100%;box-sizing:border-box}
 
-/* Ποσότητες: μεγάλα − (κόκκινο) και + (πράσινο) */
-.pos .pos-step button:first-child:not(.qn),.pos .pos-step button:last-child:not(.qn){width:48px!important;height:48px!important;border-radius:12px!important;font-size:26px!important;font-weight:900!important;color:#fff!important;border:0!important;display:flex;align-items:center;justify-content:center;padding:0!important;box-shadow:0 2px 5px rgba(0,0,0,.18)}
+/* Ποσότητες: μεγάλα − (κόκκινο) και + (πράσινο), καλάθι μπλε */
+.pos .pos-step button:first-child:not(.qn),.pos .pos-step button.ps-p,.pos .pos-step button.del,.pos .pos-step button.rg-del{width:48px!important;height:48px!important;border-radius:12px!important;font-size:26px!important;font-weight:900!important;color:#fff!important;border:0!important;display:flex;align-items:center;justify-content:center;padding:0!important;box-shadow:0 2px 5px rgba(0,0,0,.18)}
 .pos .pos-step button:first-child:not(.qn){background:#dc2626!important}
-.pos .pos-step button:last-child:not(.qn){background:#16a34a!important}
-.pos .pos-step button:first-child:not(.qn):active,.pos .pos-step button:last-child:not(.qn):active{transform:scale(.93)}
+.pos .pos-step button.ps-p{background:#16a34a!important}
+.pos .pos-step button.del,.pos .pos-step button.rg-del{background:#2563eb!important;font-size:22px!important}
+.pos .pos-step button:active{transform:scale(.93)}
 .pos .pos-step .qn{min-width:40px;font-size:19px!important;font-weight:900!important}
 .pos .rg-l{grid-template-columns:minmax(0,1fr) auto 70px 32px}
 
