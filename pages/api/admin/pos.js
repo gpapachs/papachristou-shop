@@ -220,6 +220,21 @@ export default async function handler(req, res) {
         const d = await W.createPosDevice({ name: String(b.name || "Viva").slice(0, 60), pos_type: b.pos_type || "viva", terminal_id: String(b.terminal_id).trim(), merchant_id: String(b.merchant_id || "").trim() || undefined });
         return res.json({ ok: true, device: d });
       }
+      if (b.action === "cancel_note_mark") { // ακύρωση συγκεκριμένου ανοιχτού ΔΕΠΑ του ταμείου (π.χ. διπλό από διακομμένη απόπειρα)
+        const mark = String(b.mark || "").trim();
+        const open = await W.openOrderNotes();
+        const n = open.find((x) => String(x.mark) === mark);
+        if (!n) return res.status(400).json({ error: "Το ΔΕΠΑ δεν είναι ανοιχτό στη Wrapp." });
+        const t = (await W.listTables()).find((x) => String(x.id) === String(n.table_id));
+        if (!t || !/^.+ #\d+(-[a-z0-9]{1,6})?$/i.test(t.name || "")) return res.status(400).json({ error: "Το ΔΕΠΑ δεν ανήκει σε τραπέζι του ταμείου." });
+        const { wrappBooks } = await import("../../../lib/pos");
+        const { book86 } = await wrappBooks();
+        const cn = await W.cancelOrderNote({ bookId: book86, mark, tableId: n.table_id });
+        let closedT = false;
+        const still = (await W.openOrderNotes()).filter((x) => String(x.table_id) === String(n.table_id));
+        if (!still.length) { try { await W.closeTable(n.table_id); closedT = true; } catch {} }
+        return res.json({ ok: true, cancel_mark: cn.mark, cancel_num: cn.num, table: t.name, closed: closedT });
+      }
       if (b.action === "cleanup_tables") {
         const { cleanupTables } = await import("../../../lib/pos");
         return res.json({ closed: await cleanupTables(true) });
