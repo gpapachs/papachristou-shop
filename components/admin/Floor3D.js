@@ -40,11 +40,12 @@ function floorSvg(area) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${inner}</svg>`;
 }
 
-export default function Floor3D({ area, tables, status, onClose }) {
+export default function Floor3D({ area, tables, status, onClose, onPick, pos }) {
   const box = useRef(null);
   const [err, setErr] = useState(null);
   const [view, setView] = useState("persp"); // persp | top | walk
   const api = useRef({});
+  const pickRef = useRef(onPick); pickRef.current = onPick;
   const key = JSON.stringify({ a: [area.id, area.width, area.height, area.floor, area.decor], t: tables.map((t) => [t.id, t.name, t.x, t.y, t.w, t.h, t.rot, t.shape, t.seats, t.finish, status ? status(t) : 0]) });
 
   useEffect(() => {
@@ -142,11 +143,12 @@ export default function Floor3D({ area, tables, status, onClose }) {
 
         // τραπέζια + καρέκλες
         const ST = { free: "#16a34a", occ: "#dc2626", depa: "#d97706" };
+        const pickables = [];
         const chairMat = M("#78716c"), legMat = M("#334155");
         for (const t of tables) {
           const w = +t.w || 80, h = +t.h || 80;
           const [x, z] = at(+t.x || 0, +t.y || 0);
-          const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -((+t.rot || 0) * Math.PI) / 180; scene.add(g);
+          const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = -((+t.rot || 0) * Math.PI) / 180; g.userData.table = t; pickables.push(g); scene.add(g);
           const top = M(FIN[t.finish] || "#ffffff", { roughness: t.finish === "marble" ? 0.2 : 0.6 });
           const TH = t.finish === "barrel" ? 105 : t.shape === "stool" ? 75 : 75;
           if (t.shape === "round" || t.shape === "oval" || t.shape === "stool") {
@@ -170,6 +172,7 @@ export default function Floor3D({ area, tables, status, onClose }) {
             for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(new THREE.BoxGeometry(3, 45, 3), legMat, lx * 17, 22, lz * 17, c);
           }
           const st = status && status(t);
+          if (st) { const ring = add(new THREE.CylinderGeometry(Math.max(w, h) * 0.75, Math.max(w, h) * 0.75, 1, 40), M(ST[st], { transparent: true, opacity: 0.28 }), 0, 1, 0, g); ring.scale.z = h / w; ring.castShadow = false; }
           label(t.name, st ? ST[st] : "#1f2937", x, TH + 45, z, 0.9);
         }
 
@@ -183,6 +186,20 @@ export default function Floor3D({ area, tables, status, onClose }) {
         api.current.view = (k) => { (views[k] || views.persp)(); ctl.update(); };
         views.persp(); ctl.update();
 
+        // κλικ σε τραπέζι (χωρίς σύρσιμο) → onPick
+        let down = null;
+        const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+        const pd = (e) => { down = [e.clientX, e.clientY]; };
+        const pu = (e) => {
+          if (!pickRef.current || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+          const r = renderer.domElement.getBoundingClientRect();
+          ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+          ray.setFromCamera(ndc, cam);
+          const hit = ray.intersectObjects(pickables, true)[0];
+          if (hit) { let o = hit.object; while (o && !o.userData.table) o = o.parent; if (o) pickRef.current(o.userData.table); }
+        };
+        renderer.domElement.addEventListener("pointerdown", pd);
+        renderer.domElement.addEventListener("pointerup", pu);
         const onResize = () => { const w = el.clientWidth, h = el.clientHeight; renderer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); };
         const ro = new ResizeObserver(onResize); ro.observe(el);
         const loop = () => { raf = requestAnimationFrame(loop); ctl.update(); renderer.render(scene, cam); };
@@ -194,18 +211,18 @@ export default function Floor3D({ area, tables, status, onClose }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
-  const btn = (k, l) => <button key={k} className={"adm-btn sm" + (view === k ? "" : " ghost")} onClick={() => { setView(k); api.current.view && api.current.view(k); }}>{l}</button>;
+  const btn = (k, l) => <button key={k} className={pos ? "f3-b" + (view === k ? " on" : "") : "adm-btn sm" + (view === k ? "" : " ghost")} onClick={() => { setView(k); api.current.view && api.current.view(k); }}>{l}</button>;
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div style={{ display: "grid", gap: 8, padding: pos ? "8px 12px" : 0 }}>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <b>🧊 3D · {area.name}</b>
+        {!pos && <b>🧊 3D · {area.name}</b>}
         {btn("persp", "Προοπτική")}{btn("top", "Από πάνω")}{btn("walk", "Από την είσοδο")}
-        <span style={{ fontSize: 12.5, color: "#6b7280" }}>Σύρε για περιστροφή · ροδέλα/τσίμπημα για ζουμ · δεξί κλικ/2 δάχτυλα για μετακίνηση</span>
+        <span style={{ fontSize: 12.5, opacity: 0.7 }}>{onPick ? "Πάτα τραπέζι για άνοιγμα · " : ""}Σύρε για περιστροφή · ροδέλα/τσίμπημα για ζουμ · δεξί κλικ/2 δάχτυλα για μετακίνηση</span>
         {onClose && <button className="adm-btn sm ghost" style={{ marginLeft: "auto" }} onClick={onClose}>✕ Κλείσιμο 3D</button>}
       </div>
       {status && <div style={{ display: "flex", gap: 12, fontSize: 12.5 }}><span>🟢 ελεύθερο</span><span>🔴 κατειλημμένο</span><span>🟡 εκκρεμές ΔΕΠΑ</span></div>}
       {err ? <div style={{ padding: 20, color: "#b91c1c" }}>Δεν φορτώθηκε η 3D προβολή: {err}</div>
-        : <div ref={box} style={{ width: "100%", height: "min(72vh, 760px)", borderRadius: 12, overflow: "hidden", border: "1px solid #e5e7eb", background: "#e8edf2", touchAction: "none" }} />}
+        : <div ref={box} style={{ width: "100%", height: pos ? "calc(100dvh - 190px)" : "min(72vh, 760px)", borderRadius: 12, overflow: "hidden", border: "1px solid #e5e7eb", background: "#e8edf2", touchAction: "none" }} />}
     </div>
   );
 }

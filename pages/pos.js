@@ -3,6 +3,8 @@ import Head from "next/head";
 import DayReport from "../components/DayReport";
 import { TableShape, DecorShape, FloorBase } from "../lib/floorDraw";
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+const Floor3D = dynamic(() => import("../components/admin/Floor3D"), { ssr: false, loading: () => <div className="pos-center">Φόρτωση 3D…</div> });
 
 // POS εστίασης — οθόνη σερβιτόρου (κινητό). Τραπέζια → παραγγελία (γύροι = δελτία 8.6) → πληρωμή (απόδειξη 11.1).
 const eur = (c) => (Number(c || 0) / 100).toFixed(2).replace(".", ",") + " €";
@@ -2183,11 +2185,15 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           {tab === "tables" && (showTables
             ? <>{f.areas.map((a) => <button key={a.id} className={ar && ar.id === a.id ? "on" : ""} onClick={() => setArea(a.id)}>{a.name}</button>)}
                 {FEAT.res_enabled && (f.res || []).length > 0 && <button className="rs-btn" style={{ marginLeft: "auto" }} onClick={RS.openList}>📅 Κρατήσεις {RS.pendingN}/{f.res.length}</button>}
-                <button style={{ marginLeft: (f.res || []).length ? 0 : "auto" }} onClick={() => setFv(fv === "map" ? "grid" : "map")}>{fv === "map" ? "▦ Λίστα" : "🗺 Χάρτης"}</button></>
+                <span className="fv-seg" style={{ marginLeft: (f.res || []).length ? 0 : "auto" }}>
+                  {[["grid", "▦ Λίστα"], ["map", "🗺 Χάρτης"], ["3d", "🧊 3D"]].map(([k, l]) => <button key={k} className={fv === k ? "on" : ""} onClick={() => setFv(k)}>{l}</button>)}
+                </span></>
             : <button className="on" onClick={() => pick(null)}>‹ Τραπέζια · {tk && tk.table_name}</button>)}
         </div>
 
-        {showTables && ar && fv === "map" ? (
+        {showTables && ar && fv === "3d" ? (
+          <Floor3D pos area={ar} tables={f.tables.filter((t) => t.area_id === ar.id)} status={(t) => tcSt(openBy.get(t.id))} onPick={(t) => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); if (!(await askCovers(j, t.name))) return; pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })} />
+        ) : showTables && ar && fv === "map" ? (
           <FloorMap area={ar} tables={f.tables.filter((t) => t.area_id === ar.id)} openBy={openBy} resBy={RS.resBy} onPick={(t) => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); if (!(await askCovers(j, t.name))) return; pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })} />
         ) : showTables ? (
           <div className="cf-grid">
@@ -3485,6 +3491,9 @@ const CSS = `
 .pos .rg-cats.two2 .rg-sbtn{grid-row:1/3!important;grid-column:-2/-1!important;min-width:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:20px;cursor:pointer}
 .pos .rg-cats.two2 .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 .pos .rg-srow{padding:0 12px 8px}.pos .rg-srow .rg-search{width:100%;box-sizing:border-box}
+.pos .fv-seg{display:inline-flex;gap:4px}
+.pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
+.pos .f3-b.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 /* Γραμμές παραγγελίας ταμείου: εναλλασσόμενες αποχρώσεις */
 .pos .rg-lines{padding:4px 8px}
 .pos .rg-lines .rg-l{padding:10px 8px;border-radius:10px;border-bottom:0;margin-bottom:3px}
