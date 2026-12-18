@@ -993,6 +993,11 @@ const tcOn = () => FEAT.table_colors !== "classic";
 const tcSt = (o) => (!o ? "free" : o.nf && (!o.nf_at || Date.now() - new Date(o.nf_at).getTime() >= (FEAT.depa_wait_sec ?? 8) * 1000) ? "depa" : "occ");
 const TC_SVG = { free: ["#dcfce7", "#16a34a", "#14532d"], occ: ["#fee2e2", "#dc2626", "#7f1d1d"], depa: ["#fef3c7", "#d97706", "#78350f"] };
 // ---- Τροποποιητές έξτρα: πατάς «Χωρίς» και μετά το έξτρα → «Χωρίς λεμόνι» ----
+// κατάλογος: κρατιέται στη συσκευή → το τραπέζι ανοίγει αμέσως, ανανεώνεται στο παρασκήνιο
+let _catMem = null;
+const catLoad = () => { if (_catMem) return _catMem; try { const c = JSON.parse(localStorage.getItem("pos_cat_v1") || "null"); if (c && c.items) _catMem = c; } catch {} return _catMem; };
+const catSave = (c) => { _catMem = c; try { localStorage.setItem("pos_cat_v1", JSON.stringify(c)); } catch {} return c; };
+const catFetch = () => api("catalog", null, "GET").then(catSave);
 let XMOD = null;
 const xHas = (cur, o) => (cur || []).find((v) => xSplit(v).id === o.id);
 const xToggle = (g, cur, o) => {
@@ -1274,7 +1279,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const [menu, setMenu] = useState(false); // μενού «Ενέργειες» στον λογαριασμό
   const [le, setLe] = useState(null);       // επεξεργασία πρόχειρου είδους
   const [so, setSo] = useState(false);      // «Τελείωσαν»
-  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") api("catalog", null, "GET").then((c) => setCatalog((o) => (o && JSON.stringify(o.items.map((i) => i.soldout ? i.id : "")) === JSON.stringify(c.items.map((i) => i.soldout ? i.id : "")) && o.items.length === c.items.length ? o : c))).catch(() => {}); }, 15000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") catFetch().then((c) => setCatalog((o) => (o && JSON.stringify(o.items.map((i) => i.soldout ? i.id : "")) === JSON.stringify(c.items.map((i) => i.soldout ? i.id : "")) && o.items.length === c.items.length ? o : c))).catch(() => {}); }, 15000); return () => clearInterval(t); }, []);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [kp, setKp] = useState(null); // { line, val } αριθμητικό πληκτρολόγιο
@@ -1317,7 +1322,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   async function reload() { if (pend.current.size || pq.current.size || dq.current.size || flushing.current) return; try { const nv = await api("ticket", { id }, "GET"); if (nv.ticket && nv.ticket.status && nv.ticket.status !== "open") { say("Η παραγγελία έκλεισε από άλλη συσκευή"); onBack(); return; } setV(nv); } catch (e) { if (e.gone) { say("Η παραγγελία έκλεισε από άλλη συσκευή"); onBack(); } else onErr(e); } }
   useEffect(() => {
     reload();
-    api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
+    { const c0 = catLoad(); if (c0) { setCatalog(c0); setCat((x) => x || (c0.cats[0] && c0.cats[0].id)); } catFetch().then((c) => { setCatalog(c); setCat((x) => (x && c.cats.some((k) => k.id === x) ? x : c.cats[0] && c.cats[0].id)); }).catch((e) => { if (!c0) onErr(e); }); }
   }, [id]);
   useLivePoll(() => reload(), [id]);
   useWake(reload);
@@ -1476,7 +1481,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                   ))}
                   <div className="xa">
                     <button className="pos-btn x-close" onClick={() => setOpenX(null)}>✕ Κλείσιμο</button>
-                    <SoldToggle it={it} user={user} say={say} onErr={onErr} onChanged={async () => { setCatalog(await api("catalog", null, "GET")); }} />
+                    <SoldToggle it={it} user={user} say={say} onErr={onErr} onChanged={async () => { setCatalog(await catFetch()); }} />
                     {!it.soldout && <button className="pos-btn" disabled={busy || missing.length > 0} onClick={() => {
                       const extras = xOut(sel);
                       addNow(it, extras); setOpenX({ id: it.id, pick: {} });
@@ -1606,7 +1611,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         </div>
       )}
 
-      {so && <SoldOutPanel catalog={catalog} say={say} onErr={onErr} onClose={() => setSo(false)} onChanged={async () => setCatalog(await api("catalog", null, "GET"))} />}
+      {so && <SoldOutPanel catalog={catalog} say={say} onErr={onErr} onClose={() => setSo(false)} onChanged={async () => setCatalog(await catFetch())} />}
       {le && <LineEdit id={id} line={le} catalog={catalog} user={user} table={v.ticket.kind === "table"} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
       {tools && <TableTools id={id} user={user} start={tools} say={say} onErr={onErr} onClose={() => { setTools(null); reload(); }}
         onChanged={(nv) => setV(nv)} onMoved={(nid, mode) => { setTools(null); if (mode === "merge") onBack(); else reload(); }} onVoided={() => { setTools(null); onBack(); }} />}
@@ -1653,7 +1658,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                 </div>
               </div>
             ))}
-            <SoldToggle it={it} user={user} say={say} onErr={onErr} onChanged={async () => { setCatalog(await api("catalog", null, "GET")); setSheet(null); }} />
+            <SoldToggle it={it} user={user} say={say} onErr={onErr} onChanged={async () => { setCatalog(await catFetch()); setSheet(null); }} />
             {!it.soldout && <button className="pos-btn big" disabled={busy || missing.length > 0} onClick={() => {
               const extras = xOut(sel);
               setSheet(null); addNow(it, extras);
@@ -1883,7 +1888,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [menu, setMenu] = useState(false); // μενού ενεργειών τραπεζιού (ταμείο)
   const [le, setLe] = useState(null);       // επεξεργασία πρόχειρου είδους
   const [so, setSo] = useState(false);      // «Τελείωσαν»
-  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") api("catalog", null, "GET").then((c) => setCatalog((o) => (o && JSON.stringify(o.items.map((i) => i.soldout ? i.id : "")) === JSON.stringify(c.items.map((i) => i.soldout ? i.id : "")) && o.items.length === c.items.length ? o : c))).catch(() => {}); }, 15000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") catFetch().then((c) => setCatalog((o) => (o && JSON.stringify(o.items.map((i) => i.soldout ? i.id : "")) === JSON.stringify(c.items.map((i) => i.soldout ? i.id : "")) && o.items.length === c.items.length ? o : c))).catch(() => {}); }, 15000); return () => clearInterval(t); }, []);
   useEffect(() => { setMenu(false); }, [cur]);
   const [catalog, setCatalog] = useState(null);
   const [cat, setCat] = useState(null);
@@ -1922,7 +1927,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   async function loadFloor() { try { const j = await api("floor", null, "GET"); setFeat(j.cfg && j.cfg.F); setCfg(j.cfg); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
   useEffect(() => {
     loadFloor();
-    api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
+    { const c0 = catLoad(); if (c0) { setCatalog(c0); setCat((x) => x || (c0.cats[0] && c0.cats[0].id)); } catFetch().then((c) => { setCatalog(c); setCat((x) => (x && c.cats.some((k) => k.id === x) ? x : c.cats[0] && c.cats[0].id)); }).catch((e) => { if (!c0) onErr(e); }); }
   }, []);
   useLivePoll(() => { loadFloor(); reload(); tick((x) => x + 1); });
   useWake(() => { loadFloor(); reload(); });
@@ -2344,7 +2349,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                     ))}
                     <div className="xa">
                       <button className="pos-btn x-close" onClick={() => setOpenX(null)}>✕ Κλείσιμο</button>
-                      <SoldToggle it={it} user={user} say={say} onErr={onErr} onChanged={async () => { setCatalog(await api("catalog", null, "GET")); setOpenX(null); }} />
+                      <SoldToggle it={it} user={user} say={say} onErr={onErr} onChanged={async () => { setCatalog(await catFetch()); setOpenX(null); }} />
                       {!it.soldout && <button className="pos-btn" disabled={missing.length > 0} onClick={() => { const extras = xOut(sel); addNow(it, extras); setOpenX(null); }}>
                         {missing.length ? `Διάλεξε: ${missing.map((g) => g.name).join(", ")}` : `Προσθήκη · ${eur(prc(it) + extra)}`}
                       </button>}
@@ -2453,7 +2458,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         </div>
       </div>
 
-      {so && <SoldOutPanel catalog={catalog} say={say} onErr={onErr} onClose={() => setSo(false)} onChanged={async () => setCatalog(await api("catalog", null, "GET"))} />}
+      {so && <SoldOutPanel catalog={catalog} say={say} onErr={onErr} onClose={() => setSo(false)} onChanged={async () => setCatalog(await catFetch())} />}
       {le && cur && <LineEdit id={cur} line={le} catalog={catalog} user={user} table={kind === "tables"} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
       {tt && cur && <TableTools id={cur} user={user} start={tt} say={say} onErr={onErr} onClose={() => { setTt(null); reload(); }}
         onChanged={(nv) => setV(nv)}
