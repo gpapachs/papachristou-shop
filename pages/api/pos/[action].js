@@ -11,6 +11,8 @@ const PAYS = ["cash", "card", "iris"];
 const MUT = new Set(["fire", "move", "cancel-round", "void-table", "add", "clear", "draft", "send", "cancel", "pay", "checkout", "dispatch", "note", "void", "close", "cancel-order", "customer", "reopen"]);
 const CID = (x) => { const v = String(x || ""); if (!/^[0-9a-f-]{36}$/i.test(v)) throw Object.assign(new Error("Η παραγγελία δεν είναι πια ανοιχτή."), { gone: true }); return v; };
 
+export const config = { maxDuration: 60 };
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const action = req.query.action;

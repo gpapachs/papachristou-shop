@@ -151,14 +151,17 @@ function TerminalWait() {
         else finish({ state: "failed", status: "η αναμονή έκλεισε — έλεγξε το τραπέζι" });
       } catch (e) { finish({ state: "failed", status: "έλεγξε το τραπέζι" }); }
     };
+    let inflight = false;
     const poll = async () => {
+      if (inflight) return; inflight = true;
       try {
         const r = await api("pay-status", { ticket_id: t.cartId });
         if (r.state === "done" || r.state === "failed") finish(r);
         else if (r.state === "none") await outcome();
       } catch (e) { if (e.gone) await outcome(); }
+      inflight = false;
     };
-    const iv = setInterval(() => { poll(); tick((x) => x + 1); }, 2000);
+    const iv = setInterval(() => { poll(); tick((x) => x + 1); }, 1000);
     t.finish = finish;
     return () => { alive = false; clearInterval(iv); };
   }, [t]);
