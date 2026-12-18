@@ -24,11 +24,15 @@ export default async function handler(req, res) {
     const { data: tks } = tids.length ? await s.from("pos_tickets").select("id,table_name,kind,status").in("id", tids) : { data: [] };
     const tk = new Map((tks || []).map((t) => [t.id, t]));
     const sum = (ls) => (ls || []).reduce((a, l) => a + (l.qty || 0) * (l.price_cents || 0), 0);
+    const nMarks = (evs || []).filter((e) => e.kind === "note" && e.data && e.data.mark).map((e) => String(e.data.mark));
+    const { data: rds } = nMarks.length ? await s.from("pos_rounds").select("note_mark,note_num").in("note_mark", nMarks) : { data: [] };
+    const nnum = new Map((rds || []).filter((r) => r.note_num != null).map((r) => [String(r.note_mark), r.note_num]));
+    const has = (x) => x != null && x !== "";
     const docs = [];
     for (const e of evs || []) {
       const d = e.data || {};
       const t = tk.get(e.ticket_id) || {};
-      if (e.kind === "note") docs.push({ type: "8.6", label: "ΔΕΠΑ (δελτίο παραγγελίας)", at: d.at || e.at, ticket_id: e.ticket_id, table: t.table_name, who: e.who, mark: d.mark, num: [d.series, d.num].filter(Boolean).join(" "), total: d.lines ? sum(d.lines) : null, items: d.items || (d.lines || []).map((l) => `${l.qty}× ${l.name}`), reissue: d.reissue_of || null });
+      if (e.kind === "note") docs.push({ type: "8.6", label: "ΔΕΠΑ (δελτίο παραγγελίας)", at: d.at || e.at, ticket_id: e.ticket_id, table: t.table_name, who: e.who, mark: d.mark, num: [d.series, has(d.num) ? d.num : nnum.get(String(d.mark))].filter(has).join(" "), total: d.lines ? sum(d.lines) : null, items: d.items || (d.lines || []).map((l) => `${l.qty}× ${l.name}`), reissue: d.reissue_of || null });
       if (e.kind === "cancel_note") docs.push({ type: "8.6x", label: "Ακύρωση ΔΕΠΑ", at: e.at, ticket_id: e.ticket_id, table: t.table_name, who: e.who, mark: d.cancel_mark, of: d.mark, reason: d.reason });
       if (e.kind === "credit") docs.push({ type: "11.4", label: "Πιστωτικό λιανικής", at: e.at, ticket_id: e.ticket_id, table: t.table_name, who: e.who, mark: d.mark, of: d.receipt_mark, total: -(d.total || 0), payment: d.payment, reason: d.reason });
     }
