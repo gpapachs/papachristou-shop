@@ -3516,6 +3516,9 @@ const CSS = `
 /* «＋» στα είδη: μεγαλύτερο, στρογγυλό, με το χρώμα του είδους/κατηγορίας */
 .pos.th-pro .pos-tile .tplus,.pos.th-pro .pos-items .pos-tile.pc .tplus,.pos.th-pro .pos-items.catc .pos-tile .tplus{width:46px!important;height:46px!important;border-radius:50%!important;border:2px solid rgba(255,255,255,.9)!important;background:var(--pc,var(--cc,hsl(var(--h,210) 60% 48%)))!important;color:#fff!important;font-size:32px!important;font-weight:900!important;line-height:40px!important;display:flex;align-items:center;justify-content:center;padding:0!important;box-shadow:0 2px 6px rgba(0,0,0,.25);top:6px;right:6px}
 .pos.th-pro .pos-tile .in{padding-right:50px}
+/* Επίσημο λευκό: τα είδη κρατούν το χρώμα από την καρτέλα τους */
+.pos.th-pro:not(.th-prodark) .pos-items .pos-tile.pc,.pos.th-pro:not(.th-prodark) .pos-items.catc .pos-tile.pc{background:var(--pc)!important;border-color:color-mix(in srgb,var(--pc) 65%,#000)!important;border-left:6px solid color-mix(in srgb,var(--pc) 55%,#000)!important}
+.pos.th-pro .pos-tile .tplus,.pos.th-pro .pos-items .pos-tile.pc .tplus,.pos.th-pro .pos-items.catc .pos-tile .tplus{background:color-mix(in srgb,var(--pc,var(--cc,hsl(var(--h,210) 60% 48%))) 55%,#1f2937)!important}
 /* Κινητό: κατηγορίες σε μία σειρά, μικρά κουμπιά (οριζόντιο σύρσιμο) */
 .pos .pos-cats.one1{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:6px!important;padding:6px 10px!important;scrollbar-width:none}
 .pos .pos-cats.one1::-webkit-scrollbar{display:none}
