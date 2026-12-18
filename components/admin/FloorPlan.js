@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { Card, toast } from "./ui";
+const Floor3D = dynamic(() => import("./Floor3D"), { ssr: false, loading: () => <div style={{ padding: 30, textAlign: "center", color: "#6b7280" }}>Φόρτωση 3D…</div> });
 import { TableShape, DecorShape, FloorBase, TABLE_PRESETS, DECOR, SHAPES, ZONE_COLORS, FLOORS, FINISHES } from "../../lib/floorDraw";
 
 // Σχεδιαστής πλάνου τραπεζιών: χώροι, τραπέζια (σχήματα/θέσεις), διακοσμητικά. Κοινό με Κρατήσεις & POS.
@@ -15,6 +17,7 @@ export default function FloorPlan() {
   const [cur, setCur] = useState(null);
   const [sel, setSel] = useState(null); // "t:id" | "d:id"
   const [busy, setBusy] = useState(false);
+  const [show3d, setShow3d] = useState(false);
   const hist = useRef([]);
   const svgRef = useRef(null);
   const drag = useRef(null);
@@ -155,6 +158,7 @@ export default function FloorPlan() {
         {st.areas.map((a) => <button key={a.id} className={"adm-btn sm " + (a.id === area.id ? "" : "ghost")} onClick={() => { setCur(a.id); setSel(null); }}>{a.name} <span style={{ opacity: 0.6 }}>({st.tables.filter((t) => t.area_id === a.id).length})</span></button>)}
         <button className="adm-btn ghost sm" onClick={() => { const a = { id: tmp.current--, name: "Χώρος " + (st.areas.length + 1), sort: st.areas.length + 1, width: 1000, height: 700, decor: [] }; upd((n) => n.areas.push(a)); setCur(a.id); setSel(null); }}>+ Χώρος</button>
         <span style={{ flex: 1 }} />
+        <button className={"adm-btn sm" + (show3d ? "" : " ghost")} onClick={() => setShow3d((x) => !x)} title="Τρισδιάστατη απεικόνιση του χώρου">{show3d ? "✏️ Επεξεργασία" : "🧊 3D"}</button>
         <button className="adm-btn ghost sm" disabled={!hist.current.length} onClick={undo}>↶ Αναίρεση</button>
         <button className="adm-btn ghost sm" disabled={!dirty || busy} onClick={() => { if (window.confirm("Απόρριψη αλλαγών;")) load(); }}>Ακύρωση</button>
         <button className="adm-btn sm" disabled={!dirty || busy} onClick={save} style={{ background: dirty ? "#15803d" : undefined }}>{busy ? "…" : "💾 Αποθήκευση"}</button>
@@ -163,7 +167,8 @@ export default function FloorPlan() {
       <style>{`.fp-wrap{display:grid;gap:10px;align-items:start;grid-template-columns:minmax(150px,1fr) minmax(200px,1.3fr);grid-template-areas:"cv cv" "pl pr"}
 .fp-wrap>.fp-pl{grid-area:pl}.fp-wrap>.fp-cv{grid-area:cv}.fp-wrap>.fp-pr{grid-area:pr}
 @media (min-width:1350px){.fp-wrap{grid-template-columns:170px minmax(0,1fr) 250px;grid-template-areas:"pl cv pr"}}`}</style>
-      <div className="fp-wrap">
+      {show3d && <Floor3D area={area} tables={aTables} onClose={() => setShow3d(false)} />}
+      <div className="fp-wrap" style={show3d ? { display: "none" } : undefined}>
         {/* παλέτα */}
         <div className="fp-pl" style={{ display: "grid", gap: 5, background: "#f8fafc", border: "1px solid #e5e7eb", borderTop: "5px solid #15803d", borderRadius: 12, padding: 8, maxHeight: "75vh", overflow: "auto" }}>
           <b style={{ color: "#15803d", fontSize: 13.5 }}>🪑 Τραπέζια</b>
