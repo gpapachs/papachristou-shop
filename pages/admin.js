@@ -269,6 +269,7 @@ export default function Admin() {
           <input className="adm-in" placeholder="Όνομα χρήστη (όπως στις Κρατήσεις)" value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username" autoFocus />
           <input type="password" className="adm-in" placeholder="Κωδικός" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
           <div style={{ fontSize: 12, color: "var(--a-mute)", marginTop: -6 }}>Ίδιο όνομα και κωδικός με τις Κρατήσεις (μόνο διαχειριστές). Με κενό όνομα δέχεται και τον παλιό κωδικό του site.</div>
+          {typeof window !== "undefined" && /^pos\./.test(location.hostname) && <div style={{ fontSize: 13, background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 10, padding: "8px 10px" }}>Εδώ είναι το <b>διαχειριστικό του POS</b>. Σερβιτόροι: <a href="https://mobile.psitopoleiopapachristou.gr/">mobile.psitopoleiopapachristou.gr</a> · Ταμείο: <a href="https://tameio.psitopoleiopapachristou.gr/">tameio.psitopoleiopapachristou.gr</a></div>}
           {loginError && <div style={{ color: "var(--a-bad)", fontSize: 13 }}>{loginError}</div>}
           <button className="adm-btn" type="submit">Σύνδεση</button>
         </form>
