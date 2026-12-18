@@ -1427,7 +1427,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                     
                     {inDraft > 0 && <span className="badge">{inDraft}</span>}
                   </button>
-                  {(gs.length > 0 || (FEAT.soldout_enabled && can(user, "soldout"))) && <button className="tplus" onClick={() => toggleX(it)} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
+                  {(gs.length > 0 || (FEAT.soldout_enabled && can(user, "soldout"))) && <button className={"tplus" + (isOpen ? " op" : "")} onClick={() => toggleX(it)} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
                 </div>
               );
               if (!isOpen) return tile;
@@ -2297,7 +2297,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                       
                       {inDraft > 0 && <span className="badge">{inDraft}</span>}
                     </button>
-                    {(gs.length > 0 || (FEAT.soldout_enabled && can(user, "soldout"))) && <button className="tplus" onClick={() => setOpenX((o) => (o && o.id === it.id ? null : { id: it.id, pick: {} }))} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
+                    {(gs.length > 0 || (FEAT.soldout_enabled && can(user, "soldout"))) && <button className={"tplus" + (isOpen ? " op" : "")} onClick={() => setOpenX((o) => (o && o.id === it.id ? null : { id: it.id, pick: {} }))} aria-label="Έξτρα">{isOpen ? "−" : "＋"}</button>}
                   </div>
                 );
                 if (!isOpen) return tile;
@@ -3515,7 +3515,10 @@ const CSS = `
 .pos.th-prodark .osk-k.ok{background:#1D9E75!important;color:#fff!important}
 /* «＋» στα είδη: μεγαλύτερο, στρογγυλό, με το χρώμα του είδους/κατηγορίας */
 .pos.th-pro .pos-tile .tplus,.pos.th-pro .pos-items .pos-tile.pc .tplus,.pos.th-pro .pos-items.catc .pos-tile .tplus{width:46px!important;height:46px!important;border-radius:50%!important;border:2px solid rgba(255,255,255,.9)!important;background:var(--pc,var(--cc,hsl(var(--h,210) 60% 48%)))!important;color:#fff!important;font-size:32px!important;font-weight:900!important;line-height:40px!important;display:flex;align-items:center;justify-content:center;padding:0!important;box-shadow:0 2px 6px rgba(0,0,0,.25);top:6px;right:6px}
-.pos.th-pro .pos-tile .in{padding-right:50px}
+.pos.th-pro .pos-tile .in,.pos.th-pro .pos-items.catc .pos-tile .in,.pos.th-pro .pos-items .pos-tile.pc .in{padding-right:54px!important;box-sizing:border-box;overflow-wrap:anywhere}
+.pos.th-pro .pos-tile .tplus{font-size:0!important;line-height:0!important;position:absolute}
+.pos.th-pro .pos-tile .tplus::before,.pos.th-pro .pos-tile .tplus::after{content:"";position:absolute;left:50%;top:50%;width:20px;height:4px;margin:-2px 0 0 -10px;border-radius:2px;background:#fff}
+.pos.th-pro .pos-tile .tplus::after{transform:rotate(90deg)}.pos.th-pro .pos-tile .tplus.op::after{display:none}
 /* Επίσημο λευκό: τα είδη κρατούν το χρώμα από την καρτέλα τους */
 .pos.th-pro:not(.th-prodark) .pos-items .pos-tile.pc,.pos.th-pro:not(.th-prodark) .pos-items.catc .pos-tile.pc{background:var(--pc)!important;border-color:color-mix(in srgb,var(--pc) 65%,#000)!important;border-left:6px solid color-mix(in srgb,var(--pc) 55%,#000)!important}
 .pos.th-pro .pos-tile .tplus,.pos.th-pro .pos-items .pos-tile.pc .tplus,.pos.th-pro .pos-items.catc .pos-tile .tplus{background:color-mix(in srgb,var(--pc,var(--cc,hsl(var(--h,210) 60% 48%))) 55%,#1f2937)!important}

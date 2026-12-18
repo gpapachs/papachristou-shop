@@ -133,7 +133,7 @@ export default function Admin() {
     if (TABS.some((t) => t[0] === h)) setTab(h);
   }, []);
   const [posOnly, setPosOnly] = useState(false);
-  useEffect(() => { if (/^pos\./.test(location.hostname) && location.pathname.startsWith("/admin")) { setPosOnly(true); const h = (location.hash || "").slice(1); if (!POS_TABS.includes(h)) setTab("pos"); } }, []);
+  useEffect(() => { if (/^pos\./.test(location.hostname)) { setPosOnly(true); const h = (location.hash || "").slice(1); if (!POS_TABS.includes(h)) setTab("pos"); } }, []);
   const TABS_V = posOnly ? TABS.filter((t) => POS_TABS.includes(t[0])) : TABS;
   const go = (k) => { setTab(k); try { history.replaceState(null, "", "#" + k); } catch {} window.scrollTo({ top: 0 }); };
 
