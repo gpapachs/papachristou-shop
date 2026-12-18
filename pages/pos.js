@@ -490,8 +490,8 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
             {tables.map((t) => {
               const o = openBy.get(t.id);
               const rv = !o && RS.resBy.get(t.id);
-              const stc = !o ? (rv ? ["#ede9fe", "#7c3aed", "#4c1d95"] : ["#ffffff", "#475569", "#111827"]) : o.drafts ? ["#dbeafe", "#1d4ed8", "#1e3a8a"] : o.due > 0 ? ["#fde68a", "#b45309", "#78350f"] : ["#bbf7d0", "#15803d", "#14532d"];
-              return <TableShape key={t.id} t={{ ...t, x: t.x ?? 100, y: t.y ?? 100 }} finish={o || rv ? null : t.finish} fill={stc[0]} stroke={stc[1]} textColor={stc[2]} sw={o || rv ? 3 : 2}
+              const stc = tcOn() ? (!o && rv ? ["#dcfce7", "#7c3aed", "#4c1d95"] : TC_SVG[tcSt(o)]) : !o ? (rv ? ["#ede9fe", "#7c3aed", "#4c1d95"] : ["#ffffff", "#475569", "#111827"]) : o.drafts ? ["#dbeafe", "#1d4ed8", "#1e3a8a"] : o.due > 0 ? ["#fde68a", "#b45309", "#78350f"] : ["#bbf7d0", "#15803d", "#14532d"];
+              return <TableShape key={t.id} t={{ ...t, x: t.x ?? 100, y: t.y ?? 100 }} finish={o || rv || tcOn() ? null : t.finish} fill={stc[0]} stroke={stc[1]} textColor={stc[2]} sw={o || rv || tcOn() ? 3 : 2}
                 line2={o ? (o.lock ? "🔒 " + o.lock.name : eur(o.due) + " · " + mins(o.opened_at) + "′") : rv ? "📅 " + rv.time + " · " + rv.party : t.seats + " θ."} onClick={() => open(t)} />;
             })}
           </svg>
@@ -501,9 +501,9 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
           {tables.map((t) => {
             const o = openBy.get(t.id);
             return (
-              <button key={t.id} className={"pos-table" + (o ? " busy st-" + (o.drafts ? "draft" : o.due > 0 ? "busy" : "paid") : "")} onClick={() => open(t)}>
+              <button key={t.id} className={"pos-table" + (tcOn() ? " tc tc-" + tcSt(o) : o ? " busy st-" + (o.drafts ? "draft" : o.due > 0 ? "busy" : "paid") : "")} onClick={() => open(t)}>
                 <span className="tn">{t.name}</span>{o && o.lock && <span className="tlock">🔒 {o.lock.name}{o.lock.mode === "pay" ? " · πληρώνει" : ""}</span>}
-                {o ? <><span className="tt">{eur(o.due)}</span><span className="tm">{mins(o.opened_at)}′{o.drafts ? ` · ${o.drafts} πρόχ.` : ""}</span></>
+                {o ? <>{tcOn() && tcSt(o) === "depa" && <span className="tdepa">⚠ ΔΕΠΑ σε εκκρεμότητα</span>}<span className="tt">{eur(o.due)}</span><span className="tm">{mins(o.opened_at)}′{o.drafts ? ` · ${o.drafts} πρόχ.` : ""}</span></>
                    : RS.resBy.get(t.id) ? <span className="tm rs-badge">📅 {RS.resBy.get(t.id).time} · {RS.resBy.get(t.id).name} ({RS.resBy.get(t.id).party})</span>
                    : <span className="tm">{t.seats} θέσεις</span>}
               </button>
@@ -928,6 +928,10 @@ function CoversHost() {
 }
 const askCovers = async (j, name) => { if (j && j.fresh && FEAT.covers_ask && _coversAsk) await _coversAsk(j.ticket_id, name); };
 
+// Χρώμα τραπεζιού (traffic): free | occ | depa (στάλθηκαν είδη χωρίς εκδομένο ΔΕΠΑ)
+const tcOn = () => FEAT.table_colors !== "classic";
+const tcSt = (o) => (!o ? "free" : o.nf && (!o.nf_at || Date.now() - new Date(o.nf_at).getTime() >= (FEAT.depa_wait_sec ?? 8) * 1000) ? "depa" : "occ");
+const TC_SVG = { free: ["#dcfce7", "#16a34a", "#14532d"], occ: ["#fee2e2", "#dc2626", "#7f1d1d"], depa: ["#fef3c7", "#d97706", "#78350f"] };
 function FloorMap({ area, tables, openBy, onPick, resBy }) {
   return (
     <div className="pos-map" style={{ margin: 12 }}>
@@ -937,8 +941,8 @@ function FloorMap({ area, tables, openBy, onPick, resBy }) {
         {tables.map((t) => {
           const o = openBy.get(t.id);
           const rv = !o && resBy && resBy.get(t.id);
-          const stc = !o ? (rv ? ["#ede9fe", "#7c3aed", "#4c1d95"] : ["#ffffff", "#475569", "#111827"]) : o.drafts ? ["#dbeafe", "#1d4ed8", "#1e3a8a"] : o.due > 0 ? ["#fde68a", "#b45309", "#78350f"] : ["#bbf7d0", "#15803d", "#14532d"];
-          return <TableShape key={t.id} t={{ ...t, x: t.x ?? 100, y: t.y ?? 100 }} finish={o || rv ? null : t.finish} fill={stc[0]} stroke={stc[1]} textColor={stc[2]} sw={o || rv ? 3 : 2}
+          const stc = tcOn() ? (!o && rv ? ["#dcfce7", "#7c3aed", "#4c1d95"] : TC_SVG[tcSt(o)]) : !o ? (rv ? ["#ede9fe", "#7c3aed", "#4c1d95"] : ["#ffffff", "#475569", "#111827"]) : o.drafts ? ["#dbeafe", "#1d4ed8", "#1e3a8a"] : o.due > 0 ? ["#fde68a", "#b45309", "#78350f"] : ["#bbf7d0", "#15803d", "#14532d"];
+          return <TableShape key={t.id} t={{ ...t, x: t.x ?? 100, y: t.y ?? 100 }} finish={o || rv || tcOn() ? null : t.finish} fill={stc[0]} stroke={stc[1]} textColor={stc[2]} sw={o || rv || tcOn() ? 3 : 2}
             line2={o ? (o.lock ? "🔒 " + o.lock.name : eur(o.due) + " · " + mins(o.opened_at) + "′") : rv ? "📅 " + rv.time + " · " + rv.party : t.seats + " θ."} onClick={() => onPick(t)} />;
         })}
       </svg>
@@ -1146,9 +1150,9 @@ function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
         {ar ? f.tables.filter((t) => t.area_id === ar.id).map((t) => {
           const o = openBy.get(t.id);
           return (
-            <button key={t.id} className={"cf-t " + st(o)} onClick={() => open(t)}>
+            <button key={t.id} className={"cf-t " + (tcOn() ? "tc tc-" + tcSt(o) : st(o))} onClick={() => open(t)}>
               <span className="n">{t.name}</span>{o && o.lock && <span className="tlock">🔒 {o.lock.name}{o.lock.mode === "pay" ? " · πληρώνει" : ""}</span>}
-              <span className="v">{o ? lbl(o) : t.seats + " θέσεις"}</span>
+              {o && tcOn() && tcSt(o) === "depa" && <span className="tdepa">⚠ ΔΕΠΑ σε εκκρεμότητα</span>}<span className="v">{o ? lbl(o) : t.seats + " θέσεις"}</span>
               {o && <span className="m">{mins(o.opened_at)}′{o.waiter ? " · " + o.waiter : ""}</span>}
             </button>
           );
@@ -2106,9 +2110,9 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             {f.tables.filter((t) => !ar || t.area_id === ar.id).map((t) => {
               const o = openBy.get(t.id);
               return (
-                <button key={t.id} className={"cf-t " + st(o) + (!o && RS.resBy.get(t.id) ? " rsv" : "")} onClick={() => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); await askCovers(j, t.name); pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })}>
+                <button key={t.id} className={"cf-t " + (tcOn() ? "tc tc-" + tcSt(o) : st(o)) + (!o && RS.resBy.get(t.id) ? " rsv" : "")} onClick={() => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); await askCovers(j, t.name); pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })}>
                   <span className="n">{t.name}</span>{o && o.lock && <span className="tlock">🔒 {o.lock.name}{o.lock.mode === "pay" ? " · πληρώνει" : ""}</span>}
-                  <span className="v">{o ? (o.drafts ? `${o.drafts} πρόχειρα` : o.due > 0 ? eur(o.due) : "εξοφλήθηκε") : t.seats + " θέσεις"}</span>
+                  {o && tcOn() && tcSt(o) === "depa" && <span className="tdepa">⚠ ΔΕΠΑ σε εκκρεμότητα</span>}<span className="v">{o ? (o.drafts ? `${o.drafts} πρόχειρα` : o.due > 0 ? eur(o.due) : "εξοφλήθηκε") : t.seats + " θέσεις"}</span>
                   {!o && RS.resBy.get(t.id) && <span className="m rs-badge">📅 {RS.resBy.get(t.id).time} · {RS.resBy.get(t.id).name} ({RS.resBy.get(t.id).party})</span>}
                   {o && <span className="m">{mins(o.opened_at)}′{o.waiter ? " · " + o.waiter : ""}</span>}
                 </button>
@@ -3144,6 +3148,20 @@ const CSS = `
 .pos .rs-btn{background:#7c3aed!important;color:#fff!important;border-color:#7c3aed!important;font-weight:900!important}
 .rs-badge{color:#6d28d9!important;font-weight:800}
 .pos .cf-t.rsv{border-color:#a78bfa;background:#f5f3ff}
+.pos button.tc.tc-free{background:#dcfce7;border:2px solid #22c55e;color:#14532d}
+.pos button.tc.tc-occ{background:#fee2e2;border:2px solid #ef4444;color:#7f1d1d}
+.pos button.tc.tc-depa{background:#fef3c7;border:2px solid #f59e0b;color:#78350f;animation:tcpulse 1.6s ease-in-out infinite}
+.pos button.tc.tc-free .tn,.pos button.tc.tc-free .tt,.pos button.tc.tc-free .tm,.pos button.tc.tc-free .n,.pos button.tc.tc-free .v,.pos button.tc.tc-free .m{color:#14532d}
+.pos button.tc.tc-occ .tn,.pos button.tc.tc-occ .tt,.pos button.tc.tc-occ .tm,.pos button.tc.tc-occ .n,.pos button.tc.tc-occ .v,.pos button.tc.tc-occ .m{color:#7f1d1d}
+.pos button.tc.tc-depa .tn,.pos button.tc.tc-depa .tt,.pos button.tc.tc-depa .tm,.pos button.tc.tc-depa .n,.pos button.tc.tc-depa .v,.pos button.tc.tc-depa .m{color:#78350f}
+.pos button.tc .rs-badge{color:#6d28d9 !important}
+.pos button.tc .tdepa{font-size:11.5px;font-weight:800;color:#92400e;background:#fde68a;border-radius:8px;padding:1px 6px}
+.pos:not(.light) button.tc.tc-free{background:#0f3d22;border-color:#22c55e;color:#bbf7d0}
+.pos:not(.light) button.tc.tc-occ{background:#4a1414;border-color:#ef4444;color:#fecaca}
+.pos:not(.light) button.tc.tc-depa{background:#4a3505;border-color:#f59e0b;color:#fde68a}
+.pos:not(.light) button.tc.tc-free *:not(.rs-badge){color:#bbf7d0} .pos:not(.light) button.tc.tc-occ *{color:#fecaca} .pos:not(.light) button.tc.tc-depa *:not(.tdepa){color:#fde68a}
+.pos:not(.light) button.tc .rs-badge{color:#c4b5fd !important}
+@keyframes tcpulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.0)}50%{box-shadow:0 0 0 5px rgba(245,158,11,.35)}}
 .pos .pend.plat{border-color:#00a3e0!important;color:#0369a1}.pos .pend.plat.has{background:#00a3e0!important;color:#fff!important;animation:rdy .5s}
 .pl-modal{max-width:560px;max-height:88vh;overflow:auto}.pl-modal h3{margin:0 0 10px}
 .pl-chips{display:flex;gap:8px;margin-bottom:10px}.pos .pl-chips button{flex:1;border:2px solid;border-radius:12px;padding:12px;background:var(--bg);font-weight:900!important;font-size:16px;cursor:pointer}.pos .pl-chips button.on{color:#fff!important}

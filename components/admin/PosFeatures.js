@@ -81,6 +81,13 @@ export default function PosFeatures({ d, api, load }) {
         </div>
       </Card>
 
+      <Card title="🎨 Χρώματα τραπεζιών" sub="Στη λίστα και στον χάρτη τραπεζιών (ταμείο και κινητό).">
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          {[["traffic", "🟢 Ελεύθερο · 🔴 Κατειλημμένο · 🟡 Εκκρεμές ΔΕΠΑ"], ["classic", "Κλασικά (πρόχειρα / χρωστάει / εξοφλημένο)"]].map(([k, l]) => <button key={k} className={"adm-btn sm" + (F.table_colors === k ? "" : " ghost")} onClick={() => set("table_colors", k)}>{l}</button>)}
+        </div>
+        {F.table_colors !== "classic" && <div style={{ marginTop: 8 }}>{nm("depa_wait_sec", "Κίτρινο αν το ΔΕΠΑ δεν έχει εκδοθεί μετά από", "δευτ.", { min: 0, max: 120 })}</div>}
+      </Card>
+
       <Card title="🚫 «Τελείωσε» (86)" sub="Είδη που τελείωσαν για σήμερα — κρύβονται από ταμείο, κινητό και online.">
         <div style={col}>
           {sw("soldout_enabled", "Κουμπί 🚫 «Τελείωσαν» στο ταμείο / κινητό / KDS")}
