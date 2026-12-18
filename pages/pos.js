@@ -3491,6 +3491,14 @@ const CSS = `
 .pos .rg-cats.two2 .rg-sbtn{grid-row:1/3!important;grid-column:-2/-1!important;min-width:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:20px;cursor:pointer}
 .pos .rg-cats.two2 .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 .pos .rg-srow{padding:0 12px 8px}.pos .rg-srow .rg-search{width:100%;box-sizing:border-box}
+
+/* Ποσότητες: μεγάλα − (κόκκινο) και + (πράσινο) */
+.pos .pos-step button:first-child:not(.qn),.pos .pos-step button:last-child:not(.qn){width:48px!important;height:48px!important;border-radius:12px!important;font-size:26px!important;font-weight:900!important;color:#fff!important;border:0!important;display:flex;align-items:center;justify-content:center;padding:0!important;box-shadow:0 2px 5px rgba(0,0,0,.18)}
+.pos .pos-step button:first-child:not(.qn){background:#dc2626!important}
+.pos .pos-step button:last-child:not(.qn){background:#16a34a!important}
+.pos .pos-step button:first-child:not(.qn):active,.pos .pos-step button:last-child:not(.qn):active{transform:scale(.93)}
+.pos .pos-step .qn{min-width:40px;font-size:19px!important;font-weight:900!important}
+.pos .rg-l{grid-template-columns:minmax(0,1fr) auto 70px 32px}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
