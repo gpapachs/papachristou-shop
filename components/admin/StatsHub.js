@@ -10,17 +10,17 @@ const C = { pos: "#2563eb", site: "#ea580c" };
 const PAL = ["#2563eb", "#16a34a", "#ea580c", "#7c3aed", "#db2777", "#0891b2", "#ca8a04", "#475569", "#dc2626"];
 
 function Kpi({ label, value, sub, color }) {
-  return <div className="sh-kpi" style={{ borderTopColor: color || "#334155" }}><small>{label}</small><b>{value}</b>{sub && <span>{sub}</span>}</div>;
+  return <div className="sx-kpi" style={{ borderTopColor: color || "#334155" }}><small>{label}</small><b>{value}</b>{sub && <span>{sub}</span>}</div>;
 }
 function Bars({ rows, val = (r) => r.cents, label = (r) => r.label, fmt = eur, sub }) {
   const max = Math.max(1, ...rows.map(val));
-  return <div className="sh-bars">{rows.map((r, i) => (
-    <div key={i} className="sh-bar"><span className="l">{label(r)}</span><span className="t"><i style={{ width: (val(r) / max) * 100 + "%", background: r.color || PAL[i % PAL.length] }} /></span><span className="v">{fmt(val(r))}{sub ? <em>{sub(r)}</em> : null}</span></div>
+  return <div className="sx-bars">{rows.map((r, i) => (
+    <div key={i} className="sx-bar"><span className="l">{label(r)}</span><span className="t"><i style={{ width: (val(r) / max) * 100 + "%", background: r.color || PAL[i % PAL.length] }} /></span><span className="v">{fmt(val(r))}{sub ? <em>{sub(r)}</em> : null}</span></div>
   ))}</div>;
 }
 function Cols({ data, h = 140, label }) {
   const max = Math.max(1, ...data.map((d) => d.pos + d.site));
-  return <div className="sh-cols" style={{ height: h + 34 }}>{data.map((d, i) => (
+  return <div className="sx-cols" style={{ height: h + 34 }}>{data.map((d, i) => (
     <div key={i} className="c" title={`${label(d, i)} · POS ${eur(d.pos)} · Site ${eur(d.site)}`}>
       <div className="s" style={{ height: h }}><i style={{ height: (d.site / max) * h, background: C.site }} /><i style={{ height: (d.pos / max) * h, background: C.pos }} /></div>
       <small>{label(d, i)}</small>
@@ -63,21 +63,21 @@ export default function StatsHub() {
   const prods = Object.values(prodMap).sort((a, b) => b.cents - a.cents).slice(0, 25);
 
   return (
-    <div className="adm-stack sh">
+    <div className="adm-stack sx">
       <style>{`
-.sh-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
-.sh-kpi{background:#fff;border:1px solid #e5e7eb;border-top:4px solid;border-radius:12px;padding:10px 12px;display:grid;gap:2px}
-.sh-kpi small{color:#6b7280;font-size:12px;font-weight:700}.sh-kpi b{font-size:22px}.sh-kpi span{font-size:12px;color:#6b7280}
-.sh-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:12px}
-.sh-bars{display:grid;gap:6px}.sh-bar{display:grid;grid-template-columns:minmax(110px,38%) 1fr auto;gap:8px;align-items:center;font-size:13px}
-.sh-bar .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.sh-bar .t{background:#f1f5f9;border-radius:6px;height:14px;overflow:hidden}.sh-bar .t i{display:block;height:100%;border-radius:6px}
-.sh-bar .v{font-weight:800;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.sh-bar .v em{font-style:normal;font-weight:500;color:#6b7280;margin-left:6px;font-size:12px}
-.sh-cols{display:flex;align-items:flex-end;gap:3px;overflow-x:auto;padding-top:6px}.sh-cols .c{flex:1;min-width:16px;display:grid;justify-items:center;gap:4px}
-.sh-cols .s{display:flex;flex-direction:column-reverse;justify-content:flex-start;width:100%;max-width:34px}.sh-cols .s i{display:block;width:100%}.sh-cols .s i:first-child{border-radius:0 0 4px 4px}.sh-cols .s i:last-child{border-radius:4px 4px 0 0}
-.sh-cols small{font-size:10.5px;color:#6b7280;white-space:nowrap}
-.sh-leg{display:flex;gap:14px;font-size:12.5px;margin:4px 0 8px}.sh-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.sh table{width:100%;border-collapse:collapse;font-size:13px}.sh th,.sh td{padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:left}.sh td.n,.sh th.n{text-align:right;font-variant-numeric:tabular-nums}
-.sh tr:nth-child(even) td{background:#f8fafc}`}</style>
+.sx{min-width:0;overflow-x:hidden}.sx-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,46%),1fr));gap:10px}
+.sx-kpi{background:#fff;border:1px solid #e5e7eb;border-top:4px solid;border-radius:12px;padding:10px 12px;display:grid;gap:2px}
+.sx-kpi small{color:#6b7280;font-size:12px;font-weight:700}.sx-kpi b{font-size:22px}.sx-kpi span{font-size:12px;color:#6b7280}
+.sx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px}.sx .adm-card{min-width:0;overflow-x:auto}
+.sx-bars{display:grid;gap:6px}.sx-bar{display:grid;grid-template-columns:minmax(90px,36%) minmax(40px,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.sx-bar .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}.sx-bar .t{background:#f1f5f9;border-radius:6px;height:14px;overflow:hidden}.sx-bar .t i{display:block;height:100%;border-radius:6px}
+.sx-bar .v{font-weight:800;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}.sx-bar .v em{font-style:normal;font-weight:500;color:#6b7280;margin-left:6px;font-size:12px}
+.sx-cols{display:flex;align-items:flex-end;gap:3px;overflow-x:auto;padding-top:6px}.sx-cols .c{flex:1;min-width:16px;display:grid;justify-items:center;gap:4px}
+.sx-cols .s{display:flex;flex-direction:column-reverse;justify-content:flex-start;width:100%;max-width:34px}.sx-cols .s i{display:block;width:100%}.sx-cols .s i:first-child{border-radius:0 0 4px 4px}.sx-cols .s i:last-child{border-radius:4px 4px 0 0}
+.sx-cols small{font-size:10.5px;color:#6b7280;white-space:nowrap}
+.sx-leg{display:flex;gap:14px;font-size:12.5px;margin:4px 0 8px}.sx-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.sx table{width:100%;border-collapse:collapse;font-size:13px}.sx th,.sx td{padding:6px 8px;border-bottom:1px solid #f1f5f9;text-align:left}.sx td.n,.sx th.n{text-align:right;font-variant-numeric:tabular-nums}
+.sx tr:nth-child(even) td{background:#f8fafc}`}</style>
       <section className="adm-card">
         <h2 className="adm-h2">📈 Στατιστικά POS + Site</h2>
         <p className="adm-sub2">Ταμείο & κινητά (αποδείξεις) μαζί με τις online παραγγελίες του site. Μόνο για διαχειριστές.</p>
@@ -92,7 +92,7 @@ export default function StatsHub() {
       </section>
 
       {ok && <>
-        <div className="sh-kpis">
+        <div className="sx-kpis">
           <Kpi label="Σύνολο τζίρου" value={eur0(all)} sub={`POS ${all ? Math.round((posRev / all) * 100) : 0}% · Site ${all ? Math.round((siteRev / all) * 100) : 0}%`} color="#0f172a" />
           <Kpi label="POS (ταμείο + κινητά)" value={eur0(posRev)} sub={`${p.totals.tickets} παραγγελίες · ${p.totals.receipts} αποδείξεις`} color={C.pos} />
           <Kpi label="Site (online)" value={eur0(siteRev)} sub={`${w.totals.live} παραγγελίες · ${w.totals.cancelled} ακυρ.`} color={C.site} />
@@ -101,24 +101,24 @@ export default function StatsHub() {
           <Kpi label="Μέση διάρκεια τραπεζιού" value={p.totals.avgTableMin ? p.totals.avgTableMin + "′" : "—"} sub={`${p.totals.items} είδη POS`} color="#ca8a04" />
         </div>
 
-        <div className="sh-grid">
+        <div className="sx-grid">
           <section className="adm-card"><h3 className="adm-h3">Κανάλια</h3><Bars rows={chans} sub={(r) => `${r.n}`} /></section>
           <section className="adm-card"><h3 className="adm-h3">Τρόπος πληρωμής</h3><Bars rows={Object.entries(payMap).map(([k, c]) => ({ label: PAY[k] || k, cents: c })).sort((a, b) => b.cents - a.cents)} /></section>
         </div>
 
         <section className="adm-card">
           <h3 className="adm-h3">Ανά ώρα</h3>
-          <div className="sh-leg"><span><i style={{ background: C.pos }} />POS</span><span><i style={{ background: C.site }} />Site</span></div>
+          <div className="sx-leg"><span><i style={{ background: C.pos }} />POS</span><span><i style={{ background: C.site }} />Site</span></div>
           {hrs.length ? <Cols data={hrs} label={(d) => String(d.hr).padStart(2, "0")} /> : <p className="adm-sub2">Καμία πώληση.</p>}
         </section>
         {days.length > 1 && <section className="adm-card"><h3 className="adm-h3">Ανά ημέρα</h3><Cols data={days} label={(d) => d.k.slice(8) + "/" + d.k.slice(5, 7)} /></section>}
 
-        <div className="sh-grid">
+        <div className="sx-grid">
           <section className="adm-card"><h3 className="adm-h3">Ημέρα εβδομάδας (POS)</h3><Bars rows={p.wdays.map((d, i) => ({ label: WD[i], cents: d.cents, n: d.n }))} /></section>
           <section className="adm-card"><h3 className="adm-h3">Κατηγορίες (POS)</h3><Bars rows={p.categories.slice(0, 12).map((c) => ({ label: c.name, cents: c.cents, qty: c.qty }))} sub={(r) => r.qty + " τμχ"} /></section>
         </div>
 
-        <div className="sh-grid">
+        <div className="sx-grid">
           <section className="adm-card">
             <h3 className="adm-h3">Σερβιτόροι / χρήστες (POS)</h3>
             <table><thead><tr><th>Χρήστης</th><th className="n">Παραγγελίες</th><th className="n">Αποδείξεις</th><th className="n">Τζίρος</th><th className="n">Μέση</th></tr></thead>
