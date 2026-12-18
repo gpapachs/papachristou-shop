@@ -19,6 +19,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
   if (!(await secretOk(req))) return res.status(403).json({ error: "forbidden" });
   if (!wrappConfigured() || !wrappIsStaging()) return res.status(400).json({ error: "Μόνο σε staging της Wrapp." });
+  { const { posLive } = await import("../../lib/wrappPos"); if (await posLive(true)) return res.status(400).json({ error: "Το ταμείο είναι σε live — το εργαστήριο δοκιμών είναι κλειστό." }); }
   const b = req.body || {};
   try {
     let out;

@@ -230,7 +230,7 @@ export default function PosSettings({ itemsView }) {
       <Card title="POS · ασύρματη παραγγελιοληψία" sub="Οθόνη σερβιτόρου: pos.psitopoleiopapachristou.gr — σύνδεση με τους χρήστες των Κρατήσεων.">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: 14 }}>
           <span>Πάροχος παραστατικών: <b>{fiscal === "viva" ? "Viva Fiscal" : "Wrapp"}</b> {fiscal === "viva" ? null : d.wrapp.staging ? <span style={{ color: "#b45309" }}>· ΔΟΚΙΜΑΣΤΙΚΟ περιβάλλον (staging)</span> : <span style={{ color: "#15803d" }}>· πραγματικός λογαριασμός</span>}</span>
-          {(!d.wrapp.staging || fiscal === "viva") && (
+          {fiscal === "viva" && (
             <Switch checked={!!d.pos.live} label="Έκδοση πραγματικών δελτίων/αποδείξεων από το POS" onChange={async (v) => {
               if (v && !confirm("Το POS θα εκδίδει ΠΡΑΓΜΑΤΙΚΑ δελτία παραγγελίας και αποδείξεις στο myDATA. Συνέχεια;")) return;
               try { await api({ action: "save_pos", pos: { live: v } }); load(); } catch (e) { toast(e.message, "bad"); }
@@ -238,6 +238,8 @@ export default function PosSettings({ itemsView }) {
           )}
         </div>
       </Card>
+
+      {fiscal !== "viva" && <GoLiveCard d={d} load={load} toast={toast} />}
 
       <TerminalsCard d={d} load={load} toast={toast} />
 
@@ -518,6 +520,87 @@ function QueueAuto({ load }) {
   return null;
 }
 
+const fiscalOf = (d) => (d.pos && d.pos.fiscal) || "wrapp";
+
+// 🚦 Μετάβαση του ταμείου σε πραγματικό λογαριασμό Wrapp (live): έλεγχος, μπλοκ, τερματικό, διακόπτης
+function GoLiveCard({ d, load, toast }) {
+  const [ck, setCk] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [nb, setNb] = useState({});
+  const run = async () => { setBusy(true); try { setCk(await api({ action: "golive_check" })); } catch (e) { toast(e.message, "bad"); } setBusy(false); };
+  useEffect(() => { run(); }, []);
+  const live = !!d.pos.live;
+  const setK = async (k, v) => { try { await api({ action: "golive_set", set: { [k]: v } }); await run(); } catch (e) { toast(e.message, "bad"); } };
+  const LK = { "8.6": "book_86", "11.1": "book_111", "11.4": "book_114", "1.1": "book_11" };
+  const SUG = { "8.6": "ΔΠ-ΤΑΜ", "11.1": "ΑΛΠ-ΤΑΜ", "11.4": "ΠΛΠ-ΤΑΜ", "1.1": "ΤΠΥ-ΤΑΜ" };
+  const col = { ok: "#15803d", warn: "#b45309", block: "#b91c1c" };
+  return (
+    <Card title={live ? "🟢 Ταμείο σε LIVE — πραγματικά παραστατικά" : "🚦 Μετάβαση ταμείου σε live (πραγματικά παραστατικά)"}
+      sub="Το ταμείο (ΔΕΠΑ 8.6, αποδείξεις 11.1, πιστωτικά 11.4, τιμολόγια 1.1) περνά στον πραγματικό λογαριασμό Wrapp — τον ίδιο με τις online αποδείξεις. Με δικές του σειρές, ώστε να μη μπερδεύεται με FastOrder και site."
+      right={<button className="adm-btn sm ghost" disabled={busy} onClick={run}>{busy ? "Έλεγχος…" : "↻ Έλεγχος"}</button>}>
+      {!ck ? <div>Έλεγχος…</div> : (
+        <div style={{ display: "grid", gap: 12, fontSize: 14 }}>
+          <div style={{ display: "grid", gap: 4 }}>
+            {ck.items.map((i) => <div key={i.key} style={{ color: col[i.level] }}>{i.ok ? "✓" : i.level === "warn" ? "!" : "✗"} {i.text}</div>)}
+          </div>
+          {ck.books.length > 0 && (
+            <div style={{ display: "grid", gap: 8 }}>
+              <b>Μπλοκ (σειρές) του ταμείου στον πραγματικό λογαριασμό</b>
+              {Object.entries(LK).map(([t, k]) => {
+                const opts = ck.books.filter((b) => b.type === t);
+                return (
+                  <div key={t} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                    <span style={{ minWidth: 190 }}>{t} · {ck.types[t]}</span>
+                    <select className="adm-in" style={{ maxWidth: 320 }} disabled={live} value={ck.live_cfg[k] || ""} onChange={(e) => setK(k, e.target.value)}>
+                      <option value="">— διάλεξε —</option>
+                      {opts.map((b) => <option key={b.id} value={b.id}>{b.name} · σειρά {b.series || "—"} · #{b.number ?? 0}</option>)}
+                    </select>
+                    {!live && !ck.live_cfg[k] && (
+                      <span style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                        <input className="adm-in" style={{ width: 110 }} placeholder={SUG[t]} value={nb[t] || ""} onChange={(e) => setNb({ ...nb, [t]: e.target.value.toUpperCase() })} />
+                        <button className="adm-btn sm ghost" onClick={async () => {
+                          const series = (nb[t] || SUG[t]).trim();
+                          if (!confirm(`Δημιουργία ΝΕΟΥ μπλοκ ${t} στον ΠΡΑΓΜΑΤΙΚΟ λογαριασμό Wrapp με σειρά «${series}» (αρίθμηση από 1);`)) return;
+                          try { await api({ action: "golive_create_book", type: t, series, name: "Ταμείο POS · " + ck.types[t] }); toast("Δημιουργήθηκε"); await run(); } catch (e) { toast(e.message, "bad"); }
+                        }}>＋ Νέο μπλοκ</button>
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+              <div style={{ fontSize: 12.5, color: "var(--a-mute)" }}>Διάλεξε μπλοκ που ΔΕΝ χρησιμοποιεί το FastOrder ή το site — αλλιώς φτιάξε νέα (π.χ. σειρές ΔΠ-ΤΑΜ, ΑΛΠ-ΤΑΜ). Αν δεν είσαι σίγουρος ποια είναι του FastOrder, ρώτα τη Wrapp/τον λογιστή.</div>
+            </div>
+          )}
+          {ck.devices && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+              <span style={{ minWidth: 190 }}>Τερματικό Viva (live)</span>
+              <select className="adm-in" style={{ maxWidth: 320 }} value={ck.live_cfg.card_device || ""} onChange={(e) => setK("card_device", e.target.value)}>
+                <option value="">— χωρίς τερματικό —</option>
+                {ck.devices.map((x) => <option key={x.id} value={x.id}>{x.name} · Terminal {x.terminal_id}</option>)}
+              </select>
+              {!ck.devices.length && <span style={{ fontSize: 12.5, color: "#b45309" }}>Δεν υπάρχει δηλωμένο τερματικό στον πραγματικό λογαριασμό — δήλωσέ το από την πλατφόρμα της Wrapp ή μετά τη μετάβαση από την κάρτα «Τερματικά καρτών».</span>}
+            </div>
+          )}
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderTop: "1px solid var(--a-line,#e5e7eb)", paddingTop: 10 }}>
+            {live ? (
+              <button className="adm-btn ghost" onClick={async () => {
+                if (!confirm("Επιστροφή του ταμείου σε ΔΟΚΙΜΑΣΤΙΚΟ; Κάν' το μόνο χωρίς ανοιχτά τραπέζια.")) return;
+                try { await api({ action: "save_pos", pos: { live: false } }); toast("Ταμείο σε δοκιμαστικό"); load(); run(); } catch (e) { toast(e.message, "bad"); }
+              }}>Επιστροφή σε δοκιμαστικό</button>
+            ) : (
+              <button className="adm-btn" disabled={!ck.ready} onClick={async () => {
+                if (!confirm("ΜΕΤΑΒΑΣΗ ΣΕ LIVE\n\nΑπό τώρα κάθε αποστολή στην κουζίνα εκδίδει ΠΡΑΓΜΑΤΙΚΟ ΔΕΠΑ και κάθε εξόφληση ΠΡΑΓΜΑΤΙΚΗ απόδειξη/τιμολόγιο στο myDATA.\n\nΣυνέχεια;")) return;
+                try { await api({ action: "save_pos", pos: { live: true } }); toast("🟢 Ταμείο σε LIVE"); load(); run(); } catch (e) { toast(e.message, "bad"); }
+              }}>🟢 Μετάβαση σε LIVE</button>
+            )}
+            {!live && !ck.ready && <span style={{ color: "#b91c1c", fontSize: 13 }}>Διόρθωσε πρώτα τα κόκκινα (✗).</span>}
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 // Τερματικά καρτών (Viva κ.ά.) συνδεδεμένα μέσω Wrapp: η πληρωμή με κάρτα στέλνει το ποσό στο τερματικό
 function TerminalsCard({ d, load, toast }) {
   const [devs, setDevs] = useState(null);
@@ -526,7 +609,9 @@ function TerminalsCard({ d, load, toast }) {
   const [busy, setBusy] = useState(false);
   async function fetchDevs() { setErr(""); try { const j = await api({ action: "pos_devices" }); setDevs(j.devices || []); if (j.error) setErr(j.error); } catch (e) { setErr(e.message); } }
   useEffect(() => { fetchDevs(); }, []);
-  const cur = d.pos.card_device || "";
+  const isLive = !!d.pos.live && fiscalOf(d) !== "viva";
+  const cur = (isLive ? (d.pos.live_cfg || {}).card_device : d.pos.card_device) || "";
+  const saveDev = (id) => (isLive ? api({ action: "golive_set", set: { card_device: id } }) : api({ action: "save_pos", pos: { card_device: id } }));
   return (
     <Card title="Τερματικά καρτών (Viva μέσω Wrapp)" sub="Με «Κάρτα» στο ταμείο/κινητό το ποσό πάει αυτόματα στο τερματικό· η απόδειξη ολοκληρώνεται μόλις πληρωθεί.">
       <div style={{ display: "grid", gap: 10, fontSize: 14 }}>
@@ -535,12 +620,12 @@ function TerminalsCard({ d, load, toast }) {
           <div style={{ display: "grid", gap: 6 }}>
             {devs.map((x) => (
               <label key={x.id} style={{ display: "flex", gap: 8, alignItems: "center", border: "1px solid var(--a-line, #e5e7eb)", borderRadius: 10, padding: 8 }}>
-                <input type="radio" name="carddev" checked={cur === x.id} onChange={async () => { try { await api({ action: "save_pos", pos: { card_device: x.id } }); toast("Προεπιλεγμένο τερματικό: " + x.name); load(); } catch (e) { toast(e.message, "bad"); } }} />
+                <input type="radio" name="carddev" checked={cur === x.id} onChange={async () => { try { await saveDev(x.id); toast("Προεπιλεγμένο τερματικό: " + x.name); load(); } catch (e) { toast(e.message, "bad"); } }} />
                 <span><b>{x.name}</b> · Terminal {x.terminal_id}{x.merchant_id ? " · Merchant " + x.merchant_id : ""}{x.pos_type ? " · " + x.pos_type : ""}</span>
               </label>
             ))}
             <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
-              <input type="radio" name="carddev" checked={!cur} onChange={async () => { await api({ action: "save_pos", pos: { card_device: null } }); load(); }} /> Χωρίς τερματικό (η κάρτα καταγράφεται χωρίς σύνδεση)
+              <input type="radio" name="carddev" checked={!cur} onChange={async () => { await saveDev(null); load(); }} /> Χωρίς τερματικό (η κάρτα καταγράφεται χωρίς σύνδεση)
             </label>
           </div>
         )}

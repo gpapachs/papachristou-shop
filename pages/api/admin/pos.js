@@ -78,7 +78,7 @@ export default async function handler(req, res) {
         cats: (menu.categories || []).map((c) => ({ id: c.id, name: c.name })),
         items: (menu.products || []).map((p) => ({ id: p.id, name: p.name, cat: p.categoryId })),
         pos: cfg.pos || {},
-        wrapp: { configured: wrappConfigured(), staging: wrappIsStaging() },
+        wrapp: { configured: wrappConfigured(), staging: !(cfg.pos || {}).live && wrappIsStaging(), env_staging: wrappIsStaging(), live_creds: W.liveCredsOk() },
         jobs: jobs.data || [],
         extras: await extrasGroups(),
         print: { ...PRINT_DEFAULTS, ...((cfg.pos || {}).print || {}) },
@@ -142,7 +142,7 @@ export default async function handler(req, res) {
         return res.json(await cancelStaleNotes({ name: "Διαχειριστής" }));
       }
       if (b.action === "diag_transfer") { // ΜΟΝΟ staging: δοκιμή μεταφοράς ΔΕΠΑ μεταξύ τραπεζιών της Wrapp
-        if (!wrappIsStaging()) return res.status(400).json({ error: "Μόνο σε δοκιμαστικό περιβάλλον Wrapp." });
+        if (!(await W.posStaging())) return res.status(400).json({ error: "Μόνο σε δοκιμαστικό περιβάλλον Wrapp." });
         const { wrappBooks } = await import("../../../lib/pos");
         const { book86 } = await wrappBooks();
         const ts = Date.now().toString(36).slice(-5), out = { steps: [] };
@@ -219,8 +219,43 @@ export default async function handler(req, res) {
         const d = await W.createPosDevice({ name: String(b.name || "Viva").slice(0, 60), pos_type: b.pos_type || "viva", terminal_id: String(b.terminal_id).trim(), merchant_id: String(b.merchant_id || "").trim() || undefined });
         return res.json({ ok: true, device: d });
       }
+      if (b.action === "golive_check") {
+        const { goLiveCheck } = await import("../../../lib/posGoLive");
+        return res.json(await goLiveCheck());
+      }
+      if (b.action === "golive_set") { // επιλογή μπλοκ/τερματικού του πραγματικού λογαριασμού
+        const { LIVE_KEYS } = await import("../../../lib/posGoLive");
+        const cfg = await getOrderSettings();
+        const pos = cfg.pos || {};
+        const allowed = [...Object.values(LIVE_KEYS), "card_device", "iris_terminal"];
+        const lc = { ...(pos.live_cfg || {}) };
+        for (const k of allowed) if (k in (b.set || {})) lc[k] = b.set[k] || null;
+        await saveOrderSettings({ ...cfg, pos: { ...pos, live_cfg: lc } });
+        return res.json({ ok: true, live_cfg: lc });
+      }
+      if (b.action === "golive_create_book") { // νέο μπλοκ στον ΠΡΑΓΜΑΤΙΚΟ λογαριασμό (μόνο με ρητό πάτημα)
+        const { LIVE_KEYS } = await import("../../../lib/posGoLive");
+        const t = String(b.type || "");
+        if (!LIVE_KEYS[t]) return res.status(400).json({ error: "Άγνωστος τύπος." });
+        const series = String(b.series || "").trim().toUpperCase().slice(0, 10);
+        if (!/^[A-ZΑ-Ω0-9-]{1,10}$/.test(series)) return res.status(400).json({ error: "Σειρά: 1–10 κεφαλαία γράμματα/αριθμοί." });
+        const { liveCall } = await import("../../../lib/wrappPos");
+        const nb = await liveCall("/billing_books", { method: "POST", body: JSON.stringify({ name: String(b.name || "Ταμείο " + t).slice(0, 60), series, invoice_type_code: t, number: 0 }) });
+        const id = nb && (nb.id || (nb.data && nb.data.id));
+        if (id) {
+          const cfg = await getOrderSettings();
+          const pos = cfg.pos || {};
+          await saveOrderSettings({ ...cfg, pos: { ...pos, live_cfg: { ...(pos.live_cfg || {}), [LIVE_KEYS[t]]: id } } });
+        }
+        return res.json({ ok: true, id });
+      }
       if (b.action === "save_pos") {
         const cfg = await getOrderSettings();
+        if (b.pos && b.pos.live === true && !(cfg.pos || {}).live) {
+          const { goLiveCheck } = await import("../../../lib/posGoLive");
+          const ck = await goLiveCheck();
+          if (!ck.ready) return res.status(400).json({ error: "Δεν είναι έτοιμο για live: " + ck.items.filter((i) => i.level === "block").map((i) => i.text).join(" · ") });
+        }
         if (b.pos && b.pos.fiscal && b.pos.fiscal !== ((cfg.pos || {}).fiscal || "wrapp")) {
           const { data: cs } = await s.from("pos_carts").select("items").eq("kind", "table");
           const n = (cs || []).filter((c) => (c.items || []).some((l) => l.status === "sent")).length;
