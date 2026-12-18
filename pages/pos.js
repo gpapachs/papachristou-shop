@@ -499,7 +499,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
           <div className="fl-title"><b>Τραπέζια</b><div className="pos-sub">{tableOpen.length} ανοιχτά · 👤 {user.name}</div></div>
           <div className="fl-icons">
             <button className="pos-ghost" onClick={() => setDp(true)} title="Εκτυπωτής συσκευής">🖨</button>
-            <button className="pos-ghost fl-out" onClick={onOut} title="Έξοδος">⏻</button>
+            <button className="pos-ghost fl-out" onClick={onOut} title="Έξοδος">🚪</button>
           </div>
         </header>
         <div className="fl-acts">
@@ -3493,8 +3493,8 @@ const CSS = `
 .pos .fl-icons button{width:44px;height:44px;padding:0!important;border-radius:12px;font-size:19px;display:flex;align-items:center;justify-content:center}
 .pos .fl-icons .fl-out{color:#dc2626!important;border-color:#fca5a5!important}
 .pos .fl-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;padding:0 14px 10px}
-.pos .fl-a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:50px;border-radius:14px;border:0;font-weight:900!important;font-size:15.5px;color:#fff!important;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)}
-.pos .fl-a i{font-style:normal;font-size:19px}
+.pos .fl-a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;min-width:0;overflow:hidden;padding:6px 4px;border-radius:14px;border:0;font-weight:900!important;font-size:14px;line-height:1.1;white-space:nowrap;text-overflow:ellipsis;color:#fff!important;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.pos .fl-a i{font-style:normal;font-size:20px;line-height:1}
 .pos .fl-a.pk{background:#ea580c}.pos .fl-a.ph{background:#2563eb}.pos .fl-a.kd{background:#7c3aed}
 .pos .fl-a:active{transform:scale(.97)}
 .pos .fl-orders{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 0;scrollbar-width:none}
