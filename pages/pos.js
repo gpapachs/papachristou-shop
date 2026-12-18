@@ -402,8 +402,8 @@ function Pos() {
             <h3 style={{ margin: "0 0 8px" }}>Έξοδος από την εφαρμογή;</h3>
             <div className="tt-hint" style={{ marginBottom: 12 }}>Πάτησες «πίσω». Θέλεις σίγουρα να βγεις;</div>
             <div style={{ display: "flex", gap: 8 }}>
-              <button className="pos-btn" style={{ flex: 1 }} onClick={() => setExitAsk(false)}>Μένω</button>
-              <button className="pos-ghost" style={{ flex: 1 }} onClick={doExit}>Έξοδος</button>
+              <button className="pos-btn ex-stay" style={{ flex: 1 }} onClick={() => setExitAsk(false)}>✓ Μένω</button>
+              <button className="pos-ghost ex-go" style={{ flex: 1 }} onClick={doExit}>🚪 Έξοδος</button>
             </div>
           </div>
         </div>
@@ -3535,6 +3535,12 @@ const CSS = `
 .pos.th-pro:not(.th-prodark) .pos-items .pos-tile.pc .in,.pos.th-pro:not(.th-prodark) .pos-items .pos-tile.pc .ip,.pos.th-pro:not(.th-prodark) .pos-items.catc .pos-tile.pc .in,.pos.th-pro:not(.th-prodark) .pos-items.catc .pos-tile.pc .ip{color:var(--tx,#111827)!important}
 .pos .pos-cats button.on,.pos .rg-cats button.on{color:var(--ctx,#fff)!important}
 .pos .pos-cats button.on::before,.pos .rg-cats button.on::before{background:var(--ctx,#fff)!important}
+
+.pos .ex-stay{background:#16a34a!important;color:#fff!important;min-height:52px;font-size:17px}
+.pos .ex-go{border:2px solid #ef4444!important;color:#b91c1c!important;background:#fff!important;min-height:52px;font-size:17px;font-weight:800}
+.pos:not(.light) .ex-go{background:transparent!important;color:#fca5a5!important}
+/* σκούρα κουμπιά → πάντα ανοιχτά γράμματα */
+.pos .pos-btn:not(.ghost):not(.x-cancel):not(.x-close):not(.ex-go){color:#fff!important}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
