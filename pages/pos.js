@@ -822,7 +822,7 @@ function ResList({ f, openIds, onSeat, onClose }) {
             <div key={r.id} className={"rs-row" + (r.status === "seated" ? " done" : "") + (late ? " late" : "")}>
               <div className="rs-t"><b>{r.time}</b><small>{r.party} άτ.</small></div>
               <div className="rs-m">
-                <b>{r.name || "—"}</b>{r.phone ? <a href={"tel:" + r.phone}> · {r.phone}</a> : null}
+                <b className="rs-nm">{(r.name || "—").replace(/[_\s·:]+$/, "")}</b>{r.phone ? <a className="rs-ph" href={"tel:" + r.phone}>📞 {r.phone}</a> : null}
                 <div className="rs-tb">{(r.table_ids || []).length ? "🪑 " + r.table_ids.map((id) => tname.get(id) || id).join(", ") : "χωρίς τραπέζι"}{late ? " · ⏰ αργεί" : ""}</div>
                 {r.notes ? <div className="rs-n">📝 {r.notes}</div> : null}
               </div>
@@ -1291,7 +1291,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   return (
     <div className="pos-page">
       <header className="pos-top">
-        <button className="pos-ghost" onClick={onBack}>‹ Τραπέζια</button>
+        <button className="pos-ghost tb-back" onClick={onBack}>‹ Τραπέζια</button>
         <div style={{ textAlign: "right" }}><b>{v.ticket.table_name}</b><div className="pos-sub">Υπόλοιπο {eur(v.due)}</div><DepaChips v={v} small /></div>
       </header>
       <div style={{ padding: "0 10px" }}><StuckBar v={v} setV={setV} onErr={onErr} /></div>
@@ -1301,8 +1301,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
           {v.ticket.customer.type === "delivery" && v.ticket.kind !== "table" && <DmLine t={{ id: v.ticket.id, customer: v.ticket.customer, ticket_no: v.ticket.ticket_no }} onErr={onErr} />}</div>
       )}
       {!wide && <div className="pos-tabs two">
-        <button className={view === "menu" ? "on" : ""} onClick={() => setView("menu")}>Παραγγελία</button>
-        <button className={view === "bill" ? "on" : ""} onClick={() => setView("bill")}>Λογαριασμός ({sent.reduce((a, l) => a + l.qty - l.paid_qty - l.comp_qty, 0)})</button>
+        <button className={"tb-menu" + (view === "menu" ? " on" : "")} onClick={() => setView("menu")}>🍽 Παραγγελία</button>
+        <button className={"tb-bill" + (view === "bill" ? " on" : "")} onClick={() => setView("bill")}>🧾 Λογαριασμός ({sent.reduce((a, l) => a + l.qty - l.paid_qty - l.comp_qty, 0)})</button>
       </div>}
       <div className={wide ? "pos-split" : ""}>
       <div className={wide ? "col menu" : ""}>
@@ -3138,16 +3138,24 @@ const CSS = `
 .pos .rs-yes{width:100%;border:0;border-radius:12px;padding:14px;background:#7c3aed;color:#fff!important;font-weight:900!important;font-size:16px;margin-bottom:8px;cursor:pointer}
 .pos .rs-no{width:100%;border:2px solid var(--line);border-radius:12px;padding:12px;background:var(--bg);font-weight:800;margin-bottom:8px;cursor:pointer}
 .rs-list{max-width:640px;max-height:86vh;overflow:auto}
-.rs-row{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-left:5px solid #7c3aed;border-radius:12px;padding:10px;margin-bottom:8px}
+.rs-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;align-items:start;border:1px solid var(--line);border-left:5px solid #7c3aed;border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .rs-row.done{opacity:.55;border-left-color:#16a34a}.rs-row.late{border-left-color:#dc2626;background:rgba(220,38,38,.05)}
 .rs-t{display:grid;text-align:center;min-width:58px}.rs-t b{font-size:19px}.rs-t small{opacity:.7}
-.rs-m{flex:1;min-width:0}.rs-tb{font-size:12.5px;opacity:.75}
-.rs-act{display:flex;gap:6px;align-items:center}.rs-act select{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--bg);color:inherit;max-width:130px}
+.rs-m{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}.rs-nm{font-size:16px}.rs-ph{font-size:14px;font-weight:700;text-decoration:none;color:#2563eb;justify-self:start;background:rgba(37,99,235,.08);border-radius:8px;padding:2px 8px}.rs-tb{font-size:12.5px;opacity:.75}.rs-n{font-size:13px;color:#6d28d9;white-space:pre-wrap}
+.rs-act{grid-column:1/-1;display:flex;gap:8px;align-items:stretch}.rs-act select{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg);color:inherit;font-size:15px}.rs-ok{grid-column:1/-1}
+.rs-list{width:min(640px,94vw);box-sizing:border-box;overflow-x:hidden}
 .pos .rs-act button{border:0;border-radius:10px;padding:9px 12px;background:#7c3aed;color:#fff!important;font-weight:900!important;cursor:pointer}.pos .rs-act button:disabled{opacity:.4}
 .rs-ok{color:#16a34a;font-weight:900}
 .pos .rs-btn{background:#7c3aed!important;color:#fff!important;border-color:#7c3aed!important;font-weight:900!important}
 .rs-badge{color:#6d28d9!important;font-weight:800}
 .pos .cf-t.rsv{border-color:#a78bfa;background:#f5f3ff}
+.pos .pos-tabs.two button.tb-menu{background:#e0ecff;border:2px solid #3b82f6;color:#1e3a8a}
+.pos .pos-tabs.two button.tb-bill{background:#dcfce7;border:2px solid #22c55e;color:#14532d}
+.pos .pos-tabs.two button.tb-menu.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.pos .pos-tabs.two button.tb-bill.on{background:#16a34a;border-color:#16a34a;color:#fff}
+.pos .pos-top button.pos-ghost.tb-back{background:#fff7ed;border:2px solid #f97316;color:#9a3412;font-weight:800}
+.pos:not(.light) .pos-tabs.two button.tb-menu:not(.on){background:#13254a;color:#bfdbfe} .pos:not(.light) .pos-tabs.two button.tb-bill:not(.on){background:#0f3d22;color:#bbf7d0}
+.pos:not(.light) .pos-top button.pos-ghost.tb-back{background:#3b1d0a;color:#fed7aa}
 .pos button.tc.tc-free{background:#dcfce7;border:2px solid #22c55e;color:#14532d}
 .pos button.tc.tc-occ{background:#fee2e2;border:2px solid #ef4444;color:#7f1d1d}
 .pos button.tc.tc-depa{background:#fef3c7;border:2px solid #f59e0b;color:#78350f;animation:tcpulse 1.6s ease-in-out infinite}
