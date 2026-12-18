@@ -209,7 +209,8 @@ export default async function handler(req, res) {
       }
       if (b.action === "wrapp_invoice") { // διάγνωση: ακατέργαστη απάντηση Wrapp για ένα παραστατικό
         const { wrappCall } = await import("../../../lib/wrapp");
-        try { return res.json({ raw: await wrappCall(`/invoices/${encodeURIComponent(String(b.id))}`) }); } catch (e) { return res.json({ error: e.message }); }
+        const live = await W.posLive(true);
+        try { return res.json({ live, raw: await wrappCall(`/invoices/${encodeURIComponent(String(b.id))}`, {}, live) }); } catch (e) { return res.json({ error: e.message }); }
       }
       if (b.action === "pos_devices") {
         try { return res.json({ devices: await W.posDevices() }); } catch (e) { return res.json({ devices: [], error: e.message }); }
