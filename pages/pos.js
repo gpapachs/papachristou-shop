@@ -346,6 +346,29 @@ function Pos() {
   useEffect(() => { api("me", null, "GET").then((j) => { setFeat(j.F); setUser(j.user); }).catch(() => setUser(null)); }, []);
   const onErr = (e) => { if (e.auth) setUser(null); say(e.message, true); };
 
+  // Κουμπί «πίσω» (Android/browser): κλείνει παράθυρο → βγαίνει από τραπέζι → ζητά επιβεβαίωση για έξοδο
+  const navRef = useRef({});
+  navRef.current = { ticketId, phoneForm };
+  const [exitAsk, setExitAsk] = useState(false);
+  const exitRef = useRef(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const arm = () => { try { history.pushState({ posGuard: 1 }, ""); } catch {} };
+    arm();
+    const onPop = () => {
+      if (exitRef.current) return;
+      const n = navRef.current;
+      const ov = [...document.querySelectorAll(".pos-sheet-back,.pos-kpw")].pop();
+      if (ov) { ov.dispatchEvent(new MouseEvent("click", { bubbles: true })); arm(); return; }
+      if (n.phoneForm) { setPhoneForm(null); arm(); return; }
+      if (n.ticketId) { setTicketId(null); arm(); return; }
+      arm(); setExitAsk(true);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  const doExit = () => { exitRef.current = true; setExitAsk(false); try { history.go(-2); } catch {} setTimeout(() => { try { window.close(); } catch {} }, 400); };
+
   return (
     <div lang="el" className={"pos th-" + ui.theme + (ui.theme === "pro" ? " th-cards" : "") + (LIGHT[ui.theme] ? " light" : "")}>
       <Head>
@@ -357,6 +380,18 @@ function Pos() {
         : MODE === "counter" ? <Register user={user} ui={ui} setUi={setUi} ext={ext} setExt={setExt} onPhone={(init) => setPhoneForm(init || {})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />
         : ticketId ? <Ticket id={ticketId} user={user} ui={ui} setUi={setUi} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
         : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
+      {exitAsk && (
+        <div className="pos-kpw pos-exit" onClick={() => setExitAsk(false)}>
+          <div className="rg-modal" style={{ maxWidth: 360, textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ margin: "0 0 8px" }}>Έξοδος από την εφαρμογή;</h3>
+            <div className="tt-hint" style={{ marginBottom: 12 }}>Πάτησες «πίσω». Θέλεις σίγουρα να βγεις;</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="pos-btn" style={{ flex: 1 }} onClick={() => setExitAsk(false)}>Μένω</button>
+              <button className="pos-ghost" style={{ flex: 1 }} onClick={doExit}>Έξοδος</button>
+            </div>
+          </div>
+        </div>
+      )}
       {FEAT.update_banner && <UpdateBanner />}
       {user && <TestBanner />}
       {user && FEAT.kds_enabled && FEAT.ready_notify && (can(user, "tables") || can(user, "register")) && <ReadyWatch user={user} />}
