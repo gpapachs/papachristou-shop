@@ -20,7 +20,7 @@ export async function getServerSideProps({ req, query }) {
   // Χωρίς τις μεγάλες φωτογραφίες κατηγοριών: η σελίδα φορτώνει πιο γρήγορα
   const data = {
     categories: menu.categories.map(({ photos, ...c }) => c),
-    products: menu.products.filter((p) => p.only !== "table" && !p.posOnly).map((p) => ({ id: p.id, categoryId: p.categoryId, name: p.name, nameEn: p.nameEn || "", note: p.note || "", noteEn: p.noteEn || "", available: !!p.available && !p.orderOff, priceDeliveryCents: p.priceDeliveryCents || 0, image: p.image || null })),
+    products: menu.products.filter((p) => p.only !== "table" && !p.posOnly).map((p) => ({ id: p.id, categoryId: p.categoryId, name: p.name, nameEn: p.nameEn || "", note: p.note || "", noteEn: p.noteEn || "", available: !!p.available && !p.orderOff, priceDeliveryCents: p.priceDeliveryCents || 0, priceHomeCents: p.priceHomeCents || 0, image: p.image || null })),
   };
   return { props: { data, lang, site, payFail: query.pay === "fail" } };
 }
@@ -69,6 +69,10 @@ const T = {
 const CART_KEY = "papachristou_cart_v1";
 const NOTES_KEY = "papachristou_cart_notes_v1";
 
+// Τιμή ανά τρόπο: delivery = priceHomeCents αν οριστεί, αλλιώς τιμή πακέτου
+let _DEL = false;
+const up = (p) => (_DEL && p.priceHomeCents > 0 ? p.priceHomeCents : p.priceDeliveryCents);
+
 export default function Order({ data, lang, site, payFail }) {
   const t = T[lang] || T.el;
   const router = useRouter();
@@ -110,7 +114,8 @@ export default function Order({ data, lang, site, payFail }) {
 
   const lines = Object.entries(cart).map(([id, qty]) => ({ p: products.find((x) => x.id === id), qty })).filter((l) => l.p && l.p.available && l.qty > 0);
   const count = lines.reduce((n, l) => n + l.qty, 0);
-  const subtotal = lines.reduce((n, l) => n + l.qty * l.p.priceDeliveryCents, 0);
+  _DEL = f.method === "delivery";
+  const subtotal = lines.reduce((n, l) => n + l.qty * up(l.p), 0);
   const zone = cfg?.zones?.find((z) => z.name === f.area);
   const isDel = f.method === "delivery";
   const fee = isDel && zone ? (zone.free_above_cents && subtotal >= zone.free_above_cents ? 0 : zone.fee_cents || 0) : 0;
@@ -166,7 +171,7 @@ export default function Order({ data, lang, site, payFail }) {
               </button>
             )}
           </span>
-          <span>{formatPrice(l.qty * l.p.priceDeliveryCents, lang)}</span>
+          <span>{formatPrice(l.qty * up(l.p), lang)}</span>
           {openNote === l.p.id && (
             <input className="od-inote-in" autoFocus maxLength={120} placeholder={t.itemNotePh} value={inotes[l.p.id] || ""}
               onChange={(e) => setInotes({ ...inotes, [l.p.id]: e.target.value })}
@@ -235,7 +240,7 @@ export default function Order({ data, lang, site, payFail }) {
                         <div className="od-body" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => setPv(p)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), setPv(p))}>
                           <div className="od-name">{prodName(p, lang)}</div>
                           {note && <div className="od-more">{lang === "en" ? "Description ›" : "Περιγραφή ›"}</div>}
-                          <div className="od-price">{p.available ? formatPrice(p.priceDeliveryCents, lang) : t.unavailable}</div>
+                          <div className="od-price">{p.available ? formatPrice(up(p), lang) : t.unavailable}</div>
                         </div>
                         {p.available && cfg?.enabled && <Qty q={q} onChange={(n) => setQty(p.id, n)} />}
                       </div>
@@ -364,7 +369,7 @@ export default function Order({ data, lang, site, payFail }) {
               <div className="mn-sheet-body">
                 <div className="mn-line">
                   <h3>{prodName(pv, lang)}</h3>
-                  <span className="mn-price">{pv.available ? formatPrice(pv.priceDeliveryCents, lang) : t.unavailable}</span>
+                  <span className="mn-price">{pv.available ? formatPrice(up(pv), lang) : t.unavailable}</span>
                 </div>
                 {note && <p>{note}</p>}
                 {pv.available && cfg?.enabled && (

@@ -46,7 +46,8 @@ export default function ProductCard({ p, cats, cfg, onEdit, onClose, onPickImage
         <h4>💶 Τιμές & διαθεσιμότητα</h4>
         <div className="adm-pcard-g">
           <label className="adm-lbl">🍽 Τιμή τραπεζιού €<div className="adm-price">{priceIn(p.priceTableCents || 0, (v) => onEdit({ priceTableCents: v }, true))}</div></label>
-          <label className="adm-lbl">🛍 Τιμή πακέτου / διανομής €<div className="adm-price del">{priceIn(p.priceDeliveryCents || 0, (v) => onEdit({ priceDeliveryCents: v }, true))}</div></label>
+          <label className="adm-lbl">🛍 Τιμή πακέτου €<div className="adm-price del">{priceIn(p.priceDeliveryCents || 0, (v) => onEdit({ priceDeliveryCents: v }, true))}</div></label>
+          <label className="adm-lbl">🛵 Τιμή delivery € <small style={{ opacity: .65 }}>(0 = ίδια με πακέτο)</small><div className="adm-price del">{priceIn(p.priceHomeCents || 0, (v) => onEdit({ priceHomeCents: v || undefined }, true))}</div></label>
           <label className="adm-lbl">Πού διατίθεται
             <select className="adm-in" value={p.only || ""} onChange={(e) => onEdit({ only: e.target.value || undefined }, true)}>
               <option value="">Παντού</option><option value="table">🍽 Μόνο τραπέζι</option><option value="pack">🛍 Μόνο πακέτο</option>
