@@ -3485,6 +3485,15 @@ const CSS = `
 .pos .rg-cats.two2 .rg-sbtn{grid-row:1/3!important;grid-column:-2/-1!important;min-width:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:20px;cursor:pointer}
 .pos .rg-cats.two2 .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 .pos .rg-srow{padding:0 12px 8px}.pos .rg-srow .rg-search{width:100%;box-sizing:border-box}
+/* Γραμμές παραγγελίας ταμείου: εναλλασσόμενες αποχρώσεις */
+.pos .rg-lines{padding:4px 8px}
+.pos .rg-lines .rg-l{padding:10px 8px;border-radius:10px;border-bottom:0;margin-bottom:3px}
+.pos .rg-lines .rg-l:nth-child(odd){background:color-mix(in srgb,var(--txt) 4%,transparent)}
+.pos .rg-lines .rg-l:nth-child(even){background:color-mix(in srgb,#3b82f6 9%,transparent)}
+.pos.th-pro:not(.th-prodark) .rg-lines .rg-l:nth-child(odd){background:#ffffff}
+.pos.th-pro:not(.th-prodark) .rg-lines .rg-l:nth-child(even){background:#eaf1fb}
+.pos.th-prodark .rg-lines .rg-l:nth-child(odd){background:#1a2129}
+.pos.th-prodark .rg-lines .rg-l:nth-child(even){background:#202a36}
 .pos .rg-modes button:not(.rg-out):not(.rg-kds){min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:clamp(12px,1.15vw,17px)!important;padding-left:6px!important;padding-right:6px!important}
 .pos .rg-modes button i{flex:none}
 /* Τραπέζια (κινητό): νέα κεφαλίδα */
