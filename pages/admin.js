@@ -82,21 +82,21 @@ function Apps() {
 }
 
 const TABS = [
-  ["home", "Αρχική", "home", "Τα βασικά της ημέρας με μια ματιά.", "main"],
-  ["orders", "Παραγγελίες", "cart", "Online παραγγελίες: νέες με ήχο, αποδοχή, εκτύπωση. Αφήστε την ανοιχτή σε PC/tablet του καταστήματος.", "main"],
-  ["customers", "Πελάτες", "users", "Πελάτες online παραγγελιών, ιστορικό και σημειώσεις.", "main"],
+  ["home", "Αρχική", "home", "Τα βασικά της ημέρας με μια ματιά.", "today"],
+  ["orders", "Παραγγελίες", "cart", "Online παραγγελίες: νέες με ήχο, αποδοχή, εκτύπωση. Αφήστε την ανοιχτή σε PC/tablet του καταστήματος.", "today"],
+  ["day", "Ταμείο ημέρας", "stats", "Ζωντανά: ανά είδος παραγγελίας & πληρωμής · Χ και Ζ ημέρας", "today"],
   ["menu", "Μενού & τιμές", "menu", "Προϊόντα, τιμές, διαθεσιμότητα και φωτογραφίες. Οι αλλαγές αποθηκεύονται αυτόματα.", "shop"],
   ["res", "Κρατήσεις", "res", "Online κρατήσεις, ωράριο, κλειστές μέρες. Κοινές ρυθμίσεις με την εφαρμογή Κρατήσεων.", "shop"],
+  ["customers", "Πελάτες", "users", "Πελάτες online παραγγελιών, ιστορικό και σημειώσεις.", "shop"],
   ["site", "Ιστοσελίδα", "site", "Κείμενα, ανακοίνωση, φωτογραφίες, κριτικές και εικονίδια.", "shop"],
-  ["day", "Ταμείο ημέρας", "stats", "Ζωντανά: ανά είδος παραγγελίας & πληρωμής · Χ και Ζ ημέρας", "rep"],
+  ["pos", "POS τραπεζιών", "receipt", "Ασύρματη παραγγελιοληψία: εκτυπωτές, δρομολόγηση ανά κατηγορία/κωδικό, έλεγχος δελτίων.", "pos"],
+  ["users", "Χρήστες & δικαιώματα", "users", "Λογαριασμοί προσωπικού, ρόλοι και τι επιτρέπεται στο POS.", "pos"],
+  ["log", "Ημερολόγιο κινήσεων", "receipt", "Ποιος έκανε τι στο POS: ακυρώσεις, εκπτώσεις/αλλαγές τιμής, μεταφορές, «τελείωσε», παραδόσεις ταμείου.", "pos"],
   ["hub", "Συνολικά στατιστικά (POS + Site)", "stats", "Τζίρος, κανάλια, πληρωμές, ώρες, σερβιτόροι και είδη — ταμείο, κινητά και online μαζί.", "rep"],
   ["stats", "Στατιστικά", "stats", "Πωλήσεις, κανάλια & προϊόντα", "rep"],
   ["receipts", "Αποδείξεις", "receipt", "Αποδείξεις λιανικής των online παραγγελιών", "rep"],
-  ["log", "Ημερολόγιο κινήσεων", "receipt", "Ποιος έκανε τι στο POS: ακυρώσεις, εκπτώσεις/αλλαγές τιμής, μεταφορές, «τελείωσε», παραδόσεις ταμείου.", "rep"],
-  ["pos", "POS τραπεζιών", "receipt", "Ασύρματη παραγγελιοληψία: εκτυπωτές, δρομολόγηση ανά κατηγορία/κωδικό, έλεγχος δελτίων.", "tools"],
-  ["users", "Χρήστες & δικαιώματα", "users", "Λογαριασμοί προσωπικού, ρόλοι και τι επιτρέπεται στο POS.", "tools"],
-  ["backup", "Αντίγραφα ασφαλείας", "apps", "Αυτόματο νυχτερινό αντίγραφο όλης της βάσης και λήψη στον υπολογιστή.", "tools"],
-  ["apps", "Εφαρμογές", "apps", "Εφαρμογή στο κινητό, ειδοποιήσεις και οι υπόλοιπες εφαρμογές του καταστήματος.", "tools"],
+  ["apps", "Εφαρμογές", "apps", "Εφαρμογή στο κινητό, ειδοποιήσεις και οι υπόλοιπες εφαρμογές του καταστήματος.", "sys"],
+  ["backup", "Αντίγραφα ασφαλείας", "apps", "Αυτόματο νυχτερινό αντίγραφο όλης της βάσης και λήψη στον υπολογιστή.", "sys"],
 ];
 // pos.psitopoleiopapachristou.gr: μόνο το διαχειριστικό του POS
 const POS_TABS = ["pos", "menu", "day", "log", "users"];
@@ -104,7 +104,12 @@ const POS_TABS = ["pos", "menu", "day", "log", "users"];
 const STATS_TABS = ["hub", "day", "stats", "receipts"];
 // σύντομοι τίτλοι για την κάτω μπάρα του κινητού
 const SHORT = { home: "Αρχική", orders: "Παραγγελίες", customers: "Πελάτες", menu: "Μενού", res: "Κρατήσεις", site: "Site", day: "Ταμείο", hub: "Σύνολο", stats: "Site στατ.", receipts: "Αποδείξεις", log: "Κινήσεις", pos: "POS", users: "Χρήστες", backup: "Backup", apps: "Εφαρμογές" };
-const SECTIONS = [["main", "Καθημερινή λειτουργία"], ["shop", "Διαχείριση καταστήματος"], ["rep", "Αναφορές"], ["tools", "Εργαλεία"]];
+const SECTIONS = [["today", "📍 Σήμερα"], ["shop", "🏪 Κατάστημα"], ["pos", "🍽 POS & προσωπικό"], ["rep", "📊 Αναφορές"], ["sys", "⚙️ Σύστημα"]];
+// κάτω μπάρα κινητού: τα βασικά + «Όλα»
+const MBAR = ["home", "orders", "day", "menu"];
+// γρήγορα κουμπιά στην Αρχική
+const QUICK = [["orders", "🛒", "Παραγγελίες", "#dc2626"], ["day", "💶", "Ταμείο ημέρας", "#16a34a"], ["menu", "📋", "Μενού & τιμές", "#ea580c"], ["res", "📅", "Κρατήσεις", "#7c3aed"], ["hub", "📈", "Στατιστικά", "#2563eb"], ["pos", "🍽", "POS ρυθμίσεις", "#0f766e"]];
+const QUICK_EXT = [["https://tameio.psitopoleiopapachristou.gr/", "🧾", "Ταμείο"], ["https://mobile.psitopoleiopapachristou.gr/", "📱", "Κινητό σερβιτόρου"], ["/kds", "👨‍🍳", "KDS κουζίνας"], ["https://stats.psitopoleiopapachristou.gr/", "📊", "stats."]];
 
 export default function Admin() {
   const [authed, setAuthed] = useState(false);
@@ -139,6 +144,7 @@ export default function Admin() {
     if (TABS.some((t) => t[0] === h)) setTab(h);
   }, []);
   const [posOnly, setPosOnly] = useState(false);
+  const [more, setMore] = useState(false);
   const [hostTabs, setHostTabs] = useState(null);
   useEffect(() => {
     const H = location.hostname, list = /^pos\./.test(H) ? POS_TABS : /^stats\./.test(H) ? STATS_TABS : null;
@@ -539,14 +545,30 @@ export default function Admin() {
       </aside>
 
       <nav className="adm-mbar">
-        {TABS_V.map(([k, label, icon]) => (
+        {(TABS_V.length <= 5 ? TABS_V : TABS_V.filter((t) => MBAR.includes(t[0]))).map(([k, label, icon]) => (
           <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
             <Icon name={icon} />{SHORT[k] || label.split(" ")[0]}
             {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
             {k === "orders" && newOrders > 0 && <span className="adm-badge">{newOrders}</span>}
           </button>
         ))}
+        {TABS_V.length > 5 && <button className={more || !MBAR.includes(tab) ? "on" : ""} onClick={() => setMore(true)}><Icon name="apps" />Όλα</button>}
       </nav>
+      {more && (
+        <div className="adm-more" onClick={() => setMore(false)}>
+          <div className="adm-more-in" onClick={(e) => e.stopPropagation()}>
+            <div className="adm-more-h"><b>Μενού</b><button onClick={() => setMore(false)}>✕</button></div>
+            {SECTIONS.filter(([sk]) => TABS_V.some((t) => t[4] === sk)).map(([sk, sl]) => (
+              <div key={sk} className="adm-more-sec"><div className="adm-more-t">{sl}</div>
+                <div className="adm-more-g">{TABS_V.filter((t) => t[4] === sk).map(([k, label, icon]) => (
+                  <button key={k} className={tab === k ? "on" : ""} onClick={() => { setMore(false); go(k); }}><Icon name={icon} size={22} /><span>{label}</span>
+                    {k === "orders" && newOrders > 0 && <i className="adm-badge">{newOrders}</i>}</button>
+                ))}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <header className="adm-head">
         <div style={{ minWidth: 0 }}>
@@ -571,6 +593,12 @@ export default function Admin() {
           <button className="adm-ring warn" onClick={() => { unlockAudio(); setTimeout(() => setLocked(audioLocked()), 300); }}>
             🔇 Πάτα εδώ για να ενεργοποιηθεί ο ήχος των παραγγελιών (ο browser τον μπλοκάρει μέχρι το πρώτο κλικ)
           </button>
+        )}
+        {tab === "home" && (
+          <div className="adm-quick">
+            {QUICK.filter(([k]) => TABS_V.some((t) => t[0] === k)).map(([k, ic, l, c]) => <button key={k} style={{ "--qc": c }} onClick={() => go(k)}><i>{ic}</i><span>{l}</span>{k === "orders" && newOrders > 0 && <em>{newOrders}</em>}</button>)}
+            {QUICK_EXT.map(([h, ic, l]) => <a key={h} className="ext" href={h} target="_blank" rel="noreferrer"><i>{ic}</i><span>{l}</span></a>)}
+          </div>
         )}
         {tab === "home" && <Dashboard go={go} onPending={setPending} />}
         {tab === "orders" && (
