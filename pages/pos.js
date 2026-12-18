@@ -2145,7 +2145,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const st = (o) => (!o ? "free" : o.drafts ? "draft" : o.due > 0 ? "busy" : "paid");
 
   return (
-    <div className={"rg pane-" + pane}>
+    <div className={"rg pane-" + pane + (showTables ? " full" : "")}>
       <PrintAlert p={f && f.print} />
       <HealthBar f={f} user={user} />
       {RS.ui}
@@ -3491,6 +3491,7 @@ const CSS = `
 .pos .rg-cats.two2 .rg-sbtn{grid-row:1/3!important;grid-column:-2/-1!important;min-width:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:20px;cursor:pointer}
 .pos .rg-cats.two2 .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 .pos .rg-srow{padding:0 12px 8px}.pos .rg-srow .rg-search{width:100%;box-sizing:border-box}
+.rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
 .pos .f3-b.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
