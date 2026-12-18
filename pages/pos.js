@@ -722,6 +722,33 @@ function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before, ta
 }
 
 // Τα ΔΕΠΑ (8.6) που είναι ανοιχτά στο τραπέζι και θα συσχετιστούν με την απόδειξη
+// Κολλημένα παραστατικά: ΔΕΠΑ που δεν εκδόθηκε / πληρωμή τερματικού σε εκκρεμότητα → χειροκίνητη επανάληψη
+function StuckBar({ v, setV, onErr }) {
+  const [busy, setBusy] = useState("");
+  if (!v || !v.ticket) return null;
+  const now = Date.now();
+  const noNote = (v.rounds || []).filter((r) => r.status === "sent" && !r.note_mark && now - new Date(r.sent_at).getTime() > 12000);
+  const pend = v.ticket.pending;
+  if (!noNote.length && !pend) return null;
+  const id = v.ticket.id;
+  const go = async (k, fn) => { if (busy) return; setBusy(k); try { await fn(); } catch (e) { onErr && onErr(e); } try { setV(await api("ticket", { id }, "GET")); } catch {} setBusy(""); };
+  return (
+    <div className="stuck-bar">
+      {noNote.length > 0 && v.ticket.kind === "table" && (
+        <div><b>⚠ Δεν εκδόθηκε ΔΕΠΑ</b> ({noNote.length} {noNote.length === 1 ? "γύρος" : "γύροι"})
+          <button disabled={!!busy} onClick={() => go("n", () => api("issue-note", { ticket_id: id }))}>{busy === "n" ? "…" : "⟳ Ξαναστείλε ΔΕΠΑ"}</button>
+        </div>
+      )}
+      {pend && (
+        <div><b>💳 Πληρωμή {eur(pend.total)} σε εκκρεμότητα στο τερματικό</b>
+          <button disabled={!!busy} onClick={() => go("s", async () => { const r = await api("pay-status", { ticket_id: id }); if (r.state === "pending") throw new Error("Ακόμα σε εξέλιξη στο τερματικό."); if (r.state === "failed") throw new Error("Η πληρωμή δεν ολοκληρώθηκε: " + (r.status || "")); })}>{busy === "s" ? "…" : "⟳ Έλεγχος / έκδοση απόδειξης"}</button>
+          <button className="x" disabled={!!busy} onClick={() => { if (confirm("Ακύρωση της πληρωμής στο τερματικό; Αν ο πελάτης έχει ήδη πληρώσει, πάτα πρώτα «Έλεγχος».")) go("a", () => api("pay-abort", { ticket_id: id })); }}>{busy === "a" ? "…" : "✕ Ακύρωση"}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DepaChips({ v, small }) {
   if (!v || !v.ticket || v.ticket.kind !== "table") return null;
   const live = (v.rounds || []).filter((r) => r.status === "sent" && (v.lines || []).some((l) => l.round_id === r.id && l.status === "sent" && l.qty - (l.paid_qty || 0) - (l.comp_qty || 0) > 0));
@@ -729,7 +756,7 @@ function DepaChips({ v, small }) {
   return (
     <div className={"depa-chips" + (small ? " sm" : "")} title="ΔΕΠΑ που θα συσχετιστούν με την απόδειξη">
       <span>ΔΕΠΑ</span>
-      {live.map((r) => <i key={r.id} className={r.note_mark ? "" : "wait"} title={r.note_mark ? "ΜΑΡΚ " + r.note_mark : "Εκδίδεται…"}>{r.note_mark ? "#" + (r.note_num || String(r.note_mark).slice(-4)) : "⏳"}</i>)}
+      {live.map((r) => <i key={r.id} className={r.note_mark ? "" : "wait"} title={r.note_mark ? "ΜΑΡΚ " + r.note_mark : "Εκδίδεται…"}>{r.note_mark ? "#" + (r.note_num ?? String(r.note_mark).slice(-4)) : "⏳"}</i>)}
     </div>
   );
 }
@@ -1260,6 +1287,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         <button className="pos-ghost" onClick={onBack}>‹ Τραπέζια</button>
         <div style={{ textAlign: "right" }}><b>{v.ticket.table_name}</b><div className="pos-sub">Υπόλοιπο {eur(v.due)}</div><DepaChips v={v} small /></div>
       </header>
+      <div style={{ padding: "0 10px" }}><StuckBar v={v} setV={setV} onErr={onErr} /></div>
       <LockBar lk={lk} />
       {v.ticket.customer && (
         <div className="pos-cust">{v.ticket.customer.type === "delivery" ? "🛵 Διανομή" : "🛍 Παραλαβή"} · <b>{v.ticket.customer.name}</b> {v.ticket.customer.phone && <a href={"tel:" + v.ticket.customer.phone}>{v.ticket.customer.phone}</a>}{v.ticket.customer.address ? " · " + v.ticket.customer.address : ""}{v.ticket.customer.notes ? " · " + v.ticket.customer.notes : ""}
@@ -2226,6 +2254,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="rg-oh">
           <b>{tk ? tk.table_name : tab === "deliv" ? "Διάλεξε παραγγελία" : tab === "tables" ? "Διάλεξε τραπέζι" : "Νέα παραγγελία"}</b>
           {cur && kind === "tables" && <DepaChips v={v} />}
+          {cur && <StuckBar v={v} setV={setV} onErr={onErr} />}
           {tk && !tk.table_id && <button className="rg-edit" onClick={() => onPhone({ ...(tk.customer || {}), type: (tk.customer && tk.customer.type) || "delivery", ticket_id: tk.id })}>✎ {tk.customer ? "Στοιχεία πελάτη" : "Προσθήκη πελάτη"}</button>}
           {tk && tk.customer && <div className="pos-sub">{tk.customer.phone ? <a href={"tel:" + tk.customer.phone}>{tk.customer.phone}</a> : null}{tk.customer.address ? " · " + tk.customer.address : ""}{tk.customer.floor ? " · " + tk.customer.floor : ""}{tk.customer.notes ? " · " + tk.customer.notes : ""}</div>}
         </div>
@@ -3142,6 +3171,9 @@ const CSS = `
 .term-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px;font-size:13px;font-weight:800}
 .pos .term-pick button{border:2px solid #93c5fd;background:#eff6ff;color:#1d4ed8!important;border-radius:999px;padding:6px 12px;font-weight:800!important;cursor:pointer}.pos .term-pick button.on{background:#2563eb;color:#fff!important;border-color:#2563eb}
 .test-banner{position:sticky;top:0;z-index:30;background:repeating-linear-gradient(45deg,#f59e0b,#f59e0b 12px,#fbbf24 12px,#fbbf24 24px);color:#111;font-weight:900;text-align:center;padding:5px 8px;font-size:13px}
+.stuck-bar{display:grid;gap:6px;margin:6px 0;padding:8px 10px;border-radius:12px;background:#fef2f2;border:2px solid #fca5a5;color:#991b1b;font-size:13.5px}
+.stuck-bar>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pos .stuck-bar button{border:0;border-radius:10px;padding:8px 12px;background:#dc2626;color:#fff!important;font-weight:900!important;cursor:pointer}.pos .stuck-bar button.x{background:#64748b}
 .dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
 .pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
 .pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}
