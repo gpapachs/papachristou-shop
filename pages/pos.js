@@ -1227,6 +1227,14 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const [cat, setCat] = useState(null);
   const [q, setQ] = useState("");
   const [srch, setSrch] = useState(false);
+  // σταθερή κεφαλίδα (μπάρα + καρτέλες): μετράμε το ύψος της για να «κολλάνε» από κάτω οι κατηγορίες
+  const headRef = useRef(null);
+  const [hdrH, setHdrH] = useState(62);
+  useEffect(() => {
+    const el = headRef.current; if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setHdrH(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el); return () => ro.disconnect();
+  });
   const [catalog, setCatalog] = useState(null);
   const [view, setView] = useState("menu"); // menu | bill
   const [sheet, setSheet] = useState(null); // drafts | cancel{line} | pay | note{line}
@@ -1340,7 +1348,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const send = () => run(async () => { await flush(); const r = await api("send", { ticket_id: id }); if (r.note_pending) issueNoteBg(id, onErr); setSheet(null); say("Στάλθηκε ✓"); onBack(); });
 
   return (
-    <div className="pos-page">
+    <div className="pos-page" style={{ "--hdr": hdrH + "px" }}>
+      <div className="tk-head" ref={headRef}>
       <header className="pos-top">
         <button className="pos-ghost tb-back" onClick={onBack}>‹ Τραπέζια</button>
         {(wide || view === "menu") && <div className="pos-top-tools">
@@ -1360,6 +1369,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         <button className={"tb-menu" + (view === "menu" ? " on" : "")} onClick={() => setView("menu")}>🍽 Παραγγελία</button>
         <button className={"tb-bill" + (view === "bill" ? " on" : "")} onClick={() => setView("bill")}>🧾 Λογαριασμός ({sent.reduce((a, l) => a + l.qty - l.paid_qty - l.comp_qty, 0)})</button>
       </div>}
+      </div>
       <div className={wide ? "pos-split" : ""}>
       <div className={wide ? "col menu" : ""}>
 
@@ -3429,6 +3439,12 @@ const CSS = `
 .pos.th-prodark input,.pos.th-prodark select,.pos.th-prodark textarea{background:#161c23;color:#e5e7eb;border-color:#2c3540}
 .pos.th-prodark .rg-modal,.pos.th-prodark .pos-sheet{background:var(--sheet);color:var(--txt)}
 .pos.th-prodark .pos-top .pos-top-tools button.on{background:#13254a;border-color:#3b82f6}
+.pos .tk-head{position:sticky;top:0;z-index:6;background:var(--bg)}
+.pos .tk-head .pos-top{position:static}
+.pos .tk-head .pos-tabs{padding-top:6px;padding-bottom:6px}
+.pos:not(.light) .pos-top button.pos-ghost.tb-back{background:var(--card)!important;border-color:#64748b!important;color:var(--txt)!important}
+.pos.th-prodark .pos-cats button,.pos.th-prodark .rg-cats button{background:#1a2129!important}
+.pos.th-prodark .pos-items.catc .pos-tile{background:#1a2129!important;border-color:#2c3540!important;border-left:6px solid hsl(var(--h,210) 65% 55%)!important}
 /* Κατηγορίες σε 2 σειρές με μεγάλα κουμπιά (υπερισχύει των θεμάτων) */
 .pos .rg-cats.two2{display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;grid-template-rows:repeat(2,auto);grid-auto-flow:row;gap:10px!important;padding:10px 12px!important}
 .pos .rg-cats.two2 button{min-height:78px!important;font-size:19px!important;padding:10px 8px!important;border-radius:16px!important;line-height:1.15;white-space:normal;word-break:break-word;display:flex;align-items:center;justify-content:center;text-align:center}
