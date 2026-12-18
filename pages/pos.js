@@ -3411,11 +3411,12 @@ const CSS = `
 .pos.th-pro .pos-tile.open{border-color:#334155!important;box-shadow:0 0 0 2px rgba(51,65,85,.25)}
 /* ===== Επίσημο σκούρο (th-pro + th-cards χωρίς light) ===== */
 .pos.th-pro.th-prodark{--bg:#0f1419;--card:#1a2129;--line:#2c3540;--txt:#e5e7eb;--mute:#94a3b8;--acc:#e5e7eb;--x:#94a3b8;--sheet:#161c23;--press:#222b35;color:var(--txt);background:var(--bg)}
-.pos.th-prodark .pos-cats button,.pos.th-prodark .rg-cats button{background:#1a2129!important;border-color:#2c3540!important;color:#e5e7eb!important}
-.pos.th-prodark .pos-cats button.on,.pos.th-prodark .rg-cats button.on{background:#e5e7eb!important;border-color:#e5e7eb!important;color:#0f1419!important}
-.pos.th-prodark .pos-cats button.on::before,.pos.th-prodark .rg-cats button.on::before{background:#475569}
+.pos.th-prodark .pos-cats button,.pos.th-prodark .rg-cats button{background:hsl(var(--h,210) 30% 15%)!important;border:2px solid hsl(var(--h,210) 65% 55%)!important;color:hsl(var(--h,210) 80% 85%)!important}
+.pos.th-prodark .pos-cats button::before,.pos.th-prodark .rg-cats button::before{background:hsl(var(--h,210) 70% 60%)!important}
+.pos.th-prodark .pos-cats button.on,.pos.th-prodark .rg-cats button.on{background:hsl(var(--h,210) 65% 48%)!important;border-color:hsl(var(--h,210) 65% 48%)!important;color:#fff!important;box-shadow:0 2px 10px hsl(var(--h,210) 60% 45% / .45)!important}
+.pos.th-prodark .pos-cats button.on::before,.pos.th-prodark .rg-cats button.on::before{background:#fff!important}
 .pos.th-prodark .pos-tile,.pos.th-prodark .pos-items.catc .pos-tile,.pos.th-prodark .pos-items .pos-tile.pc{background:#1a2129!important;border-color:#2c3540!important;box-shadow:none}
-.pos.th-prodark .pos-items.catc .pos-tile{background:hsl(var(--h,210) 22% 17%)!important}
+.pos.th-prodark .pos-items.catc .pos-tile{background:hsl(var(--h,210) 30% 18%)!important;border-color:hsl(var(--h,210) 45% 32%)!important}
 .pos.th-prodark .pos-tile .in,.pos.th-prodark .pos-items.catc .pos-tile .in,.pos.th-prodark .pos-items .pos-tile.pc .in,.pos.th-prodark .pos-tile .ip,.pos.th-prodark .pos-items.catc .pos-tile .ip,.pos.th-prodark .pos-items .pos-tile.pc .ip{color:#f1f5f9!important}
 .pos.th-prodark .pos-tile.pc{--tx:#f1f5f9!important}
 .pos.th-prodark .pos-tile .tplus,.pos.th-prodark .pos-items .pos-tile.pc .tplus{background:#2c3540;border-color:#3b4652;color:#e5e7eb!important}
