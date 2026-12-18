@@ -124,7 +124,7 @@ async function payApi(action, body) {
   // Αν μόλις στάλθηκε στην κουζίνα, το δελτίο 8.6 εκδίδεται ακόμα — περιμένουμε αυτόματα (έως ~25″) αντί για μήνυμα λάθους
   let r;
   for (let i = 0; ; i++) {
-    try { r = await api(action, body); break; }
+    try { r = await api(action, (body && (body.payment === "card" || body.payment === "iris")) ? { ...body, term: curTerm() } : body); break; }
     catch (e) { if (i < 12 && /Εκδίδεται ακόμα δελτίο/.test(e.message || "")) { await new Promise((ok) => setTimeout(ok, 2000)); continue; } throw e; }
   }
   if (!r.pending) return r;
@@ -232,6 +232,24 @@ function useUi() {
 let MODE = "mobile";
 let FEAT = features({}); // παραμετρικές λειτουργίες από το διαχειριστικό (POS → 🎛 Λειτουργίες)
 const setFeat = (F) => { if (F && typeof F === "object") FEAT = { ...features({}), ...F }; };
+// Τερματικά καρτών του ταμείου + λειτουργία (live/δοκιμαστικό), από το floor
+let TERMS = [], TERM_DEF = null, POS_LIVE = null;
+const setCfg = (c) => { if (!c) return; TERMS = c.terms || []; TERM_DEF = c.term_default || null; POS_LIVE = c.live; };
+const curTerm = () => { let t = null; try { t = localStorage.getItem("pos_term"); } catch {} return TERMS.some((x) => String(x.id) === String(t)) ? t : TERM_DEF; };
+function TermPick() {
+  const [t, setT] = useState(curTerm());
+  if (TERMS.length < 2) return null;
+  return (
+    <div className="term-pick">
+      <span>Τερματικό:</span>
+      {TERMS.map((x) => <button key={x.id} className={String(t) === String(x.id) ? "on" : ""} onClick={() => { try { localStorage.setItem("pos_term", x.id); } catch {} setT(x.id); }}>{x.name}</button>)}
+    </div>
+  );
+}
+function TestBanner() {
+  if (POS_LIVE !== false) return null;
+  return <div className="test-banner">🧪 ΔΟΚΙΜΑΣΤΙΚΟ — τα παραστατικά δεν έχουν φορολογική ισχύ</div>;
+}
 function useWide() { return MODE === "counter"; }
 
 // Ειδοποίηση εισερχόμενης κλήσης (από το modem μέσω του προγράμματος αναγνώρισης κλήσεων)
@@ -337,6 +355,7 @@ function Pos() {
         : ticketId ? <Ticket id={ticketId} user={user} ui={ui} setUi={setUi} onBack={() => setTicketId(null)} say={say} onErr={onErr} />
         : <Floor user={user} onOpen={setTicketId} onPhone={() => setPhoneForm({})} say={say} onErr={onErr} onOut={async () => { await api("logout"); setUser(null); }} />}
       {FEAT.update_banner && <UpdateBanner />}
+      {user && <TestBanner />}
       {user && FEAT.kds_enabled && FEAT.ready_notify && (can(user, "tables") || can(user, "register")) && <ReadyWatch user={user} />}
       {user && MODE === "counter" && <CallBanner onOrder={(init) => setPhoneForm(init)} onErr={onErr} />}
       {phoneForm && MODE === "counter" && <CustomerForm init={phoneForm} onCancel={() => setPhoneForm(null)} onOpen={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onSaved={(id) => { setPhoneForm(null); setExt({ id, tab: "deliv" }); }} onErr={onErr} />}
@@ -406,7 +425,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
   const boxRef = useRef(null);
   const [boxW, setBoxW] = useState(800);
   const RS = useResSeat(f, onOpen, onErr);
-  async function load() { try { const j = await api("floor", null, "GET"); setFeat(j.cfg && j.cfg.F); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
+  async function load() { try { const j = await api("floor", null, "GET"); setFeat(j.cfg && j.cfg.F); setCfg(j.cfg); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
   useEffect(() => { load(); }, []);
   useLivePoll(() => { load(); tick((x) => x + 1); });
   useWake(load);
@@ -1051,7 +1070,7 @@ function CounterFloor({ user, onOpen, onPhone, onErr, onOut }) {
   const [f, setF] = useState(null);
   const [tab, setTab] = useState(null); // area id | "pack" | "phone"
   const [, tick] = useState(0);
-  async function load() { try { const j = await api("floor", null, "GET"); setFeat(j.cfg && j.cfg.F); setF(j); retryNotes(j, onErr); setTab((a) => a || (j.areas[0] ? j.areas[0].id : "pack")); } catch (e) { onErr(e); } }
+  async function load() { try { const j = await api("floor", null, "GET"); setFeat(j.cfg && j.cfg.F); setCfg(j.cfg); setF(j); retryNotes(j, onErr); setTab((a) => a || (j.areas[0] ? j.areas[0].id : "pack")); } catch (e) { onErr(e); } }
   useEffect(() => { load(); }, []);
   useLivePoll(() => { load(); tick((x) => x + 1); });
   useWake(load);
@@ -1555,6 +1574,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               <button className={"pm-cash" + (sheet.payment === "cash" ? " on" : "")} onClick={() => setSheet({ ...sheet, payment: "cash" })}>💶 Μετρητά</button>
               <button className={"pm-card" + (sheet.payment === "card" ? " on" : "")} onClick={() => setSheet({ ...sheet, payment: "card" })}>💳 Κάρτα</button>
             </div>
+            {sheet.payment === "card" && <TermPick />}
             {can(user, "invoice") && <InvoicePicker value={sheet.invoice} onChange={(inv) => setSheet((s) => s && { ...s, invoice: inv })} onErr={onErr} />}
             <button className={"pay-go" + (partial ? " part" : "")} disabled={busy || amount <= 0 || drafts.length > 0} onClick={() => run(doPay)}>
               {busy ? "Έκδοση…" : drafts.length ? "Στείλε πρώτα τα νέα είδη" : `${sheet.invoice ? "📄 Τιμολόγιο · " : "✓ "}${partial ? "Μερική πληρωμή" : "Εξόφληση"} · ${eur(amount)}`}
@@ -1760,7 +1780,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const pend = useRef(new Map()), pq = useRef(new Map()), dq = useRef(new Map()), flushT = useRef(null), flushing = useRef(null), creating = useRef(null);
   const [, tick] = useState(0);
 
-  async function loadFloor() { try { const j = await api("floor", null, "GET"); setFeat(j.cfg && j.cfg.F); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
+  async function loadFloor() { try { const j = await api("floor", null, "GET"); setFeat(j.cfg && j.cfg.F); setCfg(j.cfg); setF(j); retryNotes(j, onErr); setArea((a) => a || (j.areas[0] && j.areas[0].id)); } catch (e) { onErr(e); } }
   useEffect(() => {
     loadFloor();
     api("catalog", null, "GET").then((c) => { setCatalog(c); setCat(c.cats[0] && c.cats[0].id); }).catch(onErr);
@@ -2365,6 +2385,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                   {can(user, "invoice") && <InvoicePicker value={payFor.invoice} onChange={(inv) => setPayFor((p) => p && { ...p, invoice: inv })} onErr={onErr} />}
                   <div className="rg-paygrid">
                     {PAY_OPTS.map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy || amount <= 0} onClick={() => partialPay(k)}>{busy ? "…" : l}</button>)}
+                    <div style={{ gridColumn: "1/-1" }}><TermPick /></div>
                   </div>
                 </>
               );
@@ -2374,6 +2395,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 {can(user, "invoice") && <InvoicePicker value={payFor.invoice} onChange={(inv) => setPayFor((p) => p && { ...p, invoice: inv })} onErr={onErr} />}
                 <div className="rg-paygrid">
                   {PAY_OPTS.filter(([k]) => !payFor.only || payFor.only.includes(k)).map(([k, l]) => <button key={k} className={"pay-" + k} disabled={busy} onClick={() => checkout(k)}>{busy ? "…" : l}</button>)}
+                  <div style={{ gridColumn: "1/-1" }}><TermPick /></div>
                 </div>
               </>
             )}
@@ -3117,6 +3139,9 @@ const CSS = `
 .pos .pos-xbox.xs-list .pos-chips button.on::before{content:"✓";display:grid;place-items:center;opacity:1;font-size:14px;font-weight:900}
 .pos .pos-xbox.xs-compact .pos-chips button{min-height:30px;padding:4px 10px;font-size:13px}
 .pos .pos-xbox.xs-compact{padding:8px 10px;gap:6px}
+.term-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px;font-size:13px;font-weight:800}
+.pos .term-pick button{border:2px solid #93c5fd;background:#eff6ff;color:#1d4ed8!important;border-radius:999px;padding:6px 12px;font-weight:800!important;cursor:pointer}.pos .term-pick button.on{background:#2563eb;color:#fff!important;border-color:#2563eb}
+.test-banner{position:sticky;top:0;z-index:30;background:repeating-linear-gradient(45deg,#f59e0b,#f59e0b 12px,#fbbf24 12px,#fbbf24 24px);color:#111;font-weight:900;text-align:center;padding:5px 8px;font-size:13px}
 .dr-acts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px;margin-top:6px}
 .pos .dr-cx{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:64px;border:0;border-radius:16px;background:#dc2626;color:#fff!important;font-size:18px;font-weight:900!important;box-shadow:0 6px 16px rgba(220,38,38,.3);cursor:pointer}
 .pos .dr-cx small{font-size:12px;font-weight:700;opacity:.9}.pos .dr-cx.sure{background:#7f1d1d;animation:drp .5s ease-in-out infinite alternate}

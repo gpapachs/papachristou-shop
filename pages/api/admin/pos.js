@@ -220,6 +220,10 @@ export default async function handler(req, res) {
         const d = await W.createPosDevice({ name: String(b.name || "Viva").slice(0, 60), pos_type: b.pos_type || "viva", terminal_id: String(b.terminal_id).trim(), merchant_id: String(b.merchant_id || "").trim() || undefined });
         return res.json({ ok: true, device: d });
       }
+      if (b.action === "backfill_nums") {
+        const { backfillNums } = await import("../../../lib/pos");
+        return res.json(await backfillNums());
+      }
       if (b.action === "golive_check") {
         const { goLiveCheck } = await import("../../../lib/posGoLive");
         return res.json(await goLiveCheck());
@@ -228,7 +232,7 @@ export default async function handler(req, res) {
         const { LIVE_KEYS } = await import("../../../lib/posGoLive");
         const cfg = await getOrderSettings();
         const pos = cfg.pos || {};
-        const allowed = [...Object.values(LIVE_KEYS), "card_device", "iris_terminal"];
+        const allowed = [...Object.values(LIVE_KEYS), "card_device", "card_devices", "iris_terminal"];
         const lc = { ...(pos.live_cfg || {}) };
         for (const k of allowed) if (k in (b.set || {})) lc[k] = b.set[k] || null;
         await saveOrderSettings({ ...cfg, pos: { ...pos, live_cfg: lc } });

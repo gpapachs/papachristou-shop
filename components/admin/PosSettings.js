@@ -584,9 +584,9 @@ function GoLiveCard({ d, load, toast }) {
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", borderTop: "1px solid var(--a-line,#e5e7eb)", paddingTop: 10 }}>
             {live ? (
               <button className="adm-btn ghost" onClick={async () => {
-                if (!confirm("Επιστροφή του ταμείου σε ΔΟΚΙΜΑΣΤΙΚΟ; Κάν' το μόνο χωρίς ανοιχτά τραπέζια.")) return;
+                if (!confirm("Λειτουργία ΔΟΚΙΜΩΝ: το ταμείο θα εκδίδει δοκιμαστικά παραστατικά (χωρίς φορολογική ισχύ) και θα δείχνει πορτοκαλί λωρίδα «ΔΟΚΙΜΑΣΤΙΚΟ».\n\nΚάν' το μόνο χωρίς ανοιχτά τραπέζια. Για να γυρίσεις, πάτα «🟢 Μετάβαση σε LIVE».")) return;
                 try { await api({ action: "save_pos", pos: { live: false } }); toast("Ταμείο σε δοκιμαστικό"); load(); run(); } catch (e) { toast(e.message, "bad"); }
-              }}>Επιστροφή σε δοκιμαστικό</button>
+              }}>🧪 Λειτουργία δοκιμών</button>
             ) : (
               <button className="adm-btn" disabled={!ck.ready} onClick={async () => {
                 if (!confirm("ΜΕΤΑΒΑΣΗ ΣΕ LIVE\n\nΑπό τώρα κάθε αποστολή στην κουζίνα εκδίδει ΠΡΑΓΜΑΤΙΚΟ ΔΕΠΑ και κάθε εξόφληση ΠΡΑΓΜΑΤΙΚΗ απόδειξη/τιμολόγιο στο myDATA.\n\nΣυνέχεια;")) return;
@@ -612,8 +612,11 @@ function TerminalsCard({ d, load, toast }) {
   const isLive = !!d.pos.live && fiscalOf(d) !== "viva";
   const cur = (isLive ? (d.pos.live_cfg || {}).card_device : d.pos.card_device) || "";
   const saveDev = (id) => (isLive ? api({ action: "golive_set", set: { card_device: id } }) : api({ action: "save_pos", pos: { card_device: id } }));
+  const enabled = (isLive ? (d.pos.live_cfg || {}).card_devices : d.pos.card_devices) || [];
+  const saveList = (list) => (isLive ? api({ action: "golive_set", set: { card_devices: list } }) : api({ action: "save_pos", pos: { card_devices: list } }));
+  const toggleDev = async (x, on) => { const list = on ? [...enabled.filter((e) => e.id !== x.id), { id: x.id, name: x.name, terminal_id: x.terminal_id }] : enabled.filter((e) => e.id !== x.id); try { await saveList(list); toast(on ? "Ενεργό στο ταμείο: " + x.name : "Αφαιρέθηκε: " + x.name); load(); } catch (e) { toast(e.message, "bad"); } };
   return (
-    <Card title="Τερματικά καρτών (Viva μέσω Wrapp)" sub="Με «Κάρτα» στο ταμείο/κινητό το ποσό πάει αυτόματα στο τερματικό· η απόδειξη ολοκληρώνεται μόλις πληρωθεί.">
+    <Card title={"Τερματικά καρτών (Viva μέσω Wrapp)" + (isLive ? " · LIVE" : " · δοκιμαστικό")} sub="Με «Κάρτα» στο ταμείο/κινητό το ποσό πάει αυτόματα στο τερματικό· η απόδειξη ολοκληρώνεται μόλις πληρωθεί.">
       <div style={{ display: "grid", gap: 10, fontSize: 14 }}>
         {err && <div style={{ color: "#b91c1c" }}>Wrapp: {err}</div>}
         {devs === null ? <div>Φόρτωση…</div> : !devs.length ? <div style={{ opacity: .75 }}>Δεν υπάρχει δηλωμένο τερματικό στη Wrapp.</div> : (
@@ -621,6 +624,9 @@ function TerminalsCard({ d, load, toast }) {
             {devs.map((x) => (
               <label key={x.id} style={{ display: "flex", gap: 8, alignItems: "center", border: "1px solid var(--a-line, #e5e7eb)", borderRadius: 10, padding: 8 }}>
                 <input type="radio" name="carddev" checked={cur === x.id} onChange={async () => { try { await saveDev(x.id); toast("Προεπιλεγμένο τερματικό: " + x.name); load(); } catch (e) { toast(e.message, "bad"); } }} />
+                <span style={{ marginLeft: "auto", order: 2, display: "flex", gap: 4, alignItems: "center", fontSize: 12.5 }} onClick={(e) => e.stopPropagation()}>
+                  <input type="checkbox" checked={enabled.some((e) => e.id === x.id) || cur === x.id} disabled={cur === x.id} onChange={(e) => toggleDev(x, e.target.checked)} /> στο ταμείο
+                </span>
                 <span><b>{x.name}</b> · Terminal {x.terminal_id}{x.merchant_id ? " · Merchant " + x.merchant_id : ""}{x.pos_type ? " · " + x.pos_type : ""}</span>
               </label>
             ))}
