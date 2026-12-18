@@ -3524,13 +3524,14 @@ const CSS = `
 .pos .pos-step .qn{min-width:40px;font-size:19px!important;font-weight:900!important}
 .pos .rg-l{grid-template-columns:minmax(0,1fr) auto 70px 32px}
 
-/* τροποποιητές έξτρα */
-.pos .xmods{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border-radius:12px;background:color-mix(in srgb,#f59e0b 12%,var(--card));border:1.5px dashed #f59e0b}
+/* τροποποιητές έξτρα (μωβ) */
+.pos .xmods{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border-radius:12px;background:color-mix(in srgb,#7c3aed 8%,var(--card));border:1.5px dashed #a78bfa}
 .pos .xmods span{font-weight:800;font-size:13px;opacity:.8}
-.pos .xmods button{border:2px solid #f59e0b;background:var(--card);color:var(--txt);border-radius:999px;padding:7px 14px;font-weight:900;font-size:14px;cursor:pointer}
-.pos .xmods button.on{background:#f59e0b;color:#111!important}
-.pos .xmods i{font-style:normal;font-size:12.5px;font-weight:700;color:#b45309}
-.pos .xg.xcol .pos-chips button.on.xm{background:#b45309!important;border-color:#92400e!important;color:#fff!important}
+.pos .xmods button{border:2px solid #8b5cf6;background:var(--card);color:var(--txt);border-radius:999px;padding:7px 14px;font-weight:900;font-size:14px;cursor:pointer}
+.pos .xmods button.on{background:#7c3aed;border-color:#7c3aed;color:#fff!important}
+.pos .xmods i{font-style:normal;font-size:12.5px;font-weight:700;color:#6d28d9}
+.pos:not(.light) .xmods i{color:#c4b5fd}
+.pos .xg.xcol .pos-chips button.on.xm{background:#6d28d9!important;border-color:#5b21b6!important;color:#fff!important}
 
 /* αυτόματο χρώμα γραμμάτων: σκούρο φόντο → ανοιχτά γράμματα (και αντίστροφα) */
 .pos.th-pro:not(.th-prodark) .pos-items .pos-tile.pc .in,.pos.th-pro:not(.th-prodark) .pos-items .pos-tile.pc .ip,.pos.th-pro:not(.th-prodark) .pos-items.catc .pos-tile.pc .in,.pos.th-pro:not(.th-prodark) .pos-items.catc .pos-tile.pc .ip{color:var(--tx,#111827)!important}
