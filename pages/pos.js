@@ -494,16 +494,20 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
   const scale = ar && ar.width ? boxW / ar.width : 1;
   return (
     <div className={"pos-page" + (wide ? " wide" : "")}>
-      <header className="pos-top">
-        <div><b>Τραπέζια</b><div className="pos-sub">{tableOpen.length} ανοιχτά · {user.name}</div></div>
-        <div className="pos-topacts">
-          {FEAT.kds_enabled && FEAT.kds_button && can(user, "kds") && <button className="pos-btn" onClick={() => { location.href = "/kds"; }}>👨‍🍳 KDS</button>}
-          <button className="pos-btn" onClick={takeaway}>🛍 Πακέτο</button>
-          <button className="pos-btn" onClick={onPhone}>📞 Τηλεφωνική</button>
-          <button className="pos-ghost" onClick={() => setDp(true)} title="Εκτυπωτής συσκευής">🖨</button>
-          <button className="pos-ghost" onClick={onOut}>Έξοδος</button>
+      <div className="fl-head">
+        <header className="pos-top fl-top">
+          <div className="fl-title"><b>Τραπέζια</b><div className="pos-sub">{tableOpen.length} ανοιχτά · 👤 {user.name}</div></div>
+          <div className="fl-icons">
+            <button className="pos-ghost" onClick={() => setDp(true)} title="Εκτυπωτής συσκευής">🖨</button>
+            <button className="pos-ghost fl-out" onClick={onOut} title="Έξοδος">⏻</button>
+          </div>
+        </header>
+        <div className="fl-acts">
+          <button className="fl-a pk" onClick={takeaway}><i>🛍</i>Πακέτο</button>
+          <button className="fl-a ph" onClick={onPhone}><i>📞</i>Τηλεφωνική</button>
+          {FEAT.kds_enabled && FEAT.kds_button && can(user, "kds") && <button className="fl-a kd" onClick={() => { location.href = "/kds"; }}><i>👨‍🍳</i>KDS</button>}
         </div>
-      </header>
+      </div>
       <PrintAlert p={f.print} />
       <HealthBar f={f} user={user} />
       {RS.ui}
@@ -516,9 +520,9 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
         </div>
       )}
       {counter.length > 0 && (
-        <div className="pos-counter">
+        <div className="pos-counter fl-orders">
           {counter.map((t) => (
-            <button key={t.id} onClick={() => onOpen(t.id)}>
+            <button key={t.id} className={t.customer && t.customer.type === "delivery" ? "dl" : "pk"} onClick={() => onOpen(t.id)}>
               <b>{t.table_name}</b><span>{eur(t.due)} · {mins(t.opened_at)}′{t.customer && t.customer.type === "delivery" ? " · 🛵" : ""}</span>
             </button>
           ))}
@@ -3481,6 +3485,22 @@ const CSS = `
 .pos .rg-cats.two2 .rg-sbtn{grid-row:1/3!important;grid-column:-2/-1!important;min-width:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:20px;cursor:pointer}
 .pos .rg-cats.two2 .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 .pos .rg-srow{padding:0 12px 8px}.pos .rg-srow .rg-search{width:100%;box-sizing:border-box}
+/* Τραπέζια (κινητό): νέα κεφαλίδα */
+.pos .fl-head{position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--line)}
+.pos .fl-head .fl-top{position:static;border-bottom:0;padding-bottom:6px}
+.pos .fl-title b{font-size:20px}
+.pos .fl-icons{display:flex;gap:8px}
+.pos .fl-icons button{width:44px;height:44px;padding:0!important;border-radius:12px;font-size:19px;display:flex;align-items:center;justify-content:center}
+.pos .fl-icons .fl-out{color:#dc2626!important;border-color:#fca5a5!important}
+.pos .fl-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;padding:0 14px 10px}
+.pos .fl-a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:50px;border-radius:14px;border:0;font-weight:900!important;font-size:15.5px;color:#fff!important;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.pos .fl-a i{font-style:normal;font-size:19px}
+.pos .fl-a.pk{background:#ea580c}.pos .fl-a.ph{background:#2563eb}.pos .fl-a.kd{background:#7c3aed}
+.pos .fl-a:active{transform:scale(.97)}
+.pos .fl-orders{display:flex;gap:8px;overflow-x:auto;padding:10px 14px 0;scrollbar-width:none}
+.pos .fl-orders button{flex:none;display:grid;text-align:left;gap:2px;min-width:150px;border-radius:12px;padding:8px 12px;border:2px solid #f97316;background:color-mix(in srgb,#f97316 10%,var(--card));color:var(--txt)}
+.pos .fl-orders button.dl{border-color:#2563eb;background:color-mix(in srgb,#2563eb 10%,var(--card))}
+.pos .fl-orders button b{font-size:15px}.pos .fl-orders button span{font-size:13px;opacity:.8}
 /* Επίσημο σκούρο: «ΜΟΝΟ ΑΠΟΔΕΙΞΗ» και πληκτρολόγιο οθόνης */
 .pos.th-prodark .pos-btn.pl-print{background:#475569!important;border:1px solid #64748b!important;color:#fff!important}
 .pos.th-prodark .osk{background:#161c23;box-shadow:0 -10px 40px rgba(0,0,0,.6);border:1px solid #2c3540}
