@@ -217,7 +217,7 @@ const nameFor = (ui, t) => (ui && ui.theme === "cards" ? upEl(t) : t);
 function catNameOf(catalog, id) { const c = catalog && catalog.cats.find((x) => x.id === id); return c ? c.name : ""; }
 // Χρώμα πλακιδίου από το προϊόν (όπως στο FastOrder) με αναγνώσιμο κείμενο
 function tileStyle(catalog, it) {
-  const st = { "--h": catHue(catalog, it.cat) };
+  const st = catSt(catalog, it.cat);
   const m = /^#([0-9a-f]{6})$/i.exec(it.color || "");
   if (!m) return st;
   const n = parseInt(m[1], 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -225,7 +225,11 @@ function tileStyle(catalog, it) {
   return { ...st, background: it.color, borderColor: "rgba(0,0,0,.18)", "--tx": lum > 0.6 ? "#14181f" : "#ffffff", "--pc": it.color };
 }
 function catName(catalog, id) { const c = catalog && catalog.cats.find((x) => x.id === id); return c ? upEl(c.name) : ""; }
-function catHue(catalog, id) { const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
+// Χρώμα κατηγορίας: από το διαχειριστικό (Κατάλογος → κατηγορία → χρώμα), αλλιώς αυτόματο
+function hexHue(hex) { const m = /^#([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return null; const n = parseInt(m[1], 16); const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 210; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = Math.round(h * 60); return h < 0 ? h + 360 : h; }
+function catCol(catalog, id) { const c = catalog && catalog.cats.find((x) => x.id === id); return c && /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : null; }
+function catHue(catalog, id) { const cc = catCol(catalog, id); if (cc) return hexHue(cc); const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
+const catSt = (catalog, id) => { const cc = catCol(catalog, id); return cc ? { "--h": catHue(catalog, id), "--cc": cc } : { "--h": catHue(catalog, id) }; };
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
   const key = MODE === "counter" ? "pos_ui_c3" : "pos_ui_m4";
@@ -1402,7 +1406,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
             )}
             <div className="pos-mh-row">
               {!q && catalog ? (
-                <div className={"pos-cats one1 rows" + (FEAT.m_cat_rows || 2)}>{catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={{ "--h": catHue(catalog, c.id) }} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}</div>
+                <div className={"pos-cats one1 rows" + (FEAT.m_cat_rows || 2)}>{catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={catSt(catalog, c.id)} className={cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}</div>
               ) : <div style={{ flex: 1 }} />}
             </div>
           </div>
@@ -1860,6 +1864,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [catalog, setCatalog] = useState(null);
   const [cat, setCat] = useState(null);
   const [q, setQ] = useState("");
+  const [rsrch, setRsrch] = useState(false);
   const [openX, setOpenX] = useState(null);
   const [kp, setKp] = useState(null);
   const [sure, setSure] = useState(false);
@@ -2271,9 +2276,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         ) : (
           <>
             <div className="rg-cats two2" style={{ "--cols": Math.max(1, Math.ceil(catalog.cats.length / 2)) }}>
-              {catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={{ "--h": catHue(catalog, c.id) }} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}
-              <input className="rg-search" placeholder="🔍 Αναζήτηση / κωδικός" value={q} onChange={(e) => setQ(e.target.value)} />
+              {catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={catSt(catalog, c.id)} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}
+              <button className={"rg-sbtn" + (rsrch || q ? " on" : "")} title="Αναζήτηση" onClick={() => { if (rsrch || q) { setQ(""); setRsrch(false); } else setRsrch(true); }}>{rsrch || q ? "✕" : "🔍"}</button>
             </div>
+            {(rsrch || q) && <div className="rg-srow"><input autoFocus className="rg-search" placeholder="🔍 Αναζήτηση / κωδικός" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
             <div className={"pos-items tiles sz-m catc cols" + (ui.cols || 7)}>
               {items.map((it) => {
                 const inDraft = drafts.filter((l) => l.item_id === it.id).reduce((a, l) => a + l.qty, 0);
@@ -3458,11 +3464,23 @@ const CSS = `
 .pos .pos-top .pos-sub{white-space:nowrap}
 .pos.th-prodark .pos-items .pos-tile.pc,.pos.th-prodark .pos-items.catc .pos-tile.pc{background:color-mix(in srgb,var(--pc) 38%,#141a21)!important;border-color:color-mix(in srgb,var(--pc) 60%,#141a21)!important;border-left:6px solid var(--pc)!important}
 .pos.th-prodark .pos-items .pos-tile.pc .tplus{background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.18)}
+/* Επίσημο λευκό: χρώματα ανά κατηγορία (ορίζονται στο διαχειριστικό) */
+.pos.th-pro:not(.th-prodark) .pos-cats button,.pos.th-pro:not(.th-prodark) .rg-cats button{background:#fff!important;border:2px solid var(--cc,hsl(var(--h) 60% 55%))!important;color:#1f2937!important}
+.pos.th-pro:not(.th-prodark) .pos-cats button::before,.pos.th-pro:not(.th-prodark) .rg-cats button::before{background:var(--cc,hsl(var(--h) 60% 50%))!important}
+.pos.th-pro:not(.th-prodark) .pos-cats button.on,.pos.th-pro:not(.th-prodark) .rg-cats button.on{background:var(--cc,hsl(var(--h) 60% 48%))!important;border-color:var(--cc,hsl(var(--h) 60% 48%))!important;color:#fff!important;box-shadow:0 2px 8px rgba(0,0,0,.15)!important}
+.pos.th-pro:not(.th-prodark) .pos-cats button.on::before,.pos.th-pro:not(.th-prodark) .rg-cats button.on::before{background:#fff!important}
+.pos.th-pro:not(.th-prodark) .pos-items.catc .pos-tile:not(.pc){background:color-mix(in srgb,var(--cc,hsl(var(--h) 60% 50%)) 10%,#fff)!important;border-left:6px solid var(--cc,hsl(var(--h) 60% 50%))!important}
+.pos.th-prodark .pos-cats button,.pos.th-prodark .rg-cats button{border-color:var(--cc,hsl(var(--h,210) 65% 55%))!important}
+.pos.th-prodark .pos-cats button.on,.pos.th-prodark .rg-cats button.on{background:var(--cc,hsl(var(--h,210) 65% 48%))!important;border-color:var(--cc,hsl(var(--h,210) 65% 48%))!important}
+.pos.th-prodark .pos-items.catc .pos-tile:not(.pc){border-left-color:var(--cc,hsl(var(--h,210) 65% 55%))!important}
 /* Κατηγορίες σε 2 σειρές με μεγάλα κουμπιά (υπερισχύει των θεμάτων) */
-.pos .rg-cats.two2{display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;grid-template-rows:repeat(2,auto);grid-auto-flow:row;gap:10px!important;padding:10px 12px!important}
+.pos .rg-cats.two2{display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr)) 56px!important;grid-template-rows:repeat(2,auto);grid-auto-flow:row;gap:10px!important;padding:10px 12px!important}
 .pos .rg-cats.two2 button{min-height:78px!important;font-size:19px!important;padding:10px 8px!important;border-radius:16px!important;line-height:1.15;white-space:normal;word-break:break-word;display:flex;align-items:center;justify-content:center;text-align:center}
 .pos.th-deep .rg-cats.two2 button{min-height:96px!important;flex-direction:column}
 .pos .rg-cats.two2 .rg-search{grid-column:1/-1!important;font-size:16px}
+.pos .rg-cats.two2 .rg-sbtn{grid-row:1/3!important;grid-column:-2/-1!important;min-width:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:20px;cursor:pointer}
+.pos .rg-cats.two2 .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
+.pos .rg-srow{padding:0 12px 8px}.pos .rg-srow .rg-search{width:100%;box-sizing:border-box}
 /* Κινητό: κατηγορίες σε μία σειρά, μικρά κουμπιά (οριζόντιο σύρσιμο) */
 .pos .pos-cats.one1{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:6px!important;padding:6px 10px!important;scrollbar-width:none}
 .pos .pos-cats.one1::-webkit-scrollbar{display:none}

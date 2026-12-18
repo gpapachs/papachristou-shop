@@ -386,6 +386,10 @@ export default function Admin() {
                       <div className="adm-row" style={{ padding: "10px 0", gap: 8 }}>
                         <input className="adm-in" style={{ width: 200 }} value={cat.name} onChange={(e) => editCategory(cat.id, { name: e.target.value })} title="Όνομα κατηγορίας" />
                         <input className="adm-in" style={{ width: 200 }} value={cat.nameEn || ""} onChange={(e) => editCategory(cat.id, { nameEn: e.target.value })} placeholder={"EN: " + (defaultEnglish("category", cat.name) || "English name")} />
+                        <label className="adm-row" style={{ gap: 6, alignItems: "center", fontSize: 13 }} title="Χρώμα κατηγορίας στο ταμείο / κινητό">🎨 Χρώμα POS
+                          <input type="color" value={cat.color || "#94a3b8"} onChange={(e) => editCategory(cat.id, { color: e.target.value })} style={{ width: 38, height: 30, border: "1px solid #d1d5db", borderRadius: 8, padding: 0, background: "none", cursor: "pointer" }} />
+                          {cat.color && <button className="adm-btn ghost sm" onClick={() => editCategory(cat.id, { color: undefined }, true)} title="Αυτόματο χρώμα">αυτόματο</button>}
+                        </label>
                         {(cat.photos || []).map((ph, i) => (
                           <span key={i} style={{ position: "relative", width: 44, height: 44 }}>
                             <img src={ph.src} alt="" style={{ width: 44, height: 44, objectFit: "cover", borderRadius: 10 }} />
