@@ -3420,7 +3420,7 @@ const CSS = `
 .pos.th-pro .pos-tile .tmain:active,.pos.th-pro .pos-tile:active{background:#f1f3f5}
 .pos.th-pro .pos-tile.open{border-color:#334155!important;box-shadow:0 0 0 2px rgba(51,65,85,.25)}
 /* ===== Επίσημο σκούρο (th-pro + th-cards χωρίς light) ===== */
-.pos.th-pro.th-prodark{--bg:#0f1419;--card:#1a2129;--line:#2c3540;--txt:#e5e7eb;--mute:#94a3b8;--acc:#e5e7eb;--x:#94a3b8;--sheet:#161c23;--press:#222b35;color:var(--txt);background:var(--bg)}
+.pos.th-pro.th-prodark{--bg:#0f1419;--card:#1a2129;--line:#2c3540;--txt:#e5e7eb;--mute:#94a3b8;--acc:#3b82f6;--x:#94a3b8;--sheet:#161c23;--press:#222b35;color:var(--txt);background:var(--bg)}
 .pos.th-prodark .pos-cats button,.pos.th-prodark .rg-cats button{background:hsl(var(--h,210) 30% 15%)!important;border:2px solid hsl(var(--h,210) 65% 55%)!important;color:hsl(var(--h,210) 80% 85%)!important}
 .pos.th-prodark .pos-cats button::before,.pos.th-prodark .rg-cats button::before{background:hsl(var(--h,210) 70% 60%)!important}
 .pos.th-prodark .pos-cats button.on,.pos.th-prodark .rg-cats button.on{background:hsl(var(--h,210) 65% 48%)!important;border-color:hsl(var(--h,210) 65% 48%)!important;color:#fff!important;box-shadow:0 2px 10px hsl(var(--h,210) 60% 45% / .45)!important}
@@ -3445,6 +3445,15 @@ const CSS = `
 .pos:not(.light) .pos-top button.pos-ghost.tb-back{background:var(--card)!important;border-color:#64748b!important;color:var(--txt)!important}
 .pos.th-prodark .pos-cats button,.pos.th-prodark .rg-cats button{background:#1a2129!important}
 .pos.th-prodark .pos-items.catc .pos-tile{background:#1a2129!important;border-color:#2c3540!important;border-left:6px solid hsl(var(--h,210) 65% 55%)!important}
+/* Επίσημο σκούρο: ορατότητα επιλογών, μπάρες, χρώμα είδους από την καρτέλα του */
+.pos.th-prodark .pos-chips button,.pos.th-prodark .pos-tabs button:not(.tb-menu):not(.tb-bill){background:#1a2129;border-color:#2c3540;color:#cbd5e1}
+.pos.th-prodark .pos-chips button.on,.pos.th-prodark .pos-tabs button.on:not(.tb-menu):not(.tb-bill){background:#3b82f6!important;border-color:#3b82f6!important;color:#fff!important}
+.pos.th-prodark .rg-send:disabled{background:#1a2129!important;border:1px solid #2c3540;color:#94a3b8!important}
+.pos.th-prodark .pos-bar{background:linear-gradient(transparent,#0f1419 30%)}
+.pos .pos-top .tb-back{white-space:nowrap}
+.pos .pos-top .pos-sub{white-space:nowrap}
+.pos.th-prodark .pos-items .pos-tile.pc,.pos.th-prodark .pos-items.catc .pos-tile.pc{background:color-mix(in srgb,var(--pc) 38%,#141a21)!important;border-color:color-mix(in srgb,var(--pc) 60%,#141a21)!important;border-left:6px solid var(--pc)!important}
+.pos.th-prodark .pos-items .pos-tile.pc .tplus{background:rgba(0,0,0,.35);border-color:rgba(255,255,255,.18)}
 /* Κατηγορίες σε 2 σειρές με μεγάλα κουμπιά (υπερισχύει των θεμάτων) */
 .pos .rg-cats.two2{display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;grid-template-rows:repeat(2,auto);grid-auto-flow:row;gap:10px!important;padding:10px 12px!important}
 .pos .rg-cats.two2 button{min-height:78px!important;font-size:19px!important;padding:10px 8px!important;border-radius:16px!important;line-height:1.15;white-space:normal;word-break:break-word;display:flex;align-items:center;justify-content:center;text-align:center}
