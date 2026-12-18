@@ -3485,6 +3485,8 @@ const CSS = `
 .pos .rg-cats.two2 .rg-sbtn{grid-row:1/3!important;grid-column:-2/-1!important;min-width:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:20px;cursor:pointer}
 .pos .rg-cats.two2 .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 .pos .rg-srow{padding:0 12px 8px}.pos .rg-srow .rg-search{width:100%;box-sizing:border-box}
+.pos .rg-modes button:not(.rg-out):not(.rg-kds){min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:clamp(12px,1.15vw,17px)!important;padding-left:6px!important;padding-right:6px!important}
+.pos .rg-modes button i{flex:none}
 /* Τραπέζια (κινητό): νέα κεφαλίδα */
 .pos .fl-head{position:sticky;top:0;z-index:6;background:var(--bg);border-bottom:1px solid var(--line)}
 .pos .fl-head .fl-top{position:static;border-bottom:0;padding-bottom:6px}
