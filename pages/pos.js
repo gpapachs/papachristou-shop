@@ -479,7 +479,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
   const openBy = new Map(tableOpen.map((t) => [t.table_id, t]));
   const ar = f.areas.find((a) => a.id === area) || f.areas[0];
   const tables = f.tables.filter((t) => !ar || t.area_id === ar.id);
-  async function openPlain(t) { try { const j = await api("open", { table_id: t.id }); await askCovers(j, t.name); onOpen(j.ticket_id); } catch (e) { onErr(e); } }
+  async function openPlain(t) { try { const j = await api("open", { table_id: t.id }); if (!(await askCovers(j, t.name))) return; onOpen(j.ticket_id); } catch (e) { onErr(e); } }
   const open = (t) => RS.tryOpen(t, openPlain);
   async function takeaway() { try { const j = await api("counter", { kind: "counter" }); onOpen(j.ticket_id); } catch (e) { onErr(e); } }
   const scale = ar && ar.width ? boxW / ar.width : 1;
@@ -949,23 +949,27 @@ function CoversHost() {
   const [n, setN] = useState("");
   useEffect(() => { _coversAsk = (id, name) => new Promise((done) => { setN(""); setQ({ id, name, done }); }); return () => { _coversAsk = null; }; }, []);
   if (!q) return null;
-  const finish = async (k) => { const cur = q; setQ(null); if (k > 0) { try { await api("covers", { ticket_id: cur.id, n: k }); } catch (e) {} } cur.done(); };
+  const finish = async (k) => { const cur = q; setQ(null); if (k > 0) { try { await api("covers", { ticket_id: cur.id, n: k }); } catch (e) {} } cur.done(true); };
+  const cancel = () => { const cur = q; setQ(null); cur.done(false); }; // Άκυρο: δεν μπαίνει στο τραπέζι (το άδειο καλάθι δεν φαίνεται ως ανοιχτό)
   const max = Math.min(FEAT.covers_max || 20, 20);
   return (
-    <div className="pos-kpw">
-      <div className="rg-modal cv-modal">
+    <div className="pos-kpw" onClick={cancel}>
+      <div className="rg-modal cv-modal" onClick={(e) => e.stopPropagation()}>
         <h3>👥 Πόσα άτομα; <small>{q.name}</small></h3>
         <div className="cv-grid">{Array.from({ length: Math.min(12, max) }, (_, i) => i + 1).map((k) => <button key={k} onClick={() => finish(k)}>{k}</button>)}</div>
         <div className="cv-row">
           <input inputMode="numeric" placeholder="άλλο…" value={n} onChange={(e) => setN(e.target.value.replace(/\D/g, "").slice(0, 2))} />
           <button className="cv-ok" disabled={!Number(n)} onClick={() => finish(Number(n))}>OK</button>
-          <button className="cv-skip" onClick={() => finish(0)}>Χωρίς</button>
+        </div>
+        <div className="cv-foot">
+          <button className="cv-cancel" onClick={cancel}>✕ Άκυρο</button>
+          <button className="cv-skip" onClick={() => finish(0)}>Χωρίς άτομα</button>
         </div>
       </div>
     </div>
   );
 }
-const askCovers = async (j, name) => { if (j && j.fresh && FEAT.covers_ask && _coversAsk) await _coversAsk(j.ticket_id, name); };
+const askCovers = async (j, name) => { if (j && j.fresh && FEAT.covers_ask && _coversAsk) return (await _coversAsk(j.ticket_id, name)) !== false; return true; };
 
 // Χρώμα τραπεζιού (traffic): free | occ | depa (στάλθηκαν είδη χωρίς εκδομένο ΔΕΠΑ)
 const tcOn = () => FEAT.table_colors !== "classic";
@@ -2159,13 +2163,13 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         </div>
 
         {showTables && ar && fv === "map" ? (
-          <FloorMap area={ar} tables={f.tables.filter((t) => t.area_id === ar.id)} openBy={openBy} resBy={RS.resBy} onPick={(t) => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); await askCovers(j, t.name); pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })} />
+          <FloorMap area={ar} tables={f.tables.filter((t) => t.area_id === ar.id)} openBy={openBy} resBy={RS.resBy} onPick={(t) => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); if (!(await askCovers(j, t.name))) return; pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })} />
         ) : showTables ? (
           <div className="cf-grid">
             {f.tables.filter((t) => !ar || t.area_id === ar.id).map((t) => {
               const o = openBy.get(t.id);
               return (
-                <button key={t.id} className={"cf-t " + (tcOn() ? "tc tc-" + tcSt(o) : st(o)) + (!o && RS.resBy.get(t.id) ? " rsv" : "")} onClick={() => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); await askCovers(j, t.name); pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })}>
+                <button key={t.id} className={"cf-t " + (tcOn() ? "tc tc-" + tcSt(o) : st(o)) + (!o && RS.resBy.get(t.id) ? " rsv" : "")} onClick={() => RS.tryOpen(t, async (t) => { try { const j = await api("open", { table_id: t.id }); if (!(await askCovers(j, t.name))) return; pick(j.ticket_id, "tables"); } catch (e) { onErr(e); } })}>
                   <span className="n">{t.name}</span>{o && o.lock && <span className="tlock">🔒 {o.lock.name}{o.lock.mode === "pay" ? " · πληρώνει" : ""}</span>}
                   {o && tcOn() && tcSt(o) === "depa" && <span className="tdepa">⚠ ΔΕΠΑ σε εκκρεμότητα</span>}<span className="v">{o ? (o.drafts ? `${o.drafts} πρόχειρα` : o.due > 0 ? eur(o.due) : "εξοφλήθηκε") : t.seats + " θέσεις"}</span>
                   {!o && RS.resBy.get(t.id) && <span className="m rs-badge">📅 {RS.resBy.get(t.id).time} · {RS.resBy.get(t.id).name} ({RS.resBy.get(t.id).party})</span>}
@@ -3413,6 +3417,14 @@ const CSS = `
 .pos .pos-cats.one1::-webkit-scrollbar{display:none}
 .pos .pos-cats.one1 button{flex:none!important;min-height:34px!important;min-width:0!important;font-size:13.5px!important;font-weight:800;padding:6px 12px!important;border-radius:999px!important;display:inline-flex!important;flex-direction:row!important;align-items:center;gap:5px;white-space:nowrap}
 .pos.th-deep .pos-cats.one1 button::before{font-size:15px!important}
+.pos .cv-modal{width:min(460px,94vw);box-sizing:border-box;overflow:hidden}
+.pos .cv-modal .cv-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px}
+.pos .cv-modal .cv-grid button{min-width:0}
+.pos .cv-modal .cv-row{display:flex;gap:8px}.pos .cv-modal .cv-row input{flex:1;min-width:0}
+.pos .cv-foot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.pos .cv-foot button{min-height:48px;border-radius:12px;font-weight:900!important;font-size:15px;cursor:pointer}
+.pos .cv-foot .cv-cancel{background:#fee2e2;border:2px solid #ef4444;color:#b91c1c!important}
+.pos .cv-foot .cv-skip{background:var(--card);border:2px solid var(--line);color:inherit}
 .pos .pos-mh-row{display:flex;gap:6px;align-items:flex-start;padding:6px 8px 4px 0}
 .pos .pos-mh-row .pos-cats.one1{flex:1;min-width:0;padding:0 0 0 10px!important}
 .pos .pos-cats.one1.rows2,.pos .pos-cats.one1.rows3{display:grid!important;grid-auto-flow:column;grid-auto-columns:max-content;grid-template-rows:repeat(2,auto);overflow-x:auto}
