@@ -3536,6 +3536,8 @@ const CSS = `
 .pos.th-pro .pos-tile .in,.pos.th-pro .pos-items.catc .pos-tile .in,.pos.th-pro .pos-items .pos-tile.pc .in{padding-right:54px!important;box-sizing:border-box;overflow-wrap:anywhere}
 .pos.th-pro .pos-tile .tplus,.pos.th-pro .pos-items .pos-tile.pc .tplus,.pos.th-pro .pos-items.catc .pos-tile .tplus{font-size:0!important;line-height:0!important;color:transparent!important;position:absolute}
 .pos.th-pro .pos-tile .tplus::before,.pos.th-pro .pos-tile .tplus::after{content:""!important;position:absolute;left:50%;top:50%;width:22px;height:4px;margin:-2px 0 0 -11px;border-radius:2px;background:#fff}
+.pos.th-pro .pos-tile .badge,.pos.th-pro .pos-tile:not(.hasx) .badge{top:14px!important;right:60px!important;left:auto!important;min-width:30px!important;height:30px!important;padding:0 8px!important;border-radius:15px!important;font-size:16px!important;font-weight:900!important;line-height:30px!important;z-index:3;background:#dc2626!important;color:#fff!important;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.pos.th-pro .pos-tile:not(.hasx) .badge{right:10px!important}
 .pos.th-pro .pos-tile .tplus::after{transform:rotate(90deg)}.pos.th-pro .pos-tile .tplus.op::after{display:none}
 /* Επίσημο λευκό: τα είδη κρατούν το χρώμα από την καρτέλα τους */
 .pos.th-pro:not(.th-prodark) .pos-items .pos-tile.pc,.pos.th-pro:not(.th-prodark) .pos-items.catc .pos-tile.pc{background:var(--pc)!important;border-color:color-mix(in srgb,var(--pc) 65%,#000)!important;border-left:6px solid color-mix(in srgb,var(--pc) 55%,#000)!important}
