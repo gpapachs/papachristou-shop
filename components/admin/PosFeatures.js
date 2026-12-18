@@ -88,6 +88,20 @@ export default function PosFeatures({ d, api, load }) {
         </div>
       </Card>
 
+      <Card title="✂️ Τροποποιητές έξτρα" sub="Πατάς π.χ. «Χωρίς» και μετά το έξτρα → τυπώνεται «Χωρίς λεμόνι». Οι «χωρίς χρέωση» δεν χρεώνουν την τιμή του έξτρα.">
+        <div style={col}>
+          {sw("xmods_enabled", "Τροποποιητές στα έξτρα (ταμείο και κινητό)")}
+        </div>
+        <div style={grid}>
+          <label style={{ display: "grid", gap: 3, fontSize: 12.5 }}>Τροποποιητές (με κόμμα)
+            <input className="adm-in" value={(Array.isArray(F.xmods) ? F.xmods.join(", ") : F.xmods) || ""} onChange={(e) => set("xmods", e.target.value)} placeholder="Χωρίς, Λίγο, Πολύ, Στο πλάι" />
+          </label>
+          <label style={{ display: "grid", gap: 3, fontSize: 12.5 }}>Χωρίς χρέωση (με κόμμα)
+            <input className="adm-in" value={(Array.isArray(F.xmods_free) ? F.xmods_free.join(", ") : F.xmods_free) || ""} onChange={(e) => set("xmods_free", e.target.value)} placeholder="Χωρίς, Λίγο" />
+          </label>
+        </div>
+      </Card>
+
       <Card title="📱 Κατηγορίες στο κινητό" sub="Η αναζήτηση είναι κουμπί 🔍 και οι κατηγορίες παίρνουν όλο το πλάτος.">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {[[1, "1 σειρά"], [2, "2 σειρές"], [3, "3 σειρές"]].map(([k, l]) => <button key={k} className={"adm-btn sm" + (Number(F.m_cat_rows) === k ? "" : " ghost")} onClick={() => set("m_cat_rows", k)}>{l}</button>)}

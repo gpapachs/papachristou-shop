@@ -1,4 +1,4 @@
-import { features } from "../lib/posFeatures";
+import { features, xSplit, xName, xPrice } from "../lib/posFeatures";
 import Head from "next/head";
 import DayReport from "../components/DayReport";
 import { TableShape, DecorShape, FloorBase } from "../lib/floorDraw";
@@ -231,7 +231,8 @@ function catName(catalog, id) { const c = catalog && catalog.cats.find((x) => x.
 function hexHue(hex) { const m = /^#([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return null; const n = parseInt(m[1], 16); const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return 210; let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = Math.round(h * 60); return h < 0 ? h + 360 : h; }
 function catCol(catalog, id) { const c = catalog && catalog.cats.find((x) => x.id === id); return c && /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : null; }
 function catHue(catalog, id) { const cc = catCol(catalog, id); if (cc) return hexHue(cc); const i = catalog ? catalog.cats.findIndex((c) => c.id === id) : 0; return HUES[(i < 0 ? 0 : i) % HUES.length]; }
-const catSt = (catalog, id) => { const cc = catCol(catalog, id); return cc ? { "--h": catHue(catalog, id), "--cc": cc } : { "--h": catHue(catalog, id) }; };
+const lumOf = (hex) => { const m = /^#([0-9a-f]{6})$/i.exec(hex || ""); if (!m) return null; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; };
+const catSt = (catalog, id) => { const cc = catCol(catalog, id); if (!cc) return { "--h": catHue(catalog, id) }; const l = lumOf(cc); return { "--h": catHue(catalog, id), "--cc": cc, "--ctx": l > 0.62 ? "#111827" : "#ffffff" }; };
 const UI_DEFAULT = { layout: "tiles", size: "m", theme: "dark", prices: true, cols: 0, catColor: false };
 function useUi() {
   const key = MODE === "counter" ? "pos_ui_c3" : "pos_ui_m4";
@@ -703,27 +704,27 @@ function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before, ta
   const it = catalog && catalog.items.find((x) => x.id === line.item_id);
   const gs = it ? (it.extras || []).map((gid) => catalog.groups.find((g) => g.id === gid)).filter(Boolean) : [];
   const init = {};
-  for (const g of gs) init[g.id] = g.options.filter((o) => (line.extras || []).some((e) => e.group === g.name && e.name === o.name)).map((o) => o.id);
+  for (const g of gs) init[g.id] = g.options.map((o) => { const e = (line.extras || []).find((e) => e.group === g.name && (e.base || e.name) === o.name); return e ? (e.mod ? e.mod + "|" + o.id : o.id) : null; }).filter(Boolean);
   const [sel, setSel] = useState(init);
   const [price, setPrice] = useState(null); // null = αυτόματη
   const [why, setWhy] = useState(line.disc_reason || "");
   const [busy, setBusy] = useState(false);
   const canPrice = can(user, "price");
   const changedX = JSON.stringify(sel) !== JSON.stringify(init);
-  const auto = it ? prc(it) + gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, oid) => b + ((g.options.find((o) => o.id === oid) || {}).price_cents || 0), 0), 0) : line.price_cents;
+  const auto = it ? prc(it) + gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, v) => b + xCents(g, v), 0), 0) : line.price_cents;
   const shown = changedX ? auto : line.price_cents;
   const missing = gs.filter((g) => g.required && !(sel[g.id] || []).length);
   const pc = price == null ? null : Math.round(parseFloat(String(price).replace(",", ".")) * 100);
   const base = line.orig_cents != null ? line.orig_cents : (changedX ? auto : line.price_cents);
   const priceOk = price == null || (pc >= 0 && pc <= 100000 && (pc >= base || why.trim()));
   const setPct = (p) => setPrice(((Math.round(base * (100 - p) / 100)) / 100).toFixed(2).replace(".", ","));
-  const toggle = (g, o) => { const cur = sel[g.id] || []; setSel({ ...sel, [g.id]: cur.includes(o.id) ? cur.filter((x) => x !== o.id) : g.multi ? [...cur, o.id] : [o.id] }); };
+  const toggle = (g, o) => { setSel({ ...sel, [g.id]: xToggle(g, sel[g.id], o) }); };
   async function save() {
     setBusy(true);
     try {
       if (before) await before();
       const body = { ticket_id: id, line_id: line.id };
-      if (changedX) body.extras = Object.entries(sel).flatMap(([group, ids]) => ids.map((option) => ({ group, option })));
+      if (changedX) body.extras = xOut(sel);
       if (price != null) { body.price_cents = pc; body.reason = why; }
       if (!body.extras && body.price_cents == null) { onClose(); return; }
       onSaved(await api("draft", body));
@@ -740,11 +741,12 @@ function LineEdit({ id, line, catalog, user, onClose, onSaved, onErr, before, ta
           </button>
         )}
         {gs.length === 0 && <div className="tt-hint">Αυτό το είδος δεν έχει έξτρα.</div>}
+        {gs.length > 0 && <ModBar />}
         {gs.map((g, gi) => (
           <div key={g.id} className="xg xcol" style={{ marginBottom: 10, "--gh": XG_HUES[gi % XG_HUES.length] }}>
             <XgHead g={g} />
             <div className="pos-chips" style={{ flexWrap: "wrap", padding: 0 }}>
-              {g.options.map((o) => <button key={o.id} className={(sel[g.id] || []).includes(o.id) ? "on" : ""} onClick={() => toggle(g, o)}><span className="xon">{o.name}</span>{o.price_cents ? <span className="xp">+{eur(o.price_cents)}</span> : null}</button>)}
+              {g.options.map((o) => <button key={o.id} className={xHas(sel[g.id], o) ? "on" + (xSplit(xHas(sel[g.id], o)).mod ? " xm" : "") : ""} onClick={() => toggle(g, o)}><span className="xon">{xLabel(sel[g.id], o)}</span>{(xHas(sel[g.id], o) ? xCents(g, xHas(sel[g.id], o)) : o.price_cents) ? <span className="xp">+{eur(xHas(sel[g.id], o) ? xCents(g, xHas(sel[g.id], o)) : o.price_cents)}</span> : null}</button>)}
             </div>
           </div>
         ))}
@@ -990,6 +992,22 @@ const askCovers = async (j, name) => { if (j && j.fresh && FEAT.covers_ask && _c
 const tcOn = () => FEAT.table_colors !== "classic";
 const tcSt = (o) => (!o ? "free" : o.nf && (!o.nf_at || Date.now() - new Date(o.nf_at).getTime() >= (FEAT.depa_wait_sec ?? 8) * 1000) ? "depa" : "occ");
 const TC_SVG = { free: ["#dcfce7", "#16a34a", "#14532d"], occ: ["#fee2e2", "#dc2626", "#7f1d1d"], depa: ["#fef3c7", "#d97706", "#78350f"] };
+// ---- Τροποποιητές έξτρα: πατάς «Χωρίς» και μετά το έξτρα → «Χωρίς λεμόνι» ----
+let XMOD = null;
+const xHas = (cur, o) => (cur || []).find((v) => xSplit(v).id === o.id);
+const xToggle = (g, cur, o) => {
+  cur = cur || []; const key = XMOD ? XMOD + "|" + o.id : o.id; const ex = xHas(cur, o); XMOD = null;
+  if (ex) return ex === key ? cur.filter((v) => v !== ex) : cur.map((v) => (v === ex ? key : v));
+  return g.multi ? [...cur, key] : [key];
+};
+const xCents = (g, v) => { const { mod, id } = xSplit(v); const o = g.options.find((x) => x.id === id); return o ? xPrice(mod, o.price_cents, FEAT) : 0; };
+const xLabel = (cur, o) => { const v = xHas(cur, o); const m = v ? xSplit(v).mod : null; return m ? xName(m, o.name) : o.name; };
+const xOut = (sel) => Object.entries(sel).flatMap(([group, ids]) => ids.map((v) => { const { mod, id } = xSplit(v); return { group, option: id, ...(mod ? { mod } : {}) }; }));
+function ModBar() {
+  const [, f] = useState(0);
+  if (!FEAT.xmods_enabled || !(FEAT.xmods || []).length) return null;
+  return <div className="xmods"><span>Τροποποίηση:</span>{FEAT.xmods.map((m) => <button key={m} className={XMOD === m ? "on" : ""} onClick={() => { XMOD = XMOD === m ? null : m; f((x) => x + 1); }}>{m}</button>)}<i>{XMOD ? `πάτα έξτρα → «${XMOD} …»` : ""}</i></div>;
+}
 // Έξτρα: κάθε ομάδα με δικό της χρώμα, καθαρή κεφαλίδα (υποχρεωτικό / ένα / πολλά)
 const XG_HUES = [212, 150, 28, 280, 340, 190, 95];
 function XgHead({ g }) {
@@ -1323,7 +1341,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const addNow = (it, extras) => {
     try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
     const chosen = [];
-    for (const g of groupsOf(it)) for (const e of (extras || []).filter((x) => x.group === g.id)) { const o = g.options.find((x) => x.id === e.option); if (o) chosen.push({ group: g.name, name: o.name, price_cents: o.price_cents }); }
+    for (const g of groupsOf(it)) for (const e of (extras || []).filter((x) => x.group === g.id)) { const o = g.options.find((x) => x.id === e.option); const md = e.mod && (FEAT.xmods || []).includes(e.mod) ? e.mod : null; if (o) chosen.push({ group: g.name, name: xName(md, o.name), price_cents: xPrice(md, o.price_cents, FEAT), ...(md ? { mod: md, base: o.name } : {}) }); }
     const sig = JSON.stringify(chosen.map((e) => e.name));
     const key = it.id + "|" + sig;
     const pj = pend.current.get(key) || { item_id: it.id, extras: extras || [], qty: 0 };
@@ -1435,22 +1453,22 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
               if (!isOpen) return tile;
               const sel = openX.pick;
               const toggle = (g, o) => {
-                const cur = sel[g.id] || [];
-                const next = cur.includes(o.id) ? cur.filter((x) => x !== o.id) : g.multi ? [...cur, o.id] : [o.id];
+                const next = xToggle(g, sel[g.id], o);
                 setOpenX({ ...openX, pick: { ...sel, [g.id]: next } });
               };
               const missing = gs.filter((g) => g.required && !(sel[g.id] || []).length);
-              const extra = gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, oid) => b + ((g.options.find((o) => o.id === oid) || {}).price_cents || 0), 0), 0);
+              const extra = gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, v) => b + xCents(g, v), 0), 0);
               return [tile, xWrap(it.id, () => setOpenX(null), (
                 <div key={it.id + "-x"} className={"pos-xbox xs-" + (FEAT.extras_style || "chips")}>
                   <div className="xh"><b>{it.name}</b> · {it.soldout ? <span className="so-lbl">ΤΕΛΕΙΩΣΕ</span> : "έξτρα"}</div>
+                  {gs.length > 0 && <ModBar />}
                   {gs.map((g, gi) => (
                     <div key={g.id} className="xg xcol" style={{ "--gh": XG_HUES[gi % XG_HUES.length] }}>
                       <XgHead g={g} />
                       <div className="pos-chips">
                         {g.options.map((o) => (
-                          <button key={o.id} className={(sel[g.id] || []).includes(o.id) ? "on" : ""} onClick={() => toggle(g, o)}>
-                            <span className="xon">{o.name}</span>{o.price_cents ? <span className="xp">+{eur(o.price_cents)}</span> : null}
+                          <button key={o.id} className={xHas(sel[g.id], o) ? "on" + (xSplit(xHas(sel[g.id], o)).mod ? " xm" : "") : ""} onClick={() => toggle(g, o)}>
+                            <span className="xon">{xLabel(sel[g.id], o)}</span>{(xHas(sel[g.id], o) ? xCents(g, xHas(sel[g.id], o)) : o.price_cents) ? <span className="xp">+{eur(xHas(sel[g.id], o) ? xCents(g, xHas(sel[g.id], o)) : o.price_cents)}</span> : null}
                           </button>
                         ))}
                       </div>
@@ -1460,7 +1478,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                     <button className="pos-btn x-close" onClick={() => setOpenX(null)}>✕ Κλείσιμο</button>
                     <SoldToggle it={it} user={user} say={say} onErr={onErr} onChanged={async () => { setCatalog(await api("catalog", null, "GET")); }} />
                     {!it.soldout && <button className="pos-btn" disabled={busy || missing.length > 0} onClick={() => {
-                      const extras = Object.entries(sel).flatMap(([group, ids]) => ids.map((option) => ({ group, option })));
+                      const extras = xOut(sel);
                       addNow(it, extras); setOpenX({ id: it.id, pick: {} });
                     }}>{missing.length ? `Διάλεξε: ${missing.map((g) => g.name).join(", ")}` : `Προσθήκη · ${eur(prc(it) + extra)}`}</button>}
                   </div>
@@ -1615,21 +1633,21 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         const gs = (it.extras || []).map((gid) => catalog.groups.find((g) => g.id === gid)).filter(Boolean);
         const sel = sheet.pick;
         const toggle = (g, o) => {
-          const cur = sel[g.id] || [];
-          const next = cur.includes(o.id) ? cur.filter((x) => x !== o.id) : g.multi ? [...cur, o.id] : [o.id];
+          const next = xToggle(g, sel[g.id], o);
           setSheet({ ...sheet, pick: { ...sel, [g.id]: next } });
         };
         const missing = gs.filter((g) => g.required && !(sel[g.id] || []).length);
-        const extra = gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, oid) => b + ((g.options.find((o) => o.id === oid) || {}).price_cents || 0), 0), 0);
+        const extra = gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, v) => b + xCents(g, v), 0), 0);
         return (
           <Sheet title={it.name} onClose={() => setSheet(null)}>
+            {gs.length > 0 && <ModBar />}
             {gs.map((g, gi) => (
               <div key={g.id} className="xg xcol" style={{ marginBottom: 6, "--gh": XG_HUES[gi % XG_HUES.length] }}>
                 <XgHead g={g} />
                 <div className="pos-chips">
                   {g.options.map((o) => (
-                    <button key={o.id} className={(sel[g.id] || []).includes(o.id) ? "on" : ""} onClick={() => toggle(g, o)}>
-                      <span className="xon">{o.name}</span>{o.price_cents ? <span className="xp">+{eur(o.price_cents)}</span> : null}
+                    <button key={o.id} className={xHas(sel[g.id], o) ? "on" + (xSplit(xHas(sel[g.id], o)).mod ? " xm" : "") : ""} onClick={() => toggle(g, o)}>
+                      <span className="xon">{xLabel(sel[g.id], o)}</span>{(xHas(sel[g.id], o) ? xCents(g, xHas(sel[g.id], o)) : o.price_cents) ? <span className="xp">+{eur(xHas(sel[g.id], o) ? xCents(g, xHas(sel[g.id], o)) : o.price_cents)}</span> : null}
                     </button>
                   ))}
                 </div>
@@ -1637,7 +1655,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
             ))}
             <SoldToggle it={it} user={user} say={say} onErr={onErr} onChanged={async () => { setCatalog(await api("catalog", null, "GET")); setSheet(null); }} />
             {!it.soldout && <button className="pos-btn big" disabled={busy || missing.length > 0} onClick={() => {
-              const extras = Object.entries(sel).flatMap(([group, ids]) => ids.map((option) => ({ group, option })));
+              const extras = xOut(sel);
               setSheet(null); addNow(it, extras);
             }}>{missing.length ? `Διάλεξε: ${missing.map((g) => g.name).join(", ")}` : `Προσθήκη · ${eur(prc(it) + extra)}`}</button>}
           </Sheet>
@@ -1958,7 +1976,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   function addNow(it, extras) {
     try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
     const chosen = [];
-    for (const g of groupsOf(it)) for (const e of (extras || []).filter((x) => x.group === g.id)) { const o = g.options.find((x) => x.id === e.option); if (o) chosen.push({ group: g.name, name: o.name, price_cents: o.price_cents }); }
+    for (const g of groupsOf(it)) for (const e of (extras || []).filter((x) => x.group === g.id)) { const o = g.options.find((x) => x.id === e.option); const md = e.mod && (FEAT.xmods || []).includes(e.mod) ? e.mod : null; if (o) chosen.push({ group: g.name, name: xName(md, o.name), price_cents: xPrice(md, o.price_cents, FEAT), ...(md ? { mod: md, base: o.name } : {}) }); }
     const sig = JSON.stringify(chosen.map((e) => e.name));
     const key = it.id + "|" + sig;
     const pj = pend.current.get(key) || { item_id: it.id, extras: extras || [], qty: 0 };
@@ -2309,25 +2327,25 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 if (!isOpen) return tile;
                 const sel = openX.pick;
                 const toggle = (g, o) => {
-                  const c = sel[g.id] || [];
-                  const next = c.includes(o.id) ? c.filter((x) => x !== o.id) : g.multi ? [...c, o.id] : [o.id];
+                  const next = xToggle(g, sel[g.id], o);
                   setOpenX({ ...openX, pick: { ...sel, [g.id]: next } });
                 };
                 const missing = gs.filter((g) => g.required && !(sel[g.id] || []).length);
-                const extra = gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, oid) => b + ((g.options.find((o) => o.id === oid) || {}).price_cents || 0), 0), 0);
+                const extra = gs.reduce((a, g) => a + (sel[g.id] || []).reduce((b, v) => b + xCents(g, v), 0), 0);
                 return [tile, xWrap(it.id, () => setOpenX(null), (
                   <div key={it.id + "-x"} className={"pos-xbox xs-" + (FEAT.extras_style || "chips")}>
                     <div className="xh"><b>{it.name}</b> · {it.soldout ? <span className="so-lbl">ΤΕΛΕΙΩΣΕ</span> : "έξτρα"}</div>
+                    {gs.length > 0 && <ModBar />}
                     {gs.map((g, gi) => (
                       <div key={g.id} className="xg xcol" style={{ "--gh": XG_HUES[gi % XG_HUES.length] }}>
                         <XgHead g={g} />
-                        <div className="pos-chips">{g.options.map((o) => <button key={o.id} className={(sel[g.id] || []).includes(o.id) ? "on" : ""} onClick={() => toggle(g, o)}><span className="xon">{o.name}</span>{o.price_cents ? <span className="xp">+{eur(o.price_cents)}</span> : null}</button>)}</div>
+                        <div className="pos-chips">{g.options.map((o) => <button key={o.id} className={xHas(sel[g.id], o) ? "on" + (xSplit(xHas(sel[g.id], o)).mod ? " xm" : "") : ""} onClick={() => toggle(g, o)}><span className="xon">{xLabel(sel[g.id], o)}</span>{(xHas(sel[g.id], o) ? xCents(g, xHas(sel[g.id], o)) : o.price_cents) ? <span className="xp">+{eur(xHas(sel[g.id], o) ? xCents(g, xHas(sel[g.id], o)) : o.price_cents)}</span> : null}</button>)}</div>
                       </div>
                     ))}
                     <div className="xa">
                       <button className="pos-btn x-close" onClick={() => setOpenX(null)}>✕ Κλείσιμο</button>
                       <SoldToggle it={it} user={user} say={say} onErr={onErr} onChanged={async () => { setCatalog(await api("catalog", null, "GET")); setOpenX(null); }} />
-                      {!it.soldout && <button className="pos-btn" disabled={missing.length > 0} onClick={() => { const extras = Object.entries(sel).flatMap(([group, ids]) => ids.map((option) => ({ group, option }))); addNow(it, extras); setOpenX(null); }}>
+                      {!it.soldout && <button className="pos-btn" disabled={missing.length > 0} onClick={() => { const extras = xOut(sel); addNow(it, extras); setOpenX(null); }}>
                         {missing.length ? `Διάλεξε: ${missing.map((g) => g.name).join(", ")}` : `Προσθήκη · ${eur(prc(it) + extra)}`}
                       </button>}
                     </div>
@@ -3499,6 +3517,19 @@ const CSS = `
 .pos .pos-step button:first-child:not(.qn):active,.pos .pos-step button:last-child:not(.qn):active{transform:scale(.93)}
 .pos .pos-step .qn{min-width:40px;font-size:19px!important;font-weight:900!important}
 .pos .rg-l{grid-template-columns:minmax(0,1fr) auto 70px 32px}
+
+/* τροποποιητές έξτρα */
+.pos .xmods{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border-radius:12px;background:color-mix(in srgb,#f59e0b 12%,var(--card));border:1.5px dashed #f59e0b}
+.pos .xmods span{font-weight:800;font-size:13px;opacity:.8}
+.pos .xmods button{border:2px solid #f59e0b;background:var(--card);color:var(--txt);border-radius:999px;padding:7px 14px;font-weight:900;font-size:14px;cursor:pointer}
+.pos .xmods button.on{background:#f59e0b;color:#111!important}
+.pos .xmods i{font-style:normal;font-size:12.5px;font-weight:700;color:#b45309}
+.pos .xg.xcol .pos-chips button.on.xm{background:#b45309!important;border-color:#92400e!important;color:#fff!important}
+
+/* αυτόματο χρώμα γραμμάτων: σκούρο φόντο → ανοιχτά γράμματα (και αντίστροφα) */
+.pos.th-pro:not(.th-prodark) .pos-items .pos-tile.pc .in,.pos.th-pro:not(.th-prodark) .pos-items .pos-tile.pc .ip,.pos.th-pro:not(.th-prodark) .pos-items.catc .pos-tile.pc .in,.pos.th-pro:not(.th-prodark) .pos-items.catc .pos-tile.pc .ip{color:var(--tx,#111827)!important}
+.pos .pos-cats button.on,.pos .rg-cats button.on{color:var(--ctx,#fff)!important}
+.pos .pos-cats button.on::before,.pos .rg-cats button.on::before{background:var(--ctx,#fff)!important}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
