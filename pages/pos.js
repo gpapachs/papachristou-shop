@@ -196,6 +196,7 @@ const THEMES = [
   ["black", "Μαύρο παστέλ", "#000000", "#F0997B"],
   ["cards", "Κάρτες", "#eef1f6", "#f28c18"],
   ["pro", "Επίσημο", "#e9ecef", "#1f2937"],
+  ["prodark", "Επίσημο σκούρο", "#0f1419", "#e5e7eb"],
   ["deep", "Μπλε Pro", "#0a1020", "#4c7cf3"],
 ];
 // εικονίδιο κατηγορίας από το όνομα (για τα θέματα με μεγάλα κουμπιά κατηγοριών)
@@ -374,7 +375,7 @@ function Pos() {
   const doExit = () => { exitRef.current = true; setExitAsk(false); try { history.go(-2); } catch {} setTimeout(() => { try { window.close(); } catch {} }, 400); };
 
   return (
-    <div lang="el" className={"pos th-" + ui.theme + (ui.theme === "pro" ? " th-cards" : "") + (LIGHT[ui.theme] ? " light" : "")}>
+    <div lang="el" className={(() => { const th = FEAT.force_theme || ui.theme; return "pos th-" + th + (th === "pro" ? " th-cards" : th === "prodark" ? " th-pro th-cards" : "") + (LIGHT[th] ? " light" : ""); })()}>
       <Head>
         <title>{MODE === "counter" ? "Ταμείο — Παπαχρήστου" : "POS — Παπαχρήστου"}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
@@ -1378,7 +1379,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                 <div className="pos-chips"><span className="lbl">Μέγεθος</span>
                   {[["s", "Μικρό"], ["m", "Μεσαίο"], ["l", "Μεγάλο"]].map(([k, l]) => <button key={k} className={ui.size === k ? "on" : ""} onClick={() => setUi({ size: k })}>{l}</button>)}</div>
                 <div className="pos-chips"><span className="lbl">Θέμα</span>
-                  {THEMES.map(([k, l, bg, ac]) => <button key={k} className={"sw" + (ui.theme === k ? " on" : "")} onClick={() => setUi({ theme: k })}><i style={{ background: bg, borderColor: ac }}><b style={{ background: ac }} /></i>{l}</button>)}</div>
+                  {FEAT.force_theme ? <span className="lbl" style={{ opacity: .7 }}>ορίζεται από το διαχειριστικό</span> : null}
+                  {!FEAT.force_theme && THEMES.map(([k, l, bg, ac]) => <button key={k} className={"sw" + (ui.theme === k ? " on" : "")} onClick={() => setUi({ theme: k })}><i style={{ background: bg, borderColor: ac }}><b style={{ background: ac }} /></i>{l}</button>)}</div>
                 <div className="pos-chips"><span className="lbl">Επιλογές</span>
                   <button className={ui.catColor ? "on" : ""} onClick={() => setUi({ catColor: !ui.catColor })}>Χρώμα ανά κατηγορία</button>
                   <button className={ui.prices ? "on" : ""} onClick={() => setUi({ prices: !ui.prices })}>Τιμές</button></div>
@@ -2417,9 +2419,9 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             <div className="rg-themes">
               {[5, 6, 7, 8].map((n) => <button key={n} className={(ui.cols || 7) === n ? "on" : ""} onClick={() => setUi({ cols: n })}>{n} στήλες</button>)}
             </div>
-            <div className="mh">Θέμα εμφάνισης · αυτό το ταμείο</div>
+            <div className="mh">Θέμα εμφάνισης · αυτό το ταμείο{FEAT.force_theme ? " (ορίζεται από το διαχειριστικό)" : ""}</div>
             <div className="rg-themes">
-              {THEMES.map(([k, l, bg, ac]) => (
+              {!FEAT.force_theme && THEMES.map(([k, l, bg, ac]) => (
                 <button key={k} className={ui.theme === k ? "on" : ""} onClick={() => setUi({ theme: k })}>
                   <i style={{ background: bg }}><b style={{ background: ac }} /></i>{l}
                 </button>
@@ -3407,6 +3409,25 @@ const CSS = `
 .pos.th-pro .pos-tile .badge{background:#1f2937;border-radius:4px}
 .pos.th-pro .pos-tile .tmain:active,.pos.th-pro .pos-tile:active{background:#f1f3f5}
 .pos.th-pro .pos-tile.open{border-color:#334155!important;box-shadow:0 0 0 2px rgba(51,65,85,.25)}
+/* ===== Επίσημο σκούρο (th-pro + th-cards χωρίς light) ===== */
+.pos.th-pro.th-prodark{--bg:#0f1419;--card:#1a2129;--line:#2c3540;--txt:#e5e7eb;--mute:#94a3b8;--acc:#e5e7eb;--x:#94a3b8;--sheet:#161c23;--press:#222b35;color:var(--txt);background:var(--bg)}
+.pos.th-prodark .pos-cats button,.pos.th-prodark .rg-cats button{background:#1a2129!important;border-color:#2c3540!important;color:#e5e7eb!important}
+.pos.th-prodark .pos-cats button.on,.pos.th-prodark .rg-cats button.on{background:#e5e7eb!important;border-color:#e5e7eb!important;color:#0f1419!important}
+.pos.th-prodark .pos-cats button.on::before,.pos.th-prodark .rg-cats button.on::before{background:#475569}
+.pos.th-prodark .pos-tile,.pos.th-prodark .pos-items.catc .pos-tile,.pos.th-prodark .pos-items .pos-tile.pc{background:#1a2129!important;border-color:#2c3540!important;box-shadow:none}
+.pos.th-prodark .pos-items.catc .pos-tile{background:hsl(var(--h,210) 22% 17%)!important}
+.pos.th-prodark .pos-tile .in,.pos.th-prodark .pos-items.catc .pos-tile .in,.pos.th-prodark .pos-items .pos-tile.pc .in,.pos.th-prodark .pos-tile .ip,.pos.th-prodark .pos-items.catc .pos-tile .ip,.pos.th-prodark .pos-items .pos-tile.pc .ip{color:#f1f5f9!important}
+.pos.th-prodark .pos-tile.pc{--tx:#f1f5f9!important}
+.pos.th-prodark .pos-tile .tplus,.pos.th-prodark .pos-items .pos-tile.pc .tplus{background:#2c3540;border-color:#3b4652;color:#e5e7eb!important}
+.pos.th-prodark .pos-tile:has(.badge){border-color:#e5e7eb!important}
+.pos.th-prodark .pos-tile .badge{background:#e5e7eb;color:#0f1419}
+.pos.th-prodark .pos-tile .tmain:active,.pos.th-prodark .pos-tile:active{background:#222b35}
+.pos.th-prodark .pos-tile.open{border-color:#94a3b8!important;box-shadow:0 0 0 2px rgba(148,163,184,.3)}
+.pos.th-prodark .pos-xbox .xa .pos-btn:not(.x-close),.pos.th-prodark .pos-btn.pay,.pos.th-prodark .pos-btn.big:not(.ghost):not(.x-cancel){background:#e5e7eb;color:#0f1419!important}
+.pos.th-prodark .tl{color:#94a3b8}
+.pos.th-prodark input,.pos.th-prodark select,.pos.th-prodark textarea{background:#161c23;color:#e5e7eb;border-color:#2c3540}
+.pos.th-prodark .rg-modal,.pos.th-prodark .pos-sheet{background:var(--sheet);color:var(--txt)}
+.pos.th-prodark .pos-top .pos-top-tools button.on{background:#13254a;border-color:#3b82f6}
 /* Κατηγορίες σε 2 σειρές με μεγάλα κουμπιά (υπερισχύει των θεμάτων) */
 .pos .rg-cats.two2{display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;grid-template-rows:repeat(2,auto);grid-auto-flow:row;gap:10px!important;padding:10px 12px!important}
 .pos .rg-cats.two2 button{min-height:78px!important;font-size:19px!important;padding:10px 8px!important;border-radius:16px!important;line-height:1.15;white-space:normal;word-break:break-word;display:flex;align-items:center;justify-content:center;text-align:center}
