@@ -195,8 +195,8 @@ const THEMES = [
   ["taverna", "Ψητοπωλείο", "#f6f2ea", "#b5502a"],
   ["black", "Μαύρο παστέλ", "#000000", "#F0997B"],
   ["cards", "Κάρτες", "#eef1f6", "#f28c18"],
-  ["pro", "Επίσημο", "#e9ecef", "#1f2937"],
-  ["prodark", "Επίσημο σκούρο", "#0f1419", "#e5e7eb"],
+  ["pro", "Επίσημο λευκό", "#e9ecef", "#1f2937"],
+  ["prodark", "Επίσημο σκούρο", "#0f1419", "#3b82f6"],
   ["deep", "Μπλε Pro", "#0a1020", "#4c7cf3"],
 ];
 // εικονίδιο κατηγορίας από το όνομα (για τα θέματα με μεγάλα κουμπιά κατηγοριών)
@@ -205,6 +205,10 @@ const CAT_IC = [[/ΚΑΦΕ|COFFEE|ESPRESSO/, "☕"], [/ΑΝΑΨΥΚ|SOFT|ΑΝΑ�
   [/ΚΟΤΟΠ|ΚΟΤΟ|CHICKEN/, "🍗"], [/ΨΗΤ|ΚΡΕΑΤ|ΣΧΑΡ|ΜΠΡΙΖ|ΠΑΪΔ|ΠΑΙΔ|ΚΟΝΤΟΣΟΥΒΛ/, "🍖"], [/ΟΡΕΚΤ|ΜΕΖ|ΣΥΝΟΔ|ΑΛΟΙΦ|ΣΑΛΤΣ|ΝΤΙΠ/, "🥟"], [/ΤΥΡ|ΣΑΓΑΝ/, "🧀"],
   [/ΨΑΡ|ΘΑΛΑΣ/, "🐟"], [/ΜΑΓΕΙΡ|ΦΑΓΗΤ|ΠΙΑΤ/, "🍲"], [/ΖΥΜΑΡ|ΠΑΣΤ|ΜΑΚΑΡ/, "🍝"], [/ΠΙΤΣ|PIZZA/, "🍕"], [/ΨΩΜ|ΑΡΤΟ/, "🍞"], [/ΠΑΙΔ|KIDS/, "🧒"], [/ΠΡΟΣΦ|ΜΕΝΟΥ|COMBO/, "⭐"], [/ΧΥΜ|ΡΟΦΗΜ/, "🧃"], [/ΤΣΑ/, "🍵"]];
 const catIcon = (n) => { const u = upEl(n); const m = CAT_IC.find(([re]) => re.test(u)); return m ? m[1] : "🍽"; };
+// Θέμα από το διαχειριστικό: "" = ελεύθερο · "proany" = Επίσημο σκούρο/λευκό ανά συσκευή · αλλιώς σταθερό
+const PRO2 = ["prodark", "pro"];
+const effTheme = (ui) => { const f = FEAT.force_theme; if (!f) return ui.theme; if (f === "proany") return ui.proPick && PRO2.includes(ui.theme) ? ui.theme : "prodark"; return f; };
+const themeList = () => { const f = FEAT.force_theme; if (!f) return THEMES; if (f === "proany") return THEMES.filter((t) => PRO2.includes(t[0])); return []; };
 const LIGHT = { cream: 1, light: 1, black: 1, taverna: 1, cards: 1, pro: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
 const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
 // κεφαλαία χωρίς τόνους (τα διαλυτικά μένουν), για το θέμα «Κάρτες»
@@ -375,7 +379,7 @@ function Pos() {
   const doExit = () => { exitRef.current = true; setExitAsk(false); try { history.go(-2); } catch {} setTimeout(() => { try { window.close(); } catch {} }, 400); };
 
   return (
-    <div lang="el" className={(() => { const th = FEAT.force_theme || ui.theme; return "pos th-" + th + (th === "pro" ? " th-cards" : th === "prodark" ? " th-pro th-cards" : "") + (LIGHT[th] ? " light" : ""); })()}>
+    <div lang="el" className={(() => { const th = effTheme(ui); return "pos th-" + th + (th === "pro" ? " th-cards" : th === "prodark" ? " th-pro th-cards" : "") + (LIGHT[th] ? " light" : ""); })()}>
       <Head>
         <title>{MODE === "counter" ? "Ταμείο — Παπαχρήστου" : "POS — Παπαχρήστου"}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
@@ -1389,8 +1393,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
                 <div className="pos-chips"><span className="lbl">Μέγεθος</span>
                   {[["s", "Μικρό"], ["m", "Μεσαίο"], ["l", "Μεγάλο"]].map(([k, l]) => <button key={k} className={ui.size === k ? "on" : ""} onClick={() => setUi({ size: k })}>{l}</button>)}</div>
                 <div className="pos-chips"><span className="lbl">Θέμα</span>
-                  {FEAT.force_theme ? <span className="lbl" style={{ opacity: .7 }}>ορίζεται από το διαχειριστικό</span> : null}
-                  {!FEAT.force_theme && THEMES.map(([k, l, bg, ac]) => <button key={k} className={"sw" + (ui.theme === k ? " on" : "")} onClick={() => setUi({ theme: k })}><i style={{ background: bg, borderColor: ac }}><b style={{ background: ac }} /></i>{l}</button>)}</div>
+                  {!themeList().length ? <span className="lbl" style={{ opacity: .7 }}>ορίζεται από το διαχειριστικό</span> : null}
+                  {themeList().map(([k, l, bg, ac]) => <button key={k} className={"sw" + (effTheme(ui) === k ? " on" : "")} onClick={() => setUi({ theme: k, proPick: 1 })}><i style={{ background: bg, borderColor: ac }}><b style={{ background: ac }} /></i>{l}</button>)}</div>
                 <div className="pos-chips"><span className="lbl">Επιλογές</span>
                   <button className={ui.catColor ? "on" : ""} onClick={() => setUi({ catColor: !ui.catColor })}>Χρώμα ανά κατηγορία</button>
                   <button className={ui.prices ? "on" : ""} onClick={() => setUi({ prices: !ui.prices })}>Τιμές</button></div>
@@ -2429,10 +2433,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             <div className="rg-themes">
               {[5, 6, 7, 8].map((n) => <button key={n} className={(ui.cols || 7) === n ? "on" : ""} onClick={() => setUi({ cols: n })}>{n} στήλες</button>)}
             </div>
-            <div className="mh">Θέμα εμφάνισης · αυτό το ταμείο{FEAT.force_theme ? " (ορίζεται από το διαχειριστικό)" : ""}</div>
+            <div className="mh">Θέμα εμφάνισης · αυτό το ταμείο{!themeList().length ? " (ορίζεται από το διαχειριστικό)" : ""}</div>
             <div className="rg-themes">
-              {!FEAT.force_theme && THEMES.map(([k, l, bg, ac]) => (
-                <button key={k} className={ui.theme === k ? "on" : ""} onClick={() => setUi({ theme: k })}>
+              {themeList().map(([k, l, bg, ac]) => (
+                <button key={k} className={effTheme(ui) === k ? "on" : ""} onClick={() => setUi({ theme: k, proPick: 1 })}>
                   <i style={{ background: bg }}><b style={{ background: ac }} /></i>{l}
                 </button>
               ))}
