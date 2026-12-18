@@ -227,7 +227,7 @@ export default function PosSettings({ itemsView }) {
           </div>
         )}
       </Card>
-      <Card title="POS · ασύρματη παραγγελιοληψία" sub="Οθόνη σερβιτόρου: pos.psitopoleiopapachristou.gr — σύνδεση με τους χρήστες των Κρατήσεων.">
+      <Card title="POS · ασύρματη παραγγελιοληψία" sub="Κινητό: mobile.psitopoleiopapachristou.gr · Ταμείο: tameio.psitopoleiopapachristou.gr · Διαχειριστικό POS: pos.psitopoleiopapachristou.gr — σύνδεση με τους χρήστες των Κρατήσεων.">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: 14 }}>
           <span>Πάροχος παραστατικών: <b>{fiscal === "viva" ? "Viva Fiscal" : "Wrapp"}</b> {fiscal === "viva" ? null : d.wrapp.staging ? <span style={{ color: "#b45309" }}>· ΔΟΚΙΜΑΣΤΙΚΟ περιβάλλον (staging)</span> : <span style={{ color: "#15803d" }}>· πραγματικός λογαριασμός</span>}</span>
           {fiscal === "viva" && (

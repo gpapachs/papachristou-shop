@@ -47,8 +47,10 @@ module.exports = {
       beforeFiles: [
         // admin.psitopoleiopapachristou.gr → διαχειριστικό ως ξεχωριστή εφαρμογή (δικό του origin, δεν μπερδεύεται με την εφαρμογή πελατών)
         { source: "/", has: [{ type: "host", value: "admin.psitopoleiopapachristou.gr" }], destination: "/admin" },
-        // pos.psitopoleiopapachristou.gr → οθόνη σερβιτόρου (ξεχωριστή εφαρμογή)
-        { source: "/", has: [{ type: "host", value: "pos.psitopoleiopapachristou.gr" }], destination: "/pos" },
+        // POS σε 3 subdomains: mobile = σερβιτόροι, tameio = ταμείο, pos = διαχειριστικό POS μόνο
+        { source: "/", has: [{ type: "host", value: "mobile.psitopoleiopapachristou.gr" }], destination: "/pos" },
+        { source: "/", has: [{ type: "host", value: "tameio.psitopoleiopapachristou.gr" }], destination: "/tameio" },
+        { source: "/", has: [{ type: "host", value: "pos.psitopoleiopapachristou.gr" }], destination: "/admin" },
         // order.psitopoleiopapachristou.gr → online παραγγελίες πελατών (κατάλογος + καλάθι)
         { source: "/", has: [{ type: "host", value: "order.psitopoleiopapachristou.gr" }], destination: "/paraggelia" },
         // online.psitopoleiopapachristou.gr → εφαρμογή «Online παραγγελίες» (οθόνη παραγγελιών + διαθεσιμότητα)
@@ -63,6 +65,9 @@ module.exports = {
       // το διαχειριστικό ζει πλέον στο δικό του subdomain (εγκαθίσταται ως ξεχωριστή εφαρμογή)
       { source: "/admin", has: [{ type: "host", value: "psitopoleiopapachristou.gr" }], destination: "https://admin.psitopoleiopapachristou.gr/", permanent: false },
       ...APP_LINKS.map(([source, destination]) => ({ source, destination, permanent: false })),
+      // παλιές διευθύνσεις του pos.* → τα νέα subdomains
+      { source: "/pos", has: [{ type: "host", value: "pos.psitopoleiopapachristou.gr" }], destination: "https://mobile.psitopoleiopapachristou.gr/", permanent: false },
+      { source: "/tameio", has: [{ type: "host", value: "pos.psitopoleiopapachristou.gr" }], destination: "https://tameio.psitopoleiopapachristou.gr/", permanent: false },
     ];
   },
   env: {

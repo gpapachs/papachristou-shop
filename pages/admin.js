@@ -96,6 +96,8 @@ const TABS = [
   ["backup", "Αντίγραφα ασφαλείας", "apps", "Αυτόματο νυχτερινό αντίγραφο όλης της βάσης και λήψη στον υπολογιστή.", "tools"],
   ["apps", "Εφαρμογές", "apps", "Εφαρμογή στο κινητό, ειδοποιήσεις και οι υπόλοιπες εφαρμογές του καταστήματος.", "tools"],
 ];
+// pos.psitopoleiopapachristou.gr: μόνο το διαχειριστικό του POS
+const POS_TABS = ["pos", "menu", "day", "log", "users"];
 const SECTIONS = [["main", "Καθημερινή λειτουργία"], ["shop", "Διαχείριση καταστήματος"], ["rep", "Αναφορές"], ["tools", "Εργαλεία"]];
 
 export default function Admin() {
@@ -130,6 +132,9 @@ export default function Admin() {
     const h = (location.hash || "").slice(1);
     if (TABS.some((t) => t[0] === h)) setTab(h);
   }, []);
+  const [posOnly, setPosOnly] = useState(false);
+  useEffect(() => { if (/^pos\./.test(location.hostname)) { setPosOnly(true); const h = (location.hash || "").slice(1); if (!POS_TABS.includes(h)) setTab("pos"); } }, []);
+  const TABS_V = posOnly ? TABS.filter((t) => POS_TABS.includes(t[0])) : TABS;
   const go = (k) => { setTab(k); try { history.replaceState(null, "", "#" + k); } catch {} window.scrollTo({ top: 0 }); };
 
   useEffect(() => {
@@ -480,7 +485,7 @@ export default function Admin() {
           </div>
         </div>
 
-        <div className="adm-scard">
+        {!posOnly && <div className="adm-scard">
           <div className="adm-scard-h">
             <span>ONLINE ΠΑΡΑΓΓΕΛΙΕΣ</span>
             <span className={"adm-dotchip " + ordState.tone}>● {ordState.short}</span>
@@ -488,13 +493,13 @@ export default function Admin() {
           <b>{newOrders > 0 ? `${newOrders} ${newOrders === 1 ? "νέα παραγγελία" : "νέες παραγγελίες"}` : "Καμία νέα παραγγελία"}</b>
           <small><Icon name="clock" size={13} /> {ordState.long}</small>
           <button className="adm-btn" onClick={() => { setOrdTab("board"); go("orders"); }}><Icon name="cart" size={15} /> Οθόνη παραγγελιών</button>
-        </div>
+        </div>}
 
         <nav className="adm-nav">
-          {SECTIONS.map(([sk, sl]) => (
+          {SECTIONS.filter(([sk]) => TABS_V.some((t) => t[4] === sk)).map(([sk, sl]) => (
             <div key={sk} className="adm-navsec">
               <div className="adm-navh">{sl}</div>
-              {TABS.filter((t) => t[4] === sk).map(([k, label, icon]) => (
+              {TABS_V.filter((t) => t[4] === sk).map(([k, label, icon]) => (
                 <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
                   <Icon name={icon} />{label}
                   {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
@@ -503,12 +508,17 @@ export default function Admin() {
               ))}
             </div>
           ))}
-          <div className="adm-navsec">
+          {posOnly ? <div className="adm-navsec">
+            <div className="adm-navh">Εφαρμογές POS</div>
+            <a href="https://mobile.psitopoleiopapachristou.gr/" target="_blank" rel="noreferrer"><Icon name="apps" />Κινητό σερβιτόρου<Icon name="ext" size={13} style={{ marginLeft: "auto", opacity: 0.5 }} /></a>
+            <a href="https://tameio.psitopoleiopapachristou.gr/" target="_blank" rel="noreferrer"><Icon name="receipt" />Ταμείο<Icon name="ext" size={13} style={{ marginLeft: "auto", opacity: 0.5 }} /></a>
+            <a href="https://admin.psitopoleiopapachristou.gr/" target="_blank" rel="noreferrer"><Icon name="home" />Πλήρες διαχειριστικό<Icon name="ext" size={13} style={{ marginLeft: "auto", opacity: 0.5 }} /></a>
+          </div> : <div className="adm-navsec">
             <div className="adm-navh">Δημόσιες σελίδες</div>
             <a href="/" target="_blank" rel="noreferrer"><Icon name="globe" />Ιστοσελίδα<Icon name="ext" size={13} style={{ marginLeft: "auto", opacity: 0.5 }} /></a>
             <a href="/menu" target="_blank" rel="noreferrer"><Icon name="qr" />Κατάλογος (QR)<Icon name="ext" size={13} style={{ marginLeft: "auto", opacity: 0.5 }} /></a>
             <a href="/paraggelia" target="_blank" rel="noreferrer"><Icon name="bag" />Παραγγελιοληψία<Icon name="ext" size={13} style={{ marginLeft: "auto", opacity: 0.5 }} /></a>
-          </div>
+          </div>}
         </nav>
 
         <div className="adm-side-foot">
@@ -518,7 +528,7 @@ export default function Admin() {
       </aside>
 
       <nav className="adm-mbar">
-        {TABS.map(([k, label, icon]) => (
+        {TABS_V.map(([k, label, icon]) => (
           <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
             <Icon name={icon} />{label.split(" ")[0]}
             {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
