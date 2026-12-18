@@ -3481,6 +3481,19 @@ const CSS = `
 .pos .rg-cats.two2 .rg-sbtn{grid-row:1/3!important;grid-column:-2/-1!important;min-width:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:20px;cursor:pointer}
 .pos .rg-cats.two2 .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
 .pos .rg-srow{padding:0 12px 8px}.pos .rg-srow .rg-search{width:100%;box-sizing:border-box}
+/* Επίσημο σκούρο: «ΜΟΝΟ ΑΠΟΔΕΙΞΗ» και πληκτρολόγιο οθόνης */
+.pos.th-prodark .pos-btn.pl-print{background:#475569!important;border:1px solid #64748b!important;color:#fff!important}
+.pos.th-prodark .osk{background:#161c23;box-shadow:0 -10px 40px rgba(0,0,0,.6);border:1px solid #2c3540}
+.pos.th-prodark .osk-k{background:hsl(var(--h,40) 22% 22%)!important;color:hsl(var(--h,40) 75% 88%)!important;box-shadow:0 3px 0 hsl(var(--h,40) 25% 12%)!important}
+.pos.th-prodark .osk-k.sh,.pos.th-prodark .osk-k.ac{background:#3d2a08!important;color:#FAC775!important}
+.pos.th-prodark .osk-k.sh.on,.pos.th-prodark .osk-k.ac.on{background:#EF9F27!important;color:#111!important}
+.pos.th-prodark .osk-k.bs{background:#4a1d12!important;color:#fbb7a0!important}
+.pos.th-prodark .osk-k.fn{background:#26234a!important;color:#c7c2ff!important}
+.pos.th-prodark .osk-k.space{background:#2c3540!important;color:#cbd5e1!important}
+.pos.th-prodark .osk-k.ok{background:#1D9E75!important;color:#fff!important}
+/* «＋» στα είδη: μεγαλύτερο, στρογγυλό, με το χρώμα του είδους/κατηγορίας */
+.pos.th-pro .pos-tile .tplus,.pos.th-pro .pos-items .pos-tile.pc .tplus,.pos.th-pro .pos-items.catc .pos-tile .tplus{width:36px!important;height:36px!important;border-radius:50%!important;border:2px solid rgba(255,255,255,.85)!important;background:var(--pc,var(--cc,hsl(var(--h,210) 60% 48%)))!important;color:#fff!important;font-size:24px!important;font-weight:900!important;line-height:32px!important;display:flex;align-items:center;justify-content:center;padding:0!important;box-shadow:0 2px 6px rgba(0,0,0,.25);top:6px;right:6px}
+.pos.th-pro .pos-tile .in{padding-right:40px}
 /* Κινητό: κατηγορίες σε μία σειρά, μικρά κουμπιά (οριζόντιο σύρσιμο) */
 .pos .pos-cats.one1{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto;gap:6px!important;padding:6px 10px!important;scrollbar-width:none}
 .pos .pos-cats.one1::-webkit-scrollbar{display:none}
