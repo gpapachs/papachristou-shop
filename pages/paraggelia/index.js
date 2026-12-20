@@ -19,8 +19,8 @@ export async function getServerSideProps({ req, query }) {
   site.ordersOn = !!cfg.enabled;
   // Χωρίς τις μεγάλες φωτογραφίες κατηγοριών: η σελίδα φορτώνει πιο γρήγορα
   const data = {
-    categories: menu.categories.map(({ photos, ...c }) => c),
-    products: menu.products.filter((p) => p.only !== "table" && !p.posOnly).map((p) => ({ id: p.id, categoryId: p.categoryId, name: p.name, nameEn: p.nameEn || "", note: p.note || "", noteEn: p.noteEn || "", available: !!p.available && !p.orderOff, priceDeliveryCents: p.priceDeliveryCents || 0, priceHomeCents: p.priceHomeCents || 0, image: p.image || null })),
+    categories: menu.categories.filter((c) => !c.off).map(({ photos, ...c }) => c),
+    products: menu.products.filter((p) => p.only !== "table" && !p.posOnly && !(menu.categories.find((c) => c.id === p.categoryId) || {}).off).map((p) => ({ id: p.id, categoryId: p.categoryId, name: p.name, nameEn: p.nameEn || "", note: p.note || "", noteEn: p.noteEn || "", available: !!p.available && !p.orderOff, priceDeliveryCents: p.priceDeliveryCents || 0, priceHomeCents: p.priceHomeCents || 0, image: p.image || null })),
   };
   return { props: { data, lang, site, payFail: query.pay === "fail" } };
 }

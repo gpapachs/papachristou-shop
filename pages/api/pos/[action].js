@@ -64,6 +64,9 @@ export default async function handler(req, res) {
       case "me": { let F = null; try { const { loadFeatures } = await import("../../../lib/posFeaturesServer"); F = await loadFeatures(); } catch {} return res.json({ user: who, F }); }
       case "catalog": return res.json(await POS.catalogFast());
       case "soldout": return res.json(await POS.setSoldOut(String(b.item_id), !!b.on, who));
+      case "cat-admin": return res.json(await POS.catAdmin());
+      case "cat-edit": return res.json(await POS.catEdit(String(b.cat_id), b, who));
+      case "item-active": return res.json(await POS.itemActive(String(b.item_id), !!b.on, who));
       case "floor": { try { await POS.sweep(); } catch {} return res.json(await POS.floor(who)); }
       case "lock": return res.json(await POS.lockCart(CID(b.ticket_id), who, b.mode, !!b.force));
       case "unlock": return res.json(await POS.unlockCart(CID(b.ticket_id), who));

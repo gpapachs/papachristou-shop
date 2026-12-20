@@ -433,6 +433,8 @@ export default function Admin() {
                     <div className="adm-cat-b">
                       <div className="adm-row" style={{ padding: "10px 0", gap: 8 }}>
                         <input className="adm-in" style={{ width: 200 }} value={cat.name} onChange={(e) => editCategory(cat.id, { name: e.target.value })} title="Όνομα κατηγορίας" />
+                        <input className="adm-in" style={{ width: 170 }} value={cat.posName || ""} onChange={(e) => editCategory(cat.id, { posName: e.target.value || undefined })} placeholder="Σύντομο όνομα στο ταμείο" title="Όνομα στα κουμπιά του ταμείου / κινητού (κενό = κανονικό όνομα)" />
+                        <Switch checked={!cat.off} onChange={(v) => { editCategory(cat.id, { off: v ? undefined : true }, true); toast(v ? `✓ «${cat.name}» ενεργή` : `«${cat.name}» ανενεργή — κρύβεται από POS & site`); }} label={cat.off ? "Ανενεργή" : "Ενεργή"} />
                         <input className="adm-in" style={{ width: 200 }} value={cat.nameEn || ""} onChange={(e) => editCategory(cat.id, { nameEn: e.target.value })} placeholder={"EN: " + (defaultEnglish("category", cat.name) || "English name")} />
                         <label className="adm-row" style={{ gap: 6, alignItems: "center", fontSize: 13 }} title="Χρώμα κατηγορίας στο ταμείο / κινητό">🎨 Χρώμα POS
                           <input type="color" value={cat.color || "#94a3b8"} onChange={(e) => editCategory(cat.id, { color: e.target.value })} style={{ width: 38, height: 30, border: "1px solid #d1d5db", borderRadius: 8, padding: 0, background: "none", cursor: "pointer" }} />

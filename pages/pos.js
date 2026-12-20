@@ -690,6 +690,61 @@ function SoldOutPanel({ catalog, onClose, onChanged, say, onErr }) {
   );
 }
 
+// ✏️ Κατάλογος από το POS: όνομα κατηγορίας (και σύντομο όνομα για τα κουμπιά του ταμείου), ενεργό/ανενεργό κατηγορία & είδος
+function CatEditor({ onClose, onChanged, say, onErr }) {
+  const [d, setD] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [ed, setEd] = useState({});
+  const [busy, setBusy] = useState(null);
+  const [q, setQ] = useState("");
+  useEffect(() => { api("cat-admin", null, "GET").then(setD).catch(onErr); }, []);
+  const run = async (key, action, body, msg) => {
+    setBusy(key);
+    try { const r = await api(action, body); setD(r); if (msg) say(msg); await onChanged(); } catch (e) { onErr(e); }
+    setBusy(null);
+  };
+  const saveName = (c) => { const e = ed[c.id] || {}; const body = { cat_id: c.id }; if (e.name != null) body.name = e.name; if (e.posName != null) body.posName = e.posName; run("n" + c.id, "cat-edit", body, "✓ Αποθηκεύτηκε"); setEd((x) => { const n = { ...x }; delete n[c.id]; return n; }); };
+  const t = q.trim().toLowerCase();
+  return (
+    <div className="pos-kpw" onClick={onClose}>
+      <div className="rg-modal tt-modal ce-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="tt-h"><b>✏️ Κατάλογος</b><span>{d ? d.cats.length + " κατηγορίες" : ""}</span><button className="tt-x" onClick={onClose}>✕</button></div>
+        <div className="tt-hint">Άλλαξε όνομα κατηγορίας ή βάλε <b>σύντομο όνομα για το ταμείο</b> (π.χ. «Αναψυκτικά» → «Αναψ.»). Ό,τι γίνει <b>ανενεργό</b> κρύβεται από POS, κατάλογο και online παραγγελία μέχρι να το ενεργοποιήσεις ξανά.</div>
+        <input className="tt-in" placeholder="🔍 Βρες είδος…" value={q} onChange={(e) => setQ(e.target.value)} />
+        {!d ? <div className="pos-empty" style={{ padding: 16 }}>Φόρτωση…</div> : t.length >= 2 ? (
+          <div style={{ marginTop: 8 }}>{d.items.filter((it) => it.name.toLowerCase().includes(t)).slice(0, 30).map((it) => <ItemRow key={it.id} it={it} busy={busy} run={run} cat={d.cats.find((c) => c.id === it.cat)} />)}</div>
+        ) : d.cats.map((c) => {
+          const e = ed[c.id] || {}; const dirty = e.name != null || e.posName != null;
+          const its = d.items.filter((it) => it.cat === c.id); const offN = its.filter((it) => !it.on).length;
+          return (
+            <div key={c.id} className={"ce-cat" + (c.off ? " off" : "")}>
+              <div className="ce-row">
+                <button className="ce-exp" onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? "▾" : "▸"}</button>
+                <div className="ce-names">
+                  <input className="tt-in" value={e.name != null ? e.name : c.name} onChange={(ev) => setEd({ ...ed, [c.id]: { ...e, name: ev.target.value } })} aria-label="Όνομα κατηγορίας" />
+                  <input className="tt-in ce-short" value={e.posName != null ? e.posName : c.posName} placeholder="Σύντομο όνομα στο ταμείο (προαιρετικό)" onChange={(ev) => setEd({ ...ed, [c.id]: { ...e, posName: ev.target.value } })} />
+                </div>
+                {dirty && <button className="so-back" disabled={busy === "n" + c.id} onClick={() => saveName(c)}>✓ Αποθήκευση</button>}
+                <button className={"ce-sw" + (c.off ? "" : " on")} disabled={busy === "c" + c.id} onClick={() => run("c" + c.id, "cat-edit", { cat_id: c.id, off: !c.off }, c.off ? `✓ «${c.name}» ενεργή` : `«${c.name}» ανενεργή`)}>{c.off ? "Ανενεργή" : "Ενεργή"}</button>
+              </div>
+              <div className="ce-meta">{its.length} είδη{offN ? ` · ${offN} ανενεργά` : ""}</div>
+              {open === c.id && <div className="ce-items">{its.map((it) => <ItemRow key={it.id} it={it} busy={busy} run={run} />)}</div>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+function ItemRow({ it, busy, run, cat }) {
+  return (
+    <div className={"tt-line ce-it" + (it.on ? "" : " off")}>
+      <span>{it.name}{cat ? <i> · {cat.name}</i> : null}{it.soldout ? <i> · τελείωσε</i> : null}</span>
+      <button className={"ce-sw" + (it.on ? " on" : "")} disabled={busy === "i" + it.id} onClick={() => run("i" + it.id, "item-active", { item_id: it.id, on: !it.on }, it.on ? `«${it.name}» ανενεργό` : `✓ «${it.name}» ενεργό`)}>{it.on ? "Ενεργό" : "Ανενεργό"}</button>
+    </div>
+  );
+}
+
 // Απόλυτη ποσότητα για είδος που δεν έχει ακόμη id στον server (πατήματα σε αναμονή ή «στον αέρα»):
 // εφαρμόζεται ΜΕΤΑ το προηγούμενο αίτημα, πάνω στη γραμμή που βρήκε ο server — ώστε η διαγραφή να μην «ξαναζωντανεύει».
 const lineKey = (l) => l.item_id + "|" + JSON.stringify((l.extras || []).map((e) => e.name));
@@ -1004,6 +1059,7 @@ const TC_SVG = { free: ["#dcfce7", "#16a34a", "#14532d"], occ: ["#fee2e2", "#dc2
 let _catMem = null;
 const catLoad = () => { if (_catMem) return _catMem; try { const c = JSON.parse(localStorage.getItem("pos_cat_v1") || "null"); if (c && c.items) _catMem = c; } catch {} return _catMem; };
 const catSave = (c) => { _catMem = c; try { localStorage.setItem("pos_cat_v1", JSON.stringify(c)); } catch {} return c; };
+const catSig = (c) => JSON.stringify([c.cats.map((k) => k.id + k.name + (k.color || "")), c.items.map((i) => i.id + (i.soldout ? "!" : ""))]);
 const catFetch = () => api("catalog", null, "GET").then(catSave);
 let XMOD = null;
 const xHas = (cur, o) => (cur || []).find((v) => xSplit(v).id === o.id);
@@ -1328,7 +1384,8 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const [menu, setMenu] = useState(false); // μενού «Ενέργειες» στον λογαριασμό
   const [le, setLe] = useState(null);       // επεξεργασία πρόχειρου είδους
   const [so, setSo] = useState(false);      // «Τελείωσαν»
-  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") catFetch().then((c) => setCatalog((o) => (o && JSON.stringify(o.items.map((i) => i.soldout ? i.id : "")) === JSON.stringify(c.items.map((i) => i.soldout ? i.id : "")) && o.items.length === c.items.length ? o : c))).catch(() => {}); }, 15000); return () => clearInterval(t); }, []);
+  const [ce, setCe] = useState(false);      // ✏️ κατάλογος
+  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") catFetch().then((c) => setCatalog((o) => (o && catSig(o) === catSig(c) ? o : c))).catch(() => {}); }, 15000); return () => clearInterval(t); }, []);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [kp, setKp] = useState(null); // { line, val } αριθμητικό πληκτρολόγιο
@@ -1441,6 +1498,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
         {(wide || view === "menu") && <div className="pos-top-tools">
           <button className={"pos-ghost" + (srch || q ? " on" : "")} onClick={() => { if (srch || q) { setQ(""); setSrch(false); } else setSrch(true); }} title="Αναζήτηση">🔍</button>
           {FEAT.soldout_enabled && can(user, "soldout") && <button className="pos-ghost" onClick={() => setSo(true)} title="Τελείωσαν">🚫</button>}
+          {can(user, "catalog") && <button className="pos-ghost" onClick={() => setCe(true)} title="Κατάλογος: ονόματα, ενεργό/ανενεργό">✏️</button>}
           <button className={"pos-ghost" + (showUi ? " on" : "")} onClick={() => setShowUi((x) => !x)} title="Εμφάνιση">⚙</button>
         </div>}
         <div style={{ textAlign: "right" }}><b>{v.ticket.table_name}</b><div className="pos-sub">Υπόλοιπο {eur(v.due)}</div><DepaChips v={v} small /></div>
@@ -1661,6 +1719,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
       )}
 
       {so && <SoldOutPanel catalog={catalog} say={say} onErr={onErr} onClose={() => setSo(false)} onChanged={async () => setCatalog(await catFetch())} />}
+      {ce && <CatEditor say={say} onErr={onErr} onClose={() => setCe(false)} onChanged={async () => { const c = await catFetch(); setCatalog(c); setCat((x) => (x && c.cats.some((k) => k.id === x) ? x : c.cats[0] && c.cats[0].id)); }} />}
       {le && <LineEdit id={id} line={le} catalog={catalog} user={user} table={v.ticket.kind === "table"} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
       {tools && <TableTools id={id} user={user} start={tools} say={say} onErr={onErr} onClose={() => { setTools(null); reload(); }}
         onChanged={(nv) => setV(nv)} onMoved={(nid, mode) => { setTools(null); if (mode === "merge") onBack(); else reload(); }} onVoided={() => { setTools(null); onBack(); }} />}
@@ -1937,7 +1996,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [menu, setMenu] = useState(false); // μενού ενεργειών τραπεζιού (ταμείο)
   const [le, setLe] = useState(null);       // επεξεργασία πρόχειρου είδους
   const [so, setSo] = useState(false);      // «Τελείωσαν»
-  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") catFetch().then((c) => setCatalog((o) => (o && JSON.stringify(o.items.map((i) => i.soldout ? i.id : "")) === JSON.stringify(c.items.map((i) => i.soldout ? i.id : "")) && o.items.length === c.items.length ? o : c))).catch(() => {}); }, 15000); return () => clearInterval(t); }, []);
+  const [ce, setCe] = useState(false);      // ✏️ κατάλογος
+  useEffect(() => { const t = setInterval(() => { if (document.visibilityState === "visible") catFetch().then((c) => setCatalog((o) => (o && catSig(o) === catSig(c) ? o : c))).catch(() => {}); }, 15000); return () => clearInterval(t); }, []);
   useEffect(() => { setMenu(false); }, [cur]);
   const [catalog, setCatalog] = useState(null);
   const [cat, setCat] = useState(null);
@@ -2232,6 +2292,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           {can(user, "x") && <button className="rg-out" onClick={() => setDay(true)} title="Ταμείο ημέρας · Χ / Ζ" aria-label="Ταμείο ημέρας">📊</button>}
           {can(user, "reprint_receipt") && <button className="rg-out" onClick={() => setRcp(true)} title="Επανεκτύπωση απόδειξης" aria-label="Επανεκτύπωση απόδειξης">🧾</button>}
           {FEAT.soldout_enabled && can(user, "soldout") && <button className="rg-out" onClick={() => setSo(true)} title="Τελείωσαν (86)" aria-label="Τελείωσαν">🚫</button>}
+          {can(user, "catalog") && <button className="rg-out" onClick={() => setCe(true)} title="Κατάλογος: ονόματα, ενεργό/ανενεργό" aria-label="Κατάλογος">✏️</button>}
           <button className="rg-out" onClick={() => setThm(true)} title="Θέμα εμφάνισης" aria-label="Θέμα εμφάνισης">🎨</button>
           <button className="rg-out" onClick={onOut} title={user.name}>⏻</button>
         </div>
@@ -2508,6 +2569,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
       </div>
 
       {so && <SoldOutPanel catalog={catalog} say={say} onErr={onErr} onClose={() => setSo(false)} onChanged={async () => setCatalog(await catFetch())} />}
+      {ce && <CatEditor say={say} onErr={onErr} onClose={() => setCe(false)} onChanged={async () => { const c = await catFetch(); setCatalog(c); setCat((x) => (x && c.cats.some((k) => k.id === x) ? x : c.cats[0] && c.cats[0].id)); }} />}
       {le && cur && <LineEdit id={cur} line={le} catalog={catalog} user={user} table={kind === "tables"} before={flush} onErr={onErr} onClose={() => setLe(null)} onSaved={(nv) => { setV(nv); setLe(null); say("Αποθηκεύτηκε ✓"); }} />}
       {tt && cur && <TableTools id={cur} user={user} start={tt} say={say} onErr={onErr} onClose={() => { setTt(null); reload(); }}
         onChanged={(nv) => setV(nv)}
@@ -3621,6 +3683,24 @@ const CSS = `
 .pos.th-premium .pos-tile .tplus{background:rgba(255,255,255,.06)}
 .pos.th-premium .rg-send:disabled{background:#1b1f24!important;border-color:#2a3038!important}
 .pos.th-premium .pos-bar{background:linear-gradient(transparent,#111418 30%)}
+.ce-modal{max-width:640px}
+.ce-cat{border:1px solid var(--line,#e5e7eb);border-radius:12px;padding:8px;margin-top:8px}
+.ce-cat.off{opacity:.6;background:repeating-linear-gradient(45deg,transparent 0 8px,rgba(127,127,127,.08) 8px 16px)}
+.ce-row{display:flex;align-items:center;gap:8px}
+.ce-names{flex:1;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ce-names .tt-in{padding:7px 9px;font-size:14px}.ce-names .ce-short{font-size:13px;opacity:.9}
+.pos .ce-exp{border:0;background:transparent;color:inherit;font-size:18px;width:28px;cursor:pointer}
+.ce-meta{font-size:12px;opacity:.65;margin:4px 0 0 36px}
+.ce-items{margin:6px 0 0 28px}
+.ce-it.off span{opacity:.55;text-decoration:line-through}
+.pos .ce-sw{border:0;border-radius:999px;padding:7px 12px;min-width:92px;font-weight:900!important;cursor:pointer;background:#e5e7eb;color:#374151!important;white-space:nowrap}
+.pos .ce-sw.on{background:#16a34a;color:#fff!important}
+.pos .ce-sw:disabled{opacity:.5}
+.pos:not(.light) .ce-modal .tt-in{background:#161c23;color:#e5e7eb;border-color:#2c3540}
+.pos:not(.light) .ce-sw:not(.on){background:#374151;color:#e5e7eb!important}
+/* κουμπιά κατηγοριών & λειτουργιών: τα ονόματα να χωράνε (όχι κόψιμο στη μέση) */
+@media (max-width:700px){.pos .rg-cats.two2{grid-template-columns:repeat(var(--cols),minmax(112px,1fr)) 56px!important;overflow-x:auto}.pos .rg-cats.two2 button{white-space:nowrap;word-break:normal}}
+@media (max-width:820px){.pos .rg-modes button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px!important;padding-left:4px;padding-right:4px}}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
