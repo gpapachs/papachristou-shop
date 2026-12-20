@@ -142,7 +142,7 @@ export default function Floor3D({ area, tables, status, onClose, onPick, pos }) 
         }
 
         // τραπέζια + καρέκλες
-        const ST = { free: "#16a34a", occ: "#dc2626", depa: "#d97706" };
+        const ST = { free: "#16a34a", occ: "#dc2626", depa: "#d97706", draft: "#db2777" };
         const pickables = [];
         const chairMat = M("#78716c"), legMat = M("#334155");
         for (const t of tables) {
@@ -220,7 +220,7 @@ export default function Floor3D({ area, tables, status, onClose, onPick, pos }) 
         <span style={{ fontSize: 12.5, opacity: 0.7 }}>{onPick ? "Πάτα τραπέζι για άνοιγμα · " : ""}Σύρε για περιστροφή · ροδέλα/τσίμπημα για ζουμ · δεξί κλικ/2 δάχτυλα για μετακίνηση</span>
         {onClose && <button className="adm-btn sm ghost" style={{ marginLeft: "auto" }} onClick={onClose}>✕ Κλείσιμο 3D</button>}
       </div>
-      {status && <div style={{ display: "flex", gap: 12, fontSize: 12.5 }}><span>🟢 ελεύθερο</span><span>🔴 κατειλημμένο</span><span>🟡 εκκρεμές ΔΕΠΑ</span></div>}
+      {status && <div style={{ display: "flex", gap: 12, fontSize: 12.5 }}><span>🟢 ελεύθερο</span><span>🔴 κατειλημμένο</span><span>🩷 ανοιχτό από σερβιτόρο</span><span>🟡 εκκρεμές ΔΕΠΑ</span></div>}
       {err ? <div style={{ padding: 20, color: "#b91c1c" }}>Δεν φορτώθηκε η 3D προβολή: {err}</div>
         : <div ref={box} style={{ width: "100%", height: pos ? "calc(100dvh - 190px)" : "min(72vh, 760px)", borderRadius: 12, overflow: "hidden", border: "1px solid #e5e7eb", background: "#e8edf2", touchAction: "none" }} />}
     </div>
