@@ -200,6 +200,10 @@ const THEMES = [
   ["pro", "Επίσημο λευκό", "#e9ecef", "#1f2937"],
   ["prodark", "Επίσημο σκούρο", "#0f1419", "#3b82f6"],
   ["deep", "Μπλε Pro", "#0a1020", "#4c7cf3"],
+  ["graphite", "Γραφίτης", "#1e293b", "#3b82f6"],
+  ["navygold", "Navy & χρυσό", "#0f2a4a", "#b08d57"],
+  ["minimal", "Λευκό minimal", "#ffffff", "#111827"],
+  ["premium", "Σκούρο premium", "#0b0d10", "#14b8a6"],
 ];
 // εικονίδιο κατηγορίας από το όνομα (για τα θέματα με μεγάλα κουμπιά κατηγοριών)
 const CAT_IC = [[/ΚΑΦΕ|COFFEE|ESPRESSO/, "☕"], [/ΑΝΑΨΥΚ|SOFT|ΑΝΑΨ/, "🥤"], [/ΝΕΡ/, "💧"], [/ΜΠΥΡ|BEER/, "🍺"], [/ΚΡΑΣ|ΟΙΝ|WINE/, "🍷"], [/ΤΣΙΠΟΥΡ|ΟΥΖ|ΠΟΤ|ΑΠΟΣΤ/, "🥃"],
@@ -208,10 +212,11 @@ const CAT_IC = [[/ΚΑΦΕ|COFFEE|ESPRESSO/, "☕"], [/ΑΝΑΨΥΚ|SOFT|ΑΝΑ�
   [/ΨΑΡ|ΘΑΛΑΣ/, "🐟"], [/ΜΑΓΕΙΡ|ΦΑΓΗΤ|ΠΙΑΤ/, "🍲"], [/ΖΥΜΑΡ|ΠΑΣΤ|ΜΑΚΑΡ/, "🍝"], [/ΠΙΤΣ|PIZZA/, "🍕"], [/ΨΩΜ|ΑΡΤΟ/, "🍞"], [/ΠΑΙΔ|KIDS/, "🧒"], [/ΠΡΟΣΦ|ΜΕΝΟΥ|COMBO/, "⭐"], [/ΧΥΜ|ΡΟΦΗΜ/, "🧃"], [/ΤΣΑ/, "🍵"]];
 const catIcon = (n) => { const u = upEl(n); const m = CAT_IC.find(([re]) => re.test(u)); return m ? m[1] : "🍽"; };
 // Θέμα από το διαχειριστικό: "" = ελεύθερο · "proany" = Επίσημο σκούρο/λευκό ανά συσκευή · αλλιώς σταθερό
-const PRO2 = ["prodark", "pro"];
+const PRO2 = ["prodark", "pro", "graphite", "navygold", "minimal", "premium"];
+const SKIN_L = { graphite: 1, navygold: 1, minimal: 1 };
 const effTheme = (ui) => { const f = FEAT.force_theme; if (!f) return ui.theme; if (f === "proany") return ui.proPick && PRO2.includes(ui.theme) ? ui.theme : "prodark"; return f; };
 const themeList = () => { const f = FEAT.force_theme; if (!f) return THEMES; if (f === "proany") return THEMES.filter((t) => PRO2.includes(t[0])); return []; };
-const LIGHT = { cream: 1, light: 1, black: 1, taverna: 1, cards: 1, pro: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
+const LIGHT = { cream: 1, light: 1, black: 1, taverna: 1, cards: 1, pro: 1, graphite: 1, navygold: 1, minimal: 1 }; // το «Μαύρο παστέλ» κρατά τα παστέλ χρώματα του ανοιχτού θέματος
 const HUES = [18, 205, 140, 280, 45, 340, 175, 100, 240, 0];
 // κεφαλαία χωρίς τόνους (τα διαλυτικά μένουν), για το θέμα «Κάρτες»
 const upEl = (t) => String(t || "").normalize("NFD").replace(/[\u0301\u0384]/g, "").normalize("NFC").toLocaleUpperCase("el-GR");
@@ -387,7 +392,7 @@ function Pos() {
   const doExit = () => { exitRef.current = true; setExitAsk(false); try { history.go(-2); } catch {} setTimeout(() => { try { window.close(); } catch {} }, 400); };
 
   return (
-    <div lang="el" className={(() => { const th = effTheme(ui); return "pos th-" + th + (th === "pro" ? " th-cards" : th === "prodark" ? " th-pro th-cards" : "") + (LIGHT[th] ? " light" : ""); })()}>
+    <div lang="el" className={(() => { const th = effTheme(ui); return "pos th-" + th + (th === "pro" ? " th-cards" : th === "prodark" ? " th-pro th-cards" : SKIN_L[th] ? " th-pro th-cards th-sk" : th === "premium" ? " th-pro th-prodark th-cards th-sk" : "") + (LIGHT[th] ? " light" : ""); })()}>
       <Head>
         <title>{MODE === "counter" ? "Ταμείο — Παπαχρήστου" : "POS — Παπαχρήστου"}</title>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
@@ -3591,6 +3596,31 @@ const CSS = `
 .pos button.tc.tc-draft{background:#fce7f3;border:2px solid #ec4899;color:#831843}
 .pos button.tc.tc-draft .tn,.pos button.tc.tc-draft .tt,.pos button.tc.tc-draft .tm,.pos button.tc.tc-draft .n,.pos button.tc.tc-draft .v,.pos button.tc.tc-draft .m{color:#831843}
 .pos:not(.light) button.tc.tc-draft{background:#4a1530;border-color:#ec4899;color:#fbcfe8}.pos:not(.light) button.tc.tc-draft *{color:#fbcfe8}
+/* ===== Επαγγελματικά θέματα ταμείου (th-sk): Γραφίτης · Navy & χρυσό · Λευκό minimal · Σκούρο premium ===== */
+.pos.th-pro.th-graphite{--bg:#f1f5f9;--card:#ffffff;--line:#e2e8f0;--txt:#0f172a;--mute:#64748b;--acc:#3b82f6;--sheet:#ffffff;--press:#eef2f7;--sk-bar:#1e293b;--sk-btx:#e2e8f0;--sk-acc:#3b82f6;--sk-atx:#fff;--sk-pay:#16a34a;--sk-ptx:#fff;--sk-tile:#fff;--sk-tl:#e2e8f0;--sk-tx:#0f172a;--sk-side:#ffffff;--sk-z1:#ffffff;--sk-z2:#f1f5f9}
+.pos.th-pro.th-navygold{--bg:#f8f5ef;--card:#ffffff;--line:#e7dfcf;--txt:#0f2a4a;--mute:#6b7280;--acc:#b08d57;--sheet:#fffdf8;--press:#f3eee3;--sk-bar:#0f2a4a;--sk-btx:#f8f5ef;--sk-acc:#b08d57;--sk-atx:#0f2a4a;--sk-pay:#0f2a4a;--sk-ptx:#f8f5ef;--sk-tile:#fff;--sk-tl:#e7dfcf;--sk-tx:#0f2a4a;--sk-side:#fffdf8;--sk-z1:#fffdf8;--sk-z2:#f5efe2}
+.pos.th-pro.th-minimal{--bg:#ffffff;--card:#ffffff;--line:#e5e7eb;--txt:#111827;--mute:#6b7280;--acc:#111827;--sheet:#ffffff;--press:#f3f4f6;--sk-bar:#ffffff;--sk-btx:#111827;--sk-acc:#111827;--sk-atx:#fff;--sk-pay:#111827;--sk-ptx:#fff;--sk-tile:#fafafa;--sk-tl:#e5e7eb;--sk-tx:#111827;--sk-side:#ffffff;--sk-z1:#ffffff;--sk-z2:#f6f7f8}
+.pos.th-pro.th-prodark.th-premium{--bg:#111418;--card:#1b1f24;--line:#2a3038;--txt:#e5e7eb;--mute:#9aa3ad;--acc:#14b8a6;--sheet:#15191e;--press:#232830;--sk-bar:#0b0d10;--sk-btx:#e5e7eb;--sk-acc:#14b8a6;--sk-atx:#042f2e;--sk-pay:#14b8a6;--sk-ptx:#042f2e;--sk-tile:#1b1f24;--sk-tl:#2a3038;--sk-tx:#f1f5f9;--sk-side:#15191e;--sk-z1:#1b1f24;--sk-z2:#21262d}
+.pos.th-sk .rg-modes{background:var(--sk-bar)!important;border-bottom:1px solid color-mix(in srgb,var(--sk-btx) 14%,var(--sk-bar))!important}
+.pos.th-sk .rg-modes button{background:color-mix(in srgb,var(--sk-btx) 7%,var(--sk-bar))!important;border:1px solid color-mix(in srgb,var(--sk-btx) 22%,var(--sk-bar))!important;color:var(--sk-btx)!important;border-radius:10px}
+.pos.th-sk .rg-modes button.on{background:var(--sk-acc)!important;border-color:var(--sk-acc)!important;color:var(--sk-atx)!important}
+.pos.th-sk .rg-right{background:var(--sk-side)!important}
+.pos.th-sk .rg-left,.pos.th-sk .rg-strip{border-color:var(--line)!important}
+.pos.th-sk .pos-tile,.pos.th-sk .pos-items .pos-tile:not(.pc),.pos.th-sk .pos-items.catc .pos-tile:not(.pc){background:var(--sk-tile)!important;border:1px solid var(--sk-tl)!important;border-left:6px solid var(--cc,hsl(var(--h,210) 60% 52%))!important;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.pos.th-sk .pos-tile:not(.pc) .in,.pos.th-sk .pos-tile:not(.pc) .ip{color:var(--sk-tx)!important}
+.pos.th-sk .rg-pay,.pos.th-sk .pos-btn.pay,.pos.th-sk .pos-xbox .xa .pos-btn:not(.x-close),.pos.th-sk .pos-btn.big:not(.ghost):not(.x-cancel){background:var(--sk-pay)!important;color:var(--sk-ptx)!important;box-shadow:none!important}
+.pos.th-sk .pos-chips button.on,.pos.th-sk .pos-tabs button.on:not(.tb-menu):not(.tb-bill){background:var(--sk-acc)!important;border-color:var(--sk-acc)!important;color:var(--sk-atx)!important}
+.pos.th-sk .rg-lines .rg-l:nth-child(odd){background:var(--sk-z1)!important}
+.pos.th-sk .rg-lines .rg-l:nth-child(even){background:var(--sk-z2)!important}
+.pos.th-sk .rg-total b{color:var(--txt)}
+.pos.th-sk .rg-strip button.on,.pos.th-sk .rg-strip button.wtab.on{background:color-mix(in srgb,var(--sk-acc) 14%,var(--card))!important;border-color:var(--sk-acc)!important;color:var(--txt)!important}
+.pos.th-navygold .rg-total b,.pos.th-navygold .rg-curlbl{color:#0f2a4a}
+.pos.th-navygold .rg-modes button.on{font-weight:900}
+.pos.th-minimal .rg-modes{border-bottom:1px solid #e5e7eb!important}
+.pos.th-minimal .pos-tile,.pos.th-minimal .pos-items .pos-tile:not(.pc){box-shadow:none!important}
+.pos.th-premium .pos-tile .tplus{background:rgba(255,255,255,.06)}
+.pos.th-premium .rg-send:disabled{background:#1b1f24!important;border-color:#2a3038!important}
+.pos.th-premium .pos-bar{background:linear-gradient(transparent,#111418 30%)}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}

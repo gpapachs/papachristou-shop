@@ -84,7 +84,7 @@ export default function PosFeatures({ d, api, load }) {
 
       <Card title="🎨 Θέμα εμφάνισης" sub="Ίδιο θέμα σε όλα τα κινητά και τα ταμεία, ή ελεύθερη επιλογή ανά συσκευή.">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {[["proany", "Επίσημο — σκούρο ή λευκό ανά συσκευή"], ["prodark", "🌙 Μόνο Επίσημο σκούρο"], ["pro", "☀️ Μόνο Επίσημο λευκό"], ["", "Όλα τα θέματα ανά συσκευή"]].map(([k, l]) => <button key={k || "free"} className={"adm-btn sm" + ((F.force_theme || "") === k ? "" : " ghost")} onClick={() => set("force_theme", k)}>{l}</button>)}
+          {[["proany", "Επίσημα θέματα — επιλογή ανά συσκευή"], ["prodark", "🌙 Μόνο Επίσημο σκούρο"], ["pro", "☀️ Μόνο Επίσημο λευκό"], ["graphite", "Μόνο Γραφίτης"], ["navygold", "Μόνο Navy & χρυσό"], ["minimal", "Μόνο Λευκό minimal"], ["premium", "Μόνο Σκούρο premium"], ["", "Όλα τα θέματα ανά συσκευή"]].map(([k, l]) => <button key={k || "free"} className={"adm-btn sm" + ((F.force_theme || "") === k ? "" : " ghost")} onClick={() => set("force_theme", k)}>{l}</button>)}
         </div>
       </Card>
 
