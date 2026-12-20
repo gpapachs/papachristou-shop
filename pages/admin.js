@@ -100,10 +100,31 @@ const TABS = [
 ];
 // pos.psitopoleiopapachristou.gr: μόνο το διαχειριστικό του POS
 const POS_TABS = ["pos", "menu", "day", "log", "users"];
+// pos.*: δικό του μενού με την ίδια λογική (ομάδες, Αρχική με γρήγορα κουμπιά, κινητό: βασικά + Όλα)
+const POS_SIDE = [
+  ["phome", "Αρχική POS", "home", "Γρήγορη πρόσβαση στις εφαρμογές και τις ρυθμίσεις του POS.", "today"],
+  ["day", "Ταμείο ημέρας", "stats", "Ζωντανά: ανά είδος, ανά τρόπο πληρωμής, Z.", "today"],
+  ["pos:floor", "Πλάνο τραπεζιών", "res", "Χώροι, τραπέζια, καρέκλες, δάπεδα — και 3D προβολή.", "pos"],
+  ["pos:printers", "Εκτυπωτές", "receipt", "Εκτυπωτές και δρομολόγηση ανά κατηγορία / κωδικό.", "pos"],
+  ["pos:ticket", "Δελτίο κουζίνας", "receipt", "Πρότυπο εκτύπωσης παραγγελίας και ακύρωσης.", "pos"],
+  ["pos:docs", "Παραστατικά", "receipt", "Δελτία παραγγελίας, αποδείξεις, πιστωτικά.", "pos"],
+  ["pos:general", "Γενικά & πάροχος", "store", "Πάροχος παραστατικών, live / δοκιμές, τερματικά καρτών.", "pos"],
+  ["pos:features", "Λειτουργίες", "apps", "Όλες οι λειτουργίες του POS παραμετρικά.", "pos"],
+  ["menu", "Μενού & τιμές", "menu", "Είδη, κατηγορίες, τιμές τραπεζιού / πακέτου / delivery.", "cat"],
+  ["pos:extras", "Έξτρα", "plus", "Ομάδες έξτρα και επιλογές.", "cat"],
+  ["pos:items", "Είδη POS", "menu", "Ειδικές ρυθμίσεις ειδών για το POS.", "cat"],
+  ["users", "Χρήστες & δικαιώματα", "users", "Λογαριασμοί προσωπικού, ρόλοι, SmartPIN.", "staff"],
+  ["log", "Ημερολόγιο κινήσεων", "clock", "Ποιος έκανε τι και πότε.", "staff"],
+  ["hub", "Στατιστικά", "stats", "Τζίρος, κανάλια, πληρωμές, σερβιτόροι, είδη.", "rep"],
+  ["receipts", "Αποδείξεις", "receipt", "Αποδείξεις λιανικής.", "rep"],
+];
+const POS_SECTIONS = [["today", "📍 Σήμερα"], ["pos", "🍽 Ρυθμίσεις POS"], ["cat", "📋 Κατάλογος"], ["staff", "👥 Προσωπικό"], ["rep", "📊 Αναφορές"]];
+const POS_MBAR = ["phome", "day", "pos:floor", "menu"];
+const POS_QUICK = [["day", "💶", "Ταμείο ημέρας", "#16a34a"], ["pos:floor", "🗺", "Πλάνο τραπεζιών", "#0f766e"], ["menu", "📋", "Μενού & τιμές", "#ea580c"], ["pos:printers", "🖨", "Εκτυπωτές", "#475569"], ["users", "👥", "Χρήστες", "#7c3aed"], ["hub", "📈", "Στατιστικά", "#2563eb"], ["pos:features", "🎛", "Λειτουργίες", "#be185d"], ["pos:general", "⚙️", "Live / δοκιμές", "#b45309"]];
 // stats.psitopoleiopapachristou.gr: μόνο στατιστικά (διαχειριστές)
 const STATS_TABS = ["hub", "day", "stats", "receipts"];
 // σύντομοι τίτλοι για την κάτω μπάρα του κινητού
-const SHORT = { home: "Αρχική", orders: "Παραγγελίες", customers: "Πελάτες", menu: "Μενού", res: "Κρατήσεις", site: "Site", day: "Ταμείο", hub: "Σύνολο", stats: "Site στατ.", receipts: "Αποδείξεις", log: "Κινήσεις", pos: "POS", users: "Χρήστες", backup: "Backup", apps: "Εφαρμογές" };
+const SHORT = { phome: "Αρχική", "pos:floor": "Πλάνο", "pos:printers": "Εκτυπωτές", "pos:ticket": "Δελτίο", "pos:docs": "Παραστατικά", "pos:general": "Γενικά", "pos:features": "Λειτουργίες", "pos:extras": "Έξτρα", "pos:items": "Είδη POS", home: "Αρχική", orders: "Παραγγελίες", customers: "Πελάτες", menu: "Μενού", res: "Κρατήσεις", site: "Site", day: "Ταμείο", hub: "Σύνολο", stats: "Site στατ.", receipts: "Αποδείξεις", log: "Κινήσεις", pos: "POS", users: "Χρήστες", backup: "Backup", apps: "Εφαρμογές" };
 const SECTIONS = [["today", "📍 Σήμερα"], ["shop", "🏪 Κατάστημα"], ["pos", "🍽 POS & προσωπικό"], ["rep", "📊 Αναφορές"], ["sys", "⚙️ Σύστημα"]];
 // κάτω μπάρα κινητού: τα βασικά + «Όλα»
 const MBAR = ["home", "orders", "day", "menu"];
@@ -146,11 +167,16 @@ export default function Admin() {
   const [posOnly, setPosOnly] = useState(false);
   const [more, setMore] = useState(false);
   const [hostTabs, setHostTabs] = useState(null);
+  const [posHost, setPosHost] = useState(false);
   useEffect(() => {
-    const H = location.hostname, list = /^pos\./.test(H) ? POS_TABS : /^stats\./.test(H) ? STATS_TABS : null;
-    if (list) { setPosOnly(true); setHostTabs(list); const h = (location.hash || "").slice(1); if (!list.includes(h)) setTab(list[0]); }
+    const H = location.hostname, h = decodeURIComponent((location.hash || "").slice(1));
+    if (/^pos\./.test(H)) { setPosOnly(true); setPosHost(true); setTab(POS_SIDE.some((t) => t[0] === h) ? h : "phome"); return; }
+    const list = /^stats\./.test(H) ? STATS_TABS : null;
+    if (list) { setPosOnly(true); setHostTabs(list); if (!list.includes(h)) setTab(list[0]); }
   }, []);
-  const TABS_V = hostTabs ? TABS.filter((t) => hostTabs.includes(t[0])) : TABS;
+  const TABS_V = posHost ? POS_SIDE.filter((t) => t[0] !== "pos:items" || menuView) : hostTabs ? TABS.filter((t) => hostTabs.includes(t[0])) : TABS;
+  const SECS = posHost ? POS_SECTIONS : SECTIONS;
+  const MB = posHost ? POS_MBAR : MBAR;
   const go = (k) => { setTab(k); try { history.replaceState(null, "", "#" + k); } catch {} window.scrollTo({ top: 0 }); };
 
   useEffect(() => {
@@ -349,7 +375,7 @@ export default function Admin() {
     catch { toast("Η εικόνα δεν φορτώθηκε.", "bad"); } finally { setBusyImg(null); }
   };
 
-  const cur = TABS.find((t) => t[0] === tab) || TABS[0];
+  const cur = TABS_V.find((t) => t[0] === tab) || TABS.find((t) => t[0] === tab) || TABS_V[0] || TABS[0];
   const priceIn = (cents, onCh) => (
     <input type="number" inputMode="decimal" step="0.10" min="0" className="adm-in" defaultValue={(cents / 100).toFixed(2)} key={cents}
       onBlur={(e) => { const v = Math.round(parseFloat(String(e.target.value).replace(",", ".") || 0) * 100); if (v !== cents) onCh(v); }}
@@ -513,7 +539,7 @@ export default function Admin() {
         </div>}
 
         <nav className="adm-nav">
-          {SECTIONS.filter(([sk]) => TABS_V.some((t) => t[4] === sk)).map(([sk, sl]) => (
+          {SECS.filter(([sk]) => TABS_V.some((t) => t[4] === sk)).map(([sk, sl]) => (
             <div key={sk} className="adm-navsec">
               <div className="adm-navh">{sl}</div>
               {TABS_V.filter((t) => t[4] === sk).map(([k, label, icon]) => (
@@ -545,20 +571,20 @@ export default function Admin() {
       </aside>
 
       <nav className="adm-mbar">
-        {(TABS_V.length <= 5 ? TABS_V : TABS_V.filter((t) => MBAR.includes(t[0]))).map(([k, label, icon]) => (
+        {(TABS_V.length <= 5 ? TABS_V : TABS_V.filter((t) => MB.includes(t[0]))).map(([k, label, icon]) => (
           <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
             <Icon name={icon} />{SHORT[k] || label.split(" ")[0]}
             {k === "home" && pending > 0 && <span className="adm-badge">{pending}</span>}
             {k === "orders" && newOrders > 0 && <span className="adm-badge">{newOrders}</span>}
           </button>
         ))}
-        {TABS_V.length > 5 && <button className={more || !MBAR.includes(tab) ? "on" : ""} onClick={() => setMore(true)}><Icon name="apps" />Όλα</button>}
+        {TABS_V.length > 5 && <button className={more || !MB.includes(tab) ? "on" : ""} onClick={() => setMore(true)}><Icon name="apps" />Όλα</button>}
       </nav>
       {more && (
         <div className="adm-more" onClick={() => setMore(false)}>
           <div className="adm-more-in" onClick={(e) => e.stopPropagation()}>
             <div className="adm-more-h"><b>Μενού</b><button onClick={() => setMore(false)}>✕</button></div>
-            {SECTIONS.filter(([sk]) => TABS_V.some((t) => t[4] === sk)).map(([sk, sl]) => (
+            {SECS.filter(([sk]) => TABS_V.some((t) => t[4] === sk)).map(([sk, sl]) => (
               <div key={sk} className="adm-more-sec"><div className="adm-more-t">{sl}</div>
                 <div className="adm-more-g">{TABS_V.filter((t) => t[4] === sk).map(([k, label, icon]) => (
                   <button key={k} className={tab === k ? "on" : ""} onClick={() => { setMore(false); go(k); }}><Icon name={icon} size={22} /><span>{label}</span>
@@ -627,6 +653,18 @@ export default function Admin() {
         {tab === "users" && <Users />}
         {tab === "apps" && <><PhoneApp /><Apps /></>}
         {tab === "pos" && <PosSettings itemsView={menuView} />}
+        {tab.startsWith("pos:") && <PosSettings key={tab} itemsView={menuView} sub={tab.slice(4)} />}
+        {tab === "phome" && (
+          <>
+            <div className="adm-quick">
+              {POS_QUICK.map(([k, ic, l, c]) => <button key={k} style={{ "--qc": c }} onClick={() => go(k)}><i>{ic}</i><span>{l}</span></button>)}
+            </div>
+            <div className="adm-quick">
+              {QUICK_EXT.map(([h, ic, l]) => <a key={h} className="ext" href={h} target="_blank" rel="noreferrer"><i>{ic}</i><span>{l}</span></a>)}
+            </div>
+            <PosSettings key="phome" itemsView={menuView} sub="status" />
+          </>
+        )}
 
         {tab === "menu" && menuView()}
       </main>

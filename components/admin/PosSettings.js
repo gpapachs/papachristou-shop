@@ -165,12 +165,15 @@ function RoutingCard({ d, load }) {
   );
 }
 
-export default function PosSettings({ itemsView }) {
+export default function PosSettings({ itemsView, sub }) {
   const [d, setD] = useState(null);
   const [edit, setEdit] = useState(null);
   const [notes, setNotes] = useState(null);
   const [xg, setXg] = useState(null); // ομάδα έξτρα υπό επεξεργασία
-  const [tab, setTab] = useState(() => { try { return localStorage.getItem("adm_pos_tab") || "general"; } catch { return "general"; } });
+  const [tab0, setTab] = useState(() => { try { return localStorage.getItem("adm_pos_tab") || "general"; } catch { return "general"; } });
+  // sub: η καρτέλα ορίζεται απ' έξω (διαχειριστικό POS) · "status" = μόνο η κάρτα κατάστασης
+  const tab = sub ? (sub === "status" ? "general" : sub) : tab0;
+  const only = sub === "status";
   const go = (t) => { setTab(t); try { localStorage.setItem("adm_pos_tab", t); } catch {} };
   const [pr, setPr] = useState(null); // πρότυπο εκτύπωσης
   const [prev, setPrev] = useState({ order: null, cancel: null });
@@ -200,12 +203,12 @@ export default function PosSettings({ itemsView }) {
   const fiscal = d.pos.fiscal === "viva" ? "viva" : "wrapp";
   return (
     <div style={{ display: "grid", gap: 16 }}>
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 5, background: "var(--a-bg, #f6f7f9)", padding: "4px 0" }}>
+      {!sub && <div style={{ display: "flex", gap: 6, flexWrap: "wrap", position: "sticky", top: 0, zIndex: 5, background: "var(--a-bg, #f6f7f9)", padding: "4px 0" }}>
         {TABS.map(([k, l]) => <button key={k} type="button" className={"adm-btn" + (tab === k ? "" : " ghost")} onClick={() => go(k)}>{l}</button>)}
-      </div>
+      </div>}
       {tab === "docs" && <PosDocs />}
       {tab === "general" && (<>
-      <Card title="Πάροχος παραστατικών ταμείου" sub="Ποιος εκδίδει τα δελτία παραγγελίας (8.6), τις αποδείξεις (11.1) και τα πιστωτικά του ταμείου τραπεζιών.">
+      {!only && <><Card title="Πάροχος παραστατικών ταμείου" sub="Ποιος εκδίδει τα δελτία παραγγελίας (8.6), τις αποδείξεις (11.1) και τα πιστωτικά του ταμείου τραπεζιών.">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 10 }}>
           {[["wrapp", "Wrapp", "Δελτία, αποδείξεις και τερματικό καρτών (κάρτα / IRIS με αποστολή ποσού στο τερματικό)."], ["viva", "Viva Fiscal", "Δελτία, αποδείξεις και πιστωτικά από τη Viva. Προς το παρόν πληρωμή μόνο με μετρητά — το τερματικό καρτών δεν έχει συνδεθεί με το ταμείο μέσω Viva."]].map(([k, l, sub]) => (
             <button key={k} type="button" onClick={async () => {
@@ -226,7 +229,7 @@ export default function PosSettings({ itemsView }) {
             <div style={{ gridColumn: "1/-1", fontSize: 12.5, color: "var(--a-mute)" }}>Οι σειρές πρέπει να είναι διαφορετικές από της Wrapp και από τις online αποδείξεις (ΑΛΠ-VIVA). Η αρίθμηση ξεκινά από το 1.</div>
           </div>
         )}
-      </Card>
+      </Card></>}
       <Card title="POS · ασύρματη παραγγελιοληψία" sub="Κινητό: mobile.psitopoleiopapachristou.gr · Ταμείο: tameio.psitopoleiopapachristou.gr · Διαχειριστικό POS: pos.psitopoleiopapachristou.gr — σύνδεση με τους χρήστες των Κρατήσεων.">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", fontSize: 14 }}>
           <span>Πάροχος παραστατικών: <b>{fiscal === "viva" ? "Viva Fiscal" : "Wrapp"}</b> {fiscal === "viva" ? null : d.wrapp.staging ? <span style={{ color: "#b45309" }}>· ΔΟΚΙΜΑΣΤΙΚΟ περιβάλλον (staging)</span> : <span style={{ color: "#15803d" }}>· πραγματικός λογαριασμός</span>}</span>
@@ -239,11 +242,13 @@ export default function PosSettings({ itemsView }) {
         </div>
       </Card>
 
+      {!only && <>
       {fiscal !== "viva" && <GoLiveCard d={d} load={load} toast={toast} />}
 
       <TerminalsCard d={d} load={load} toast={toast} />
 
       <FiscalCard d={d} load={load} api={api} />
+      </>}
 
       </>)}
       {tab === "printers" && (<>
@@ -417,7 +422,7 @@ export default function PosSettings({ itemsView }) {
       )}
 
       </>)}
-      {tab === "general" && (<>
+      {tab === "general" && !only && (<>
       <Card title="Ασφάλεια · ανοιχτά δελτία παραγγελίας" sub="Κάθε δελτίο πρέπει να κλείσει με απόδειξη μέσα σε 24 ώρες — αλλιώς ο πάροχος σταματά όλη τη διαβίβαση.">
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button className="adm-btn sm" onClick={checkNotes}>Έλεγχος τώρα</button>
