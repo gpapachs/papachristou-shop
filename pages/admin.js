@@ -174,7 +174,7 @@ export default function Admin() {
     const list = /^stats\./.test(H) ? STATS_TABS : null;
     if (list) { setPosOnly(true); setHostTabs(list); if (!list.includes(h)) setTab(list[0]); }
   }, []);
-  const TABS_V = posHost ? POS_SIDE.filter((t) => t[0] !== "pos:items" || menuView) : hostTabs ? TABS.filter((t) => hostTabs.includes(t[0])) : TABS;
+  const TABS_V = posHost ? POS_SIDE : hostTabs ? TABS.filter((t) => hostTabs.includes(t[0])) : TABS;
   const SECS = posHost ? POS_SECTIONS : SECTIONS;
   const MB = posHost ? POS_MBAR : MBAR;
   const go = (k) => { setTab(k); try { history.replaceState(null, "", "#" + k); } catch {} window.scrollTo({ top: 0 }); };
