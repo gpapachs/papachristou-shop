@@ -540,7 +540,7 @@ function Floor({ user, onOpen, onPhone, say, onErr, onOut }) {
       </div>
       {mode === "map" && ar ? (
         <div ref={boxRef} className="pos-map">
-          <svg viewBox={`-10 -10 ${(ar.width || 1000) + 20} ${(ar.height || 700) + 20}`} style={{ width: "100%", height: "auto", display: "block" }}>
+          <svg viewBox={fitBox(ar, tables)} preserveAspectRatio="xMidYMid meet" style={{ width: "100%", height: "auto", maxHeight: "calc(100dvh - 230px)", display: "block" }}>
             <FloorBase area={ar} />
             {(ar.decor || []).filter((d) => d.type === "zone").concat((ar.decor || []).filter((d) => d.type !== "zone")).map((d) => <DecorShape key={d.id || d.x + "_" + d.y} d={d} />)}
             {tables.map((t) => {
@@ -1020,10 +1020,21 @@ const XG_HUES = [212, 150, 28, 280, 340, 190, 95];
 function XgHead({ g }) {
   return <div className="xgn xgh"><b>{g.name}</b>{g.required && <i className="rq">υποχρεωτικό</i>}<i>{g.multi ? "πολλές επιλογές" : "μία επιλογή"}</i></div>;
 }
+// το πλάνο «κόβεται» γύρω από τα τραπέζια/διακοσμητικά ώστε να πιάνει όλη την οθόνη
+function fitBox(area, tables) {
+  const W = area.width || 1000, H = area.height || 700;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y, w, h, m) => { x0 = Math.min(x0, x - w / 2 - m); y0 = Math.min(y0, y - h / 2 - m); x1 = Math.max(x1, x + w / 2 + m); y1 = Math.max(y1, y + h / 2 + m); };
+  (tables || []).forEach((t) => add(+t.x || 0, +t.y || 0, +t.w || 80, +t.h || 80, 34));
+  (area.decor || []).forEach((d) => add(+d.x || 0, +d.y || 0, +d.w || 40, d.type === "plant" || d.type === "column" || d.type === "door" ? +d.w || 40 : +d.h || 40, 6));
+  if (!isFinite(x0)) return `-10 -10 ${W + 20} ${H + 20}`;
+  x0 = Math.max(-10, x0); y0 = Math.max(-10, y0); x1 = Math.min(W + 10, x1); y1 = Math.min(H + 10, y1);
+  return `${Math.round(x0)} ${Math.round(y0)} ${Math.round(x1 - x0)} ${Math.round(y1 - y0)}`;
+}
 function FloorMap({ area, tables, openBy, onPick, resBy }) {
   return (
-    <div className="pos-map" style={{ margin: 12 }}>
-      <svg viewBox={`-10 -10 ${(area.width || 1000) + 20} ${(area.height || 700) + 20}`} style={{ width: "100%", height: "auto", display: "block", maxHeight: "calc(100vh - 170px)" }}>
+    <div className="pos-map" style={{ margin: 6 }}>
+      <svg viewBox={fitBox(area, tables)} preserveAspectRatio="xMidYMid meet" style={{ width: "100%", height: "calc(100dvh - 150px)", display: "block" }}>
         <FloorBase area={area} />
         {(area.decor || []).filter((d) => d.type === "zone").concat((area.decor || []).filter((d) => d.type !== "zone")).map((d, i) => <DecorShape key={d.id || i} d={d} />)}
         {tables.map((t) => {
