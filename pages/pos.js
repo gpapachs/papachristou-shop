@@ -1031,10 +1031,41 @@ function fitBox(area, tables) {
   x0 = Math.max(-10, x0); y0 = Math.max(-10, y0); x1 = Math.min(W + 10, x1); y1 = Math.min(H + 10, y1);
   return `${Math.round(x0)} ${Math.round(y0)} ${Math.round(x1 - x0)} ${Math.round(y1 - y0)}`;
 }
-function FloorMap({ area, tables, openBy, onPick, resBy }) {
+// «άπλωμα» του πλάνου στις αναλογίες της οθόνης: μεγαλώνουν οι αποστάσεις, όχι τα τραπέζια (δεν παραμορφώνονται)
+function spreadLayout(area, tables, aspect) {
+  const vb = fitBox(area, tables).split(" ").map(Number);
+  if (!aspect || !tables || !tables.length) return { area, tables, vb: vb.join(" ") };
+  const [bx, by, bw, bh] = vb;
+  const cx = tables.map((t) => +t.x || 0), cy = tables.map((t) => +t.y || 0);
+  const cx0 = Math.min(...cx), cx1 = Math.max(...cx), cy0 = Math.min(...cy), cy1 = Math.max(...cy);
+  let sx = 1, sy = 1;
+  if (aspect > bw / bh && cx1 > cx0) sx = Math.max(1, (bh * aspect - (bw - (cx1 - cx0))) / (cx1 - cx0));
+  else if (aspect < bw / bh && cy1 > cy0) sy = Math.max(1, (bw / aspect - (bh - (cy1 - cy0))) / (cy1 - cy0));
+  sx = Math.min(sx, 2.5); sy = Math.min(sy, 2.5);
+  if (sx === 1 && sy === 1) return { area, tables, vb: vb.join(" ") };
+  const X = (x) => cx0 + (x - cx0) * sx, Y = (y) => cy0 + (y - cy0) * sy;
+  const big = new Set(["wall", "greenwall", "window", "zone", "slats", "shelf", "bar", "label", "mirror"]);
+  const decor = (area.decor || []).map((d) => ({ ...d, x: X(+d.x || 0), y: Y(+d.y || 0), w: big.has(d.type) && !(+d.rot % 180) ? (+d.w || 40) * sx : big.has(d.type) && +d.rot % 180 ? (+d.w || 40) * sy : d.w, h: big.has(d.type) && !(+d.rot % 180) ? (+d.h || 40) * sy : d.h }));
+  const t2 = tables.map((t) => ({ ...t, x: X(+t.x || 0), y: Y(+t.y || 0) }));
+  const a2 = { ...area, decor, width: (area.width || 1000) * sx + 40, height: (area.height || 700) * sy + 40 };
+  return { area: a2, tables: t2, vb: fitBox(a2, t2) };
+}
+function useAspect() {
+  const ref = useRef(null);
+  const [asp, setAsp] = useState(0);
+  useEffect(() => {
+    const el = ref.current; if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => { const r = el.getBoundingClientRect(); if (r.width && r.height) setAsp(Math.round((r.width / r.height) * 100) / 100); });
+    ro.observe(el); return () => ro.disconnect();
+  }, []);
+  return [ref, asp];
+}
+function FloorMap({ area: area0, tables: tables0, openBy, onPick, resBy }) {
+  const [boxRef, asp] = useAspect();
+  const { area, tables, vb } = useMemo(() => spreadLayout(area0, tables0, asp), [area0, tables0, asp]);
   return (
-    <div className="pos-map" style={{ margin: 6 }}>
-      <svg viewBox={fitBox(area, tables)} preserveAspectRatio="xMidYMid meet" style={{ width: "100%", height: "calc(100dvh - 150px)", display: "block" }}>
+    <div ref={boxRef} className="pos-map" style={{ margin: 6, height: "calc(100dvh - 150px)" }}>
+      <svg viewBox={vb} preserveAspectRatio="xMidYMid meet" style={{ width: "100%", height: "100%", display: "block" }}>
         <FloorBase area={area} />
         {(area.decor || []).filter((d) => d.type === "zone").concat((area.decor || []).filter((d) => d.type !== "zone")).map((d, i) => <DecorShape key={d.id || i} d={d} />)}
         {tables.map((t) => {
