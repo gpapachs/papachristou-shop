@@ -2464,7 +2464,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           </div>
         ) : (
           <div className={L2 ? "rg-body2" : "rg-body1"}>
-            <div className={"rg-cats " + (L2 ? "vcol" : "two2")} style={{ "--cols": Math.max(1, Math.ceil(catalog.cats.length / 2)) }}>
+            <div className={"rg-cats " + (L2 ? "hrow" : "two2")} style={{ "--cols": Math.max(1, Math.ceil(catalog.cats.length / 2)) }}>
               {catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={catSt(catalog, c.id)} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}
               <button className={"rg-sbtn" + (rsrch || q ? " on" : "")} title="Αναζήτηση" onClick={() => { if (rsrch || q) { setQ(""); setRsrch(false); } else setRsrch(true); }}>{rsrch || q ? "✕" : "🔍"}</button>
             </div>
@@ -2625,10 +2625,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               <button className="q-card" disabled={busy || !total} onClick={() => checkout("card", "pack")}>💳 Κάρτα<small>πακέτο · {eur(total)}</small></button>
             </div>
             <div className="rg-q3">
-              <button disabled={busy || !v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ Αναμονή</button>
-              <button disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ · τυπώνεται παραγγελία" })}>⋯ IRIS / Τιμολόγιο</button>
-              {f && f.cfg && f.cfg.hand && <button disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ · χωρίς χαρτί" })}>🤲 Στο χέρι</button>}
-              <button disabled={busy || !total} onClick={() => setPayFor({ service: "hand", rcOnly: true, label: "ΜΟΝΟ ΑΠΟΔΕΙΞΗ · χωρίς χαρτί παραγγελίας" })}>🧾 Μόνο απόδειξη</button>
+              <button className="q-hold" disabled={busy || !v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ Αναμονή</button>
+              <button className="q-inv" disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ · τυπώνεται παραγγελία" })}>⋯ IRIS / Τιμολόγιο</button>
+              {f && f.cfg && f.cfg.hand && <button className="q-hand" disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ · χωρίς χαρτί" })}>🤲 Στο χέρι</button>}
+              <button className="q-rc" disabled={busy || !total} onClick={() => setPayFor({ service: "hand", rcOnly: true, label: "ΜΟΝΟ ΑΠΟΔΕΙΞΗ · χωρίς χαρτί παραγγελίας" })}>🧾 Μόνο απόδειξη</button>
             </div>
             </>) : <>
             <button className="pos-btn big rg-hold full" disabled={busy || !v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ ΑΝΑΜΟΝΗ</button>
@@ -3854,6 +3854,19 @@ const CSS = `
 .pos .pos-chips button.xc2.on .xp2{opacity:.95}
 .pos .pos-chips button.xc2 .xq{position:absolute;top:-8px;left:-6px;background:#dc2626;color:#fff;border-radius:999px;font-size:12px;padding:1px 7px;box-shadow:0 0 0 2px var(--card)}
 .pos .pos-chips button.xc2 .xdec{position:absolute;bottom:-8px;left:-6px;width:24px;height:24px;border-radius:50%;background:#fff;color:#b91c1c;border:2px solid #dc2626;font-weight:900;line-height:19px;font-size:16px;text-align:center}
+/* lay2: κατηγορίες πάνω (ολόκληρα ονόματα) + χρωματιστά δευτερεύοντα κουμπιά πληρωμής */
+.rg.lay2 .rg-body2{display:flex!important;flex-direction:column}
+.pos .rg-cats.hrow{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px!important;padding:8px!important;border-bottom:1px solid var(--line);background:var(--card);flex:none;max-height:none;overflow:visible}
+.pos .rg-cats.hrow button{min-height:48px!important;font-size:14px!important;padding:6px 8px!important;border-radius:10px!important;white-space:normal;word-break:normal;line-height:1.15;text-align:center}
+.pos .rg-cats.hrow .rg-sbtn{min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-size:18px;cursor:pointer}
+.pos .rg-cats.hrow .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
+.rg.lay2 .rg-main{flex:1;min-height:0}
+.pos .rg-q3 button{border:0!important;color:#fff!important;min-height:48px!important;font-size:14px!important}
+.pos .rg-q3 .q-hold{background:#d97706}
+.pos .rg-q3 .q-inv{background:#7c3aed}
+.pos .rg-q3 .q-hand{background:#0d9488}
+.pos .rg-q3 .q-rc{background:#475569}
+@media (max-width:700px){.pos .rg-cats.hrow{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(110px,max-content);overflow-x:auto}}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
