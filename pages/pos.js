@@ -3801,6 +3801,27 @@ const CSS = `
 .pos .rg-tpay span{font-size:12px;font-weight:800}.pos .rg-tpay:disabled{opacity:.4}
 @media (max-width:900px){.rg-body2{grid-template-columns:120px minmax(0,1fr)}.pos .rg-cats.vcol button{font-size:13px!important;min-height:46px!important}}
 @media (max-width:700px){.rg-body2{display:flex;flex-direction:column}.pos .rg-cats.vcol{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.pos .rg-cats.vcol button{min-width:110px;text-align:center;justify-content:center}.rg.lay2 .rg-tbar{grid-template-columns:1fr 70px 70px}}
+/* Έξτρα σε παράθυρο: τα κουμπιά πάντα ορατά & σταθερά κάτω, πιο μικρά κουμπιά επιλογών */
+.pos .xmodal{overflow:hidden!important;display:flex;max-height:calc(100dvh - 16px)!important}
+.pos .xmodal .pos-xbox{flex:1;min-height:0;max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain;padding-bottom:0!important}
+.pos .xmodal .pos-xbox .xh{position:sticky;top:-12px;z-index:3;background:var(--card);margin:-12px -14px 0;padding:12px 14px 6px}
+.pos .xmodal .pos-xbox .xa{position:sticky!important;bottom:0!important;margin:0 -14px!important;padding:8px 14px calc(8px + env(safe-area-inset-bottom))!important;display:grid!important;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;box-shadow:0 -6px 14px rgba(0,0,0,.08)}
+.pos .xmodal .pos-xbox .xa .pos-btn{min-height:52px!important;font-size:15px!important;padding:6px 8px!important;line-height:1.15;margin:0}
+@media (max-width:700px){
+ .xm-wrap{padding:8px 0!important}
+ .pos .xmodal{width:96vw!important}
+ .pos .xmodal .pos-xbox{padding:12px 10px 0!important;gap:8px!important}
+ .pos .xmodal .pos-xbox .xh{margin:-12px -10px 0;padding:12px 10px 6px;font-size:15px}
+ .pos .xmodal .pos-xbox .xa{margin:0 -10px!important;padding-left:10px!important;padding-right:10px!important}
+ .pos .xmodal .xmods{padding:6px 8px!important;gap:6px!important;flex-wrap:nowrap!important;overflow-x:auto}
+ .pos .xmodal .xmods span{font-size:12px}.pos .xmodal .xmods i{display:none}
+ .pos .xmodal .xmods button{min-height:36px!important;padding:4px 12px!important;font-size:14px!important;flex:none}
+ .pos .xmodal .xg.xcol{padding:6px 8px 8px!important}
+ .pos .xmodal .xg.xcol .xgh{margin-bottom:6px}
+ .pos .xmodal .pos-xbox .pos-chips{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important}
+ .pos .xmodal .pos-xbox .pos-chips button{min-height:46px!important;font-size:13px!important;font-weight:800!important;padding:4px 4px!important;border-radius:10px!important;line-height:1.15;white-space:normal;gap:2px!important}
+ .pos .xmodal .pos-xbox .pos-chips button .xp{font-size:11px!important;padding:0 4px!important}
+}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
