@@ -98,6 +98,8 @@ tr.paidrow td{opacity:.55} tr.paidrow td.pc{opacity:1}
 #login input{width:100%;margin-bottom:10px}
 #login button{width:100%}
 .err{color:#fca5a5;font-size:13px;margin-top:8px;min-height:18px}
+table.cmp{width:100%}table.cmp .dp{font-size:11px;line-height:1.2}
+@media (max-width:640px){table.cmp{font-size:12px}table.cmp th,table.cmp td{padding:6px 4px;white-space:normal}table.cmp td:first-child{min-width:70px}}
 .futrow td{opacity:.72;background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(127,127,127,.06) 10px 20px)}
 </style>
 </head>
@@ -312,6 +314,7 @@ document.getElementById('syncExp').onclick = async () => {
 document.getElementById('tabSum').onclick = () => { tab='sum'; setTabs(); renderTable(); };
 document.getElementById('tabCmp').onclick = () => { tab='cmp'; setTabs(); loadCmp(); };
 ['cmpFrom','cmpTo','cmpMode','cmpGran'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{ if(tab==='cmp') loadCmp(); }));
+let _cmpMQ=matchMedia('(max-width:640px)'); (_cmpMQ.addEventListener?_cmpMQ.addEventListener('change',()=>{ if(tab==='cmp') renderTable(); }):0);
 document.getElementById('cmpPresetM').onclick = () => { cmpPreset('m'); loadCmp(); };
 document.getElementById('cmpPresetY').onclick = () => { cmpPreset('y'); loadCmp(); };
 document.getElementById('cmpCsv').onclick = () => {
@@ -552,6 +555,14 @@ function renderCmp(thead,tbody){
   const tp25 = T.y25 ? (T.y26-T.y25)/T.y25*100 : null, tp24 = T.h24 && T.y24 ? (T.y26-T.y24)/T.y24*100 : null;
   document.getElementById('cmpBar').innerHTML = `<span>2026 (έως σήμερα): <b style="color:var(--ink)">${eur(T.y26)}</b></span><span>2025 ίδιες ημέρες: <b style="color:var(--ink)">${eur(T.y25)}</b> ${pc(tp25)}</span><span>2024 ίδιες ημέρες: <b style="color:var(--ink)">${T.h24?eur(T.y24):'—'}</b> ${pc(tp24)}</span>${T.hf?`<span>Υπόλοιπο περιόδου (μέρες που δεν ήρθαν ακόμα): 2025 <b style="color:var(--ink)">${eur(T.f25)}</b> · 2024 <b style="color:var(--ink)">${T.f24?eur(T.f24):'—'}</b></span><span>Όλη η περίοδος: 2025 <b style="color:var(--ink)">${eur(T.a25)}</b> · 2024 <b style="color:var(--ink)">${T.a24?eur(T.a24):'—'}</b></span>`:''}<span class="muted">2026 από myDATA (μικτά) · 2025/2024 από Excel (μόνο αυτό το κατάστημα) · Δ% μόνο για τις μέρες που έχουν περάσει</span>`;
   const day=document.getElementById('cmpGran').value==='day';
+  if(matchMedia('(max-width:640px)').matches){
+    // κινητό: 4 στήλες — περίοδος | 2026 | 2025 (με Δ%) | 2024 (με Δ%)
+    const cell=(full,cmp,p,r)=> full==null ? '<span class="muted">—</span>' : `${mp(full,cmp,r)}<div class="dp">${pc(p)}</div>`;
+    thead.innerHTML='<tr><th>Περίοδος</th><th class="r gross">2026</th><th class="r">2025</th><th class="r">2024</th></tr>';
+    tbody.innerHTML = rows.map(r=>{ const f=r.fut&&!r.past; return `<tr${f?' class="futrow"':''}><td>${r.label}${f?'<div class="muted" style="font-size:10.5px">έρχεται</div>':''}${day&&r.c25?`<div class="muted" style="font-size:10.5px">↔ ${r.c25}</div>`:''}</td><td class="r gross">${f?'<span class="muted">—</span>':m(r.y26)}</td><td class="r">${cell(r.y25,r.y25c,r.p25,r)}</td><td class="r">${cell(r.y24,r.y24c,r.p24,r)}</td></tr>`; }).join('')
+      + `<tr style="font-weight:800"><td>Σύνολο<div class="muted" style="font-size:10.5px;font-weight:400">έως σήμερα</div></td><td class="r gross">${eur(T.y26)}</td><td class="r">${eur(T.y25)}<div class="dp">${pc(tp25)}</div></td><td class="r">${T.h24?eur(T.y24):'—'}<div class="dp">${pc(tp24)}</div></td></tr>`;
+    return;
+  }
   thead.innerHTML=`<tr><th>Περίοδος 2026</th><th class="r gross">2026</th>${day?'<th>2025 αντιστ.</th>':''}<th class="r">2025</th><th class="r">Δ%</th>${day?'<th>2024 αντιστ.</th>':''}<th class="r">2024</th><th class="r">Δ%</th></tr>`;
   tbody.innerHTML = rows.map(r=>`<tr${r.fut&&!r.past?' class="futrow"':''}><td>${r.label}${r.fut&&!r.past?' <span class="muted" style="font-size:11px">· έρχεται</span>':''}</td><td class="r gross">${r.fut&&!r.past?'<span class="muted">—</span>':m(r.y26)}</td>${day?`<td class="muted">${r.c25}</td>`:''}<td class="r">${mp(r.y25,r.y25c,r)}</td><td class="r">${pc(r.p25)}</td>${day?`<td class="muted">${r.c24}</td>`:''}<td class="r">${mp(r.y24,r.y24c,r)}</td><td class="r">${pc(r.p24)}</td></tr>`).join('')
     + `<tr style="font-weight:800"><td>Σύνολο (έως σήμερα)</td><td class="r gross">${eur(T.y26)}</td>${day?'<td></td>':''}<td class="r">${eur(T.y25)}</td><td class="r">${pc(tp25)}</td>${day?'<td></td>':''}<td class="r">${T.h24?eur(T.y24):'—'}</td><td class="r">${pc(tp24)}</td></tr>`;
@@ -560,7 +571,7 @@ function renderCmp(thead,tbody){
 function renderTable(){
   const thead=document.getElementById('thead'), tbody=document.getElementById('tbody');
   const tableEl=thead.parentElement;
-  if(tab==='cmp'){ tableEl.className='sum'; document.getElementById('pendBar').style.display='none'; renderCmp(thead,tbody); return; }
+  if(tab==='cmp'){ tableEl.className='cmp'; document.getElementById('pendBar').style.display='none'; renderCmp(thead,tbody); return; }
   tableEl.className = (tab==='exp' ? 'fixed exp' : tab==='sup' ? 'fixed sup' : 'sum');
   if(tab!=='exp') document.getElementById('pendBar').style.display='none';
   if(tab==='sup'){
