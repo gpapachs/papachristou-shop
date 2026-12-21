@@ -98,7 +98,7 @@ tr.paidrow td{opacity:.55} tr.paidrow td.pc{opacity:1}
 #login input{width:100%;margin-bottom:10px}
 #login button{width:100%}
 .err{color:#fca5a5;font-size:13px;margin-top:8px;min-height:18px}
-table.cmp{width:100%}table.cmp .dp{font-size:11px;line-height:1.2}
+table.cmp{width:100%}table.cmp .dp{font-size:11px;line-height:1.2}table.cmp .cd{font-size:10.5px;color:var(--muted);white-space:nowrap;line-height:1.2;margin-bottom:2px}
 @media (max-width:640px){table.cmp{font-size:12px}table.cmp th,table.cmp td{padding:6px 4px;white-space:normal}table.cmp td:first-child{min-width:70px}}
 .futrow td{opacity:.72;background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(127,127,127,.06) 10px 20px)}
 </style>
@@ -557,9 +557,9 @@ function renderCmp(thead,tbody){
   const day=document.getElementById('cmpGran').value==='day';
   if(matchMedia('(max-width:640px)').matches){
     // κινητό: 4 στήλες — περίοδος | 2026 | 2025 (με Δ%) | 2024 (με Δ%)
-    const cell=(full,cmp,p,r)=> full==null ? '<span class="muted">—</span>' : `${mp(full,cmp,r)}<div class="dp">${pc(p)}</div>`;
+    const cell=(full,cmp,p,r,cd)=> `${day&&cd?`<div class="cd">${cd}</div>`:''}${full==null ? '<span class="muted">—</span>' : `${mp(full,cmp,r)}<div class="dp">${pc(p)}</div>`}`;
     thead.innerHTML='<tr><th>Περίοδος</th><th class="r gross">2026</th><th class="r">2025</th><th class="r">2024</th></tr>';
-    tbody.innerHTML = rows.map(r=>{ const f=r.fut&&!r.past; return `<tr${f?' class="futrow"':''}><td>${r.label}${f?'<div class="muted" style="font-size:10.5px">έρχεται</div>':''}${day&&r.c25?`<div class="muted" style="font-size:10.5px">↔ ${r.c25}</div>`:''}</td><td class="r gross">${f?'<span class="muted">—</span>':m(r.y26)}</td><td class="r">${cell(r.y25,r.y25c,r.p25,r)}</td><td class="r">${cell(r.y24,r.y24c,r.p24,r)}</td></tr>`; }).join('')
+    tbody.innerHTML = rows.map(r=>{ const f=r.fut&&!r.past; return `<tr${f?' class="futrow"':''}><td>${r.label}${f?'<div class="muted" style="font-size:10.5px">έρχεται</div>':''}</td><td class="r gross">${f?'<span class="muted">—</span>':m(r.y26)}</td><td class="r">${cell(r.y25,r.y25c,r.p25,r,r.c25)}</td><td class="r">${cell(r.y24,r.y24c,r.p24,r,r.c24)}</td></tr>`; }).join('')
       + `<tr style="font-weight:800"><td>Σύνολο<div class="muted" style="font-size:10.5px;font-weight:400">έως σήμερα</div></td><td class="r gross">${eur(T.y26)}</td><td class="r">${eur(T.y25)}<div class="dp">${pc(tp25)}</div></td><td class="r">${T.h24?eur(T.y24):'—'}<div class="dp">${pc(tp24)}</div></td></tr>`;
     return;
   }
