@@ -2320,6 +2320,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             </button>
           ))}
           {L2 ? (<>
+            <div className="rg-tsearch"><input placeholder="🔍 Αναζήτηση είδους / κωδικός" value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setRsrch(false)} />{q && <button onClick={() => setQ("")} aria-label="Καθάρισμα">✕</button>}</div>
             <button className={"rg-out rg-tbtn" + (tools ? " on" : "")} onClick={() => setTools((x) => !x)} title="Εργαλεία" aria-label="Εργαλεία">☰</button>
             {tools && <div className="rg-menu-bg" style={{ zIndex: 40 }} onClick={() => setTools(false)} />}
             {tools && <div className="rg-tools" onClick={() => setTools(false)}>
@@ -2466,10 +2467,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           <div className={L2 ? "rg-body2" : "rg-body1"}>
             <div className={"rg-cats " + (L2 ? "hrow" : "two2")} style={{ "--cols": Math.max(1, Math.ceil(catalog.cats.length / 2)) }}>
               {catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={catSt(catalog, c.id)} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}
-              <button className={"rg-sbtn" + (rsrch || q ? " on" : "")} title="Αναζήτηση" onClick={() => { if (rsrch || q) { setQ(""); setRsrch(false); } else setRsrch(true); }}>{rsrch || q ? "✕" : "🔍"}</button>
+              {!L2 && <button className={"rg-sbtn" + (rsrch || q ? " on" : "")} title="Αναζήτηση" onClick={() => { if (rsrch || q) { setQ(""); setRsrch(false); } else setRsrch(true); }}>{rsrch || q ? "✕" : "🔍"}</button>}
             </div>
             <div className="rg-main">
-            {(rsrch || q) && <div className="rg-srow"><input autoFocus className="rg-search" placeholder="🔍 Αναζήτηση / κωδικός" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
+            {!L2 && (rsrch || q) && <div className="rg-srow"><input autoFocus className="rg-search" placeholder="🔍 Αναζήτηση / κωδικός" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
             {L2 && !s && (() => { const fv2 = favTop(catalog.items.filter((i) => !i.soldout).filter(fitK), 8); return fv2.length ? <div className="rg-fav"><span>★ Συχνά</span>{fv2.map((it) => <button key={it.id} style={tileStyle(catalog, it)} onClick={() => tapItem(it)}>{nameFor(ui, it.name)}<b>{eur(prc(it))}</b></button>)}</div> : null; })()}
             <div className={"pos-items tiles sz-m catc cols" + (ui.cols || 7)}>
               {items.map((it) => {
@@ -3867,6 +3868,10 @@ const CSS = `
 .pos .rg-q3 .q-hand{background:#0d9488}
 .pos .rg-q3 .q-rc{background:#475569}
 @media (max-width:700px){.pos .rg-cats.hrow{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(110px,max-content);overflow-x:auto}}
+.rg-tsearch{flex:1 1 260px;min-width:160px;max-width:460px;position:relative;display:flex;align-items:center;margin:0 4px}
+.pos .rg-tsearch input{width:100%;height:48px;border-radius:12px;border:1px solid color-mix(in srgb,var(--sk-btx,#94a3b8) 30%,transparent);background:var(--card);color:var(--txt);font-size:16px;padding:0 40px 0 14px;outline:none}
+.pos .rg-tsearch input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.25)}
+.pos .rg-tsearch button{position:absolute;right:6px;border:0;background:transparent;color:var(--txt);font-size:18px;cursor:pointer;width:32px;height:32px}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
