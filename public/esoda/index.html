@@ -98,6 +98,7 @@ tr.paidrow td{opacity:.55} tr.paidrow td.pc{opacity:1}
 #login input{width:100%;margin-bottom:10px}
 #login button{width:100%}
 .err{color:#fca5a5;font-size:13px;margin-top:8px;min-height:18px}
+.futrow td{opacity:.72;background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(127,127,127,.06) 10px 20px)}
 </style>
 </head>
 <body>
@@ -316,7 +317,7 @@ document.getElementById('cmpPresetY').onclick = () => { cmpPreset('y'); loadCmp(
 document.getElementById('cmpCsv').onclick = () => {
   const rows=cmpRows(); const head=['Περίοδος','2026','2025 (αντιστ.)','Δ% 2025','2024 (αντιστ.)','Δ% 2024'];
   const f=(n)=>n==null?'':n.toFixed(2).replace('.',',');
-  const body=rows.map(r=>[r.label,f(r.y26),f(r.y25),r.p25==null?'':Math.round(r.p25)+'%',f(r.y24),r.p24==null?'':Math.round(r.p24)+'%']);
+  const body=rows.map(r=>[r.label,r.fut&&!r.past?'':f(r.y26),f(r.y25),r.p25==null?'':Math.round(r.p25)+'%',f(r.y24),r.p24==null?'':Math.round(r.p24)+'%']);
   const csv=[head,...body].map(a=>a.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(';')).join('\r\n');
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})); a.download='sygkrisi_'+document.getElementById('cmpFrom').value+'_'+document.getElementById('cmpTo').value+'.csv'; a.click();
 };
@@ -487,7 +488,8 @@ const pD=(s)=>{ const [y,m,dd]=s.split('-').map(Number); return new Date(y,m-1,d
 function cmpPreset(k){
   const t=new Date();
   document.getElementById('cmpFrom').value = k==='y' ? t.getFullYear()+'-01-01' : isoD(new Date(t.getFullYear(),t.getMonth(),1));
-  document.getElementById('cmpTo').value = isoD(t);
+  // ως το τέλος του μήνα/έτους: οι μέρες μετά από σήμερα δείχνουν μόνο τα προηγούμενα έτη (τι έρχεται)
+  document.getElementById('cmpTo').value = k==='y' ? t.getFullYear()+'-12-31' : isoD(new Date(t.getFullYear(),t.getMonth()+1,0));
 }
 // αντίστοιχη ημέρα: ίδια ημερομηνία ή ίδια ημέρα εβδομάδας (−364 / −728 ημέρες)
 function mapBack(ds, years){
@@ -525,29 +527,33 @@ function cmpRows(){
     if(gran==='month'){ key=ds.slice(0,7); label=['Ιανουάριος','Φεβρουάριος','Μάρτιος','Απρίλιος','Μάιος','Ιούνιος','Ιούλιος','Αύγουστος','Σεπτέμβριος','Οκτώβριος','Νοέμβριος','Δεκέμβριος'][d.getMonth()]+' '+d.getFullYear(); }
     else if(gran==='week'){ const m=new Date(d); m.setDate(m.getDate()-((m.getDay()+6)%7)); const e=new Date(m); e.setDate(e.getDate()+6); key=isoD(m); label='Εβδ. '+m.getDate()+'/'+(m.getMonth()+1)+' – '+e.getDate()+'/'+(e.getMonth()+1); }
     else { key=ds; label=DOWS[d.getDay()]+' '+d.getDate()+'/'+(d.getMonth()+1); }
-    if(!groups.has(key)) groups.set(key,{key,label,y26:null,y25:null,y24:null,c25:'',c24:''});
+    if(!groups.has(key)) groups.set(key,{key,label,y26:null,y25:null,y24:null,y25c:null,y24c:null,fut:0,past:0,c25:'',c24:''});
     const g=groups.get(key);
     const m25=mapBack(ds,1), m24=mapBack(ds,2);
-    if(ds<=today){ g.y26=(g.y26||0)+(cur[ds]||0); }
+    const past = ds<=today;
+    if(past){ g.y26=(g.y26||0)+(cur[ds]||0); g.past++; } else g.fut++;
     const v25=hv(m25), v24=hv(m24);
-    if(v25!=null) g.y25=(g.y25||0)+v25;
-    if(v24!=null) g.y24=(g.y24||0)+v24;
+    if(v25!=null){ g.y25=(g.y25||0)+v25; if(past) g.y25c=(g.y25c||0)+v25; }
+    if(v24!=null){ g.y24=(g.y24||0)+v24; if(past) g.y24c=(g.y24c||0)+v24; }
     if(gran==='day'){ const a=pD(m25), b=pD(m24); g.c25=DOWS[a.getDay()]+' '+a.getDate()+'/'+(a.getMonth()+1); g.c24=DOWS[b.getDay()]+' '+b.getDate()+'/'+(b.getMonth()+1); }
   }
   const pct=(a,b)=> a==null||b==null||!b ? null : (a-b)/b*100;
-  return [...groups.values()].map(g=>({...g,p25:pct(g.y26,g.y25),p24:pct(g.y26,g.y24)}));
+  // Δ% μόνο στις μέρες που έχουν περάσει (ίδιο εύρος και στα 2 έτη)
+  return [...groups.values()].map(g=>({...g,p25:pct(g.y26,g.y25c),p24:pct(g.y26,g.y24c)}));
 }
 function renderCmp(thead,tbody){
   const rows=cmpRows();
   const pc=(p)=> p==null ? '<span class="muted">—</span>' : `<span class="${p>=0?'pos':'neg'}">${p>=0?'+':''}${Math.round(p)}%</span>`;
   const m=(v)=> v==null ? '<span class="muted">—</span>' : eur(v);
-  const T={y26:0,y25:0,y24:0,h24:false};
-  rows.forEach(r=>{ if(r.y26!=null){ T.y26+=r.y26; T.y25+=r.y25||0; if(r.y24!=null){T.y24+=r.y24; T.h24=true;} } });
+  const mp=(full,cmp,r)=> full==null ? '<span class="muted">—</span>' : (r.fut && r.past && cmp!=null && Math.abs(full-cmp)>0.005 ? `${eur(full)}<div class="muted" style="font-size:11px">έως σήμερα ${eur(cmp)}</div>` : eur(full));
+  const T={y26:0,y25:0,y24:0,h24:false,f25:0,f24:0,hf:false,a25:0,a24:0};
+  rows.forEach(r=>{ if(r.y26!=null){ T.y26+=r.y26; T.y25+=r.y25c||0; if(r.y24c!=null){T.y24+=r.y24c; T.h24=true;} }
+    T.a25+=r.y25||0; T.a24+=r.y24||0; T.f25+=(r.y25||0)-(r.y25c||0); T.f24+=(r.y24||0)-(r.y24c||0); if(r.fut) T.hf=true; });
   const tp25 = T.y25 ? (T.y26-T.y25)/T.y25*100 : null, tp24 = T.h24 && T.y24 ? (T.y26-T.y24)/T.y24*100 : null;
-  document.getElementById('cmpBar').innerHTML = `<span>2026 (έως σήμερα): <b style="color:var(--ink)">${eur(T.y26)}</b></span><span>2025 ίδιες ημέρες: <b style="color:var(--ink)">${eur(T.y25)}</b> ${pc(tp25)}</span><span>2024 ίδιες ημέρες: <b style="color:var(--ink)">${T.h24?eur(T.y24):'—'}</b> ${pc(tp24)}</span><span class="muted">2026 από myDATA (μικτά) · 2025/2024 από Excel (μόνο αυτό το κατάστημα)</span>`;
+  document.getElementById('cmpBar').innerHTML = `<span>2026 (έως σήμερα): <b style="color:var(--ink)">${eur(T.y26)}</b></span><span>2025 ίδιες ημέρες: <b style="color:var(--ink)">${eur(T.y25)}</b> ${pc(tp25)}</span><span>2024 ίδιες ημέρες: <b style="color:var(--ink)">${T.h24?eur(T.y24):'—'}</b> ${pc(tp24)}</span>${T.hf?`<span>Υπόλοιπο περιόδου (μέρες που δεν ήρθαν ακόμα): 2025 <b style="color:var(--ink)">${eur(T.f25)}</b> · 2024 <b style="color:var(--ink)">${T.f24?eur(T.f24):'—'}</b></span><span>Όλη η περίοδος: 2025 <b style="color:var(--ink)">${eur(T.a25)}</b> · 2024 <b style="color:var(--ink)">${T.a24?eur(T.a24):'—'}</b></span>`:''}<span class="muted">2026 από myDATA (μικτά) · 2025/2024 από Excel (μόνο αυτό το κατάστημα) · Δ% μόνο για τις μέρες που έχουν περάσει</span>`;
   const day=document.getElementById('cmpGran').value==='day';
   thead.innerHTML=`<tr><th>Περίοδος 2026</th><th class="r gross">2026</th>${day?'<th>2025 αντιστ.</th>':''}<th class="r">2025</th><th class="r">Δ%</th>${day?'<th>2024 αντιστ.</th>':''}<th class="r">2024</th><th class="r">Δ%</th></tr>`;
-  tbody.innerHTML = rows.map(r=>`<tr><td>${r.label}</td><td class="r gross">${m(r.y26)}</td>${day?`<td class="muted">${r.c25}</td>`:''}<td class="r">${m(r.y25)}</td><td class="r">${pc(r.p25)}</td>${day?`<td class="muted">${r.c24}</td>`:''}<td class="r">${m(r.y24)}</td><td class="r">${pc(r.p24)}</td></tr>`).join('')
+  tbody.innerHTML = rows.map(r=>`<tr${r.fut&&!r.past?' class="futrow"':''}><td>${r.label}${r.fut&&!r.past?' <span class="muted" style="font-size:11px">· έρχεται</span>':''}</td><td class="r gross">${r.fut&&!r.past?'<span class="muted">—</span>':m(r.y26)}</td>${day?`<td class="muted">${r.c25}</td>`:''}<td class="r">${mp(r.y25,r.y25c,r)}</td><td class="r">${pc(r.p25)}</td>${day?`<td class="muted">${r.c24}</td>`:''}<td class="r">${mp(r.y24,r.y24c,r)}</td><td class="r">${pc(r.p24)}</td></tr>`).join('')
     + `<tr style="font-weight:800"><td>Σύνολο (έως σήμερα)</td><td class="r gross">${eur(T.y26)}</td>${day?'<td></td>':''}<td class="r">${eur(T.y25)}</td><td class="r">${pc(tp25)}</td>${day?'<td></td>':''}<td class="r">${T.h24?eur(T.y24):'—'}</td><td class="r">${pc(tp24)}</td></tr>`;
 }
 
