@@ -1469,6 +1469,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
   const add = (it) => {
     if (it.soldout) { if (FEAT.soldout_enabled && can(user, "soldout")) { setOpenX({ id: it.id, pick: {} }); return; } say(`🚫 Το «${it.name}» έχει τελειώσει`, true); return; }
     if (openX) { const same = openX.id === it.id; setOpenX(null); if (same) return; }
+    favBump(it.id);
     if (groupsOf(it).some((g) => g.required)) setOpenX({ id: it.id, pick: {} }); else addNow(it);
   };
   const toggleX = (it) => setOpenX((o) => (o && o.id === it.id ? null : { id: it.id, pick: {} }));
@@ -1980,6 +1981,9 @@ function ReprintChooser({ ticketId, onDone, say, onErr, deliv }) {
 
 // ================= ΤΑΜΕΙΟ: μοιρασμένη οθόνη (αριστερά κατάλογος, δεξιά παραγγελία) =================
 const EMPTY_V = { ticket: null, lines: [], rounds: [], due: 0 };
+// «Συχνά» (νέα διάταξη): μετρητής πατημάτων ανά είδος σε αυτή τη συσκευή, τελευταίες 14 ημέρες
+const favBump = (id) => { try { const d = Math.floor(Date.now() / 864e5); const m = JSON.parse(localStorage.getItem("pos_fav_v1") || "{}"); const r = m[id] || {}; r[d] = (r[d] || 0) + 1; for (const k of Object.keys(r)) if (d - k > 14) delete r[k]; m[id] = r; localStorage.setItem("pos_fav_v1", JSON.stringify(m)); } catch {} };
+const favTop = (items, n) => { try { const d = Math.floor(Date.now() / 864e5); const m = JSON.parse(localStorage.getItem("pos_fav_v1") || "{}"); const sc = (id) => Object.entries(m[id] || {}).reduce((a, [k, v]) => a + (d - k <= 14 ? v : 0), 0); return items.map((i) => [i, sc(i.id)]).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, n).map(([i]) => i); } catch { return []; } };
 const PAY_OPTS = [["cash", "💶 Μετρητά"], ["card", "💳 Κάρτα"], ["iris", "📲 IRIS"]];
 
 function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) {
@@ -2009,6 +2013,8 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const [payFor, setPayFor] = useState(null);   // { service } → παράθυρο πληρωμής
   const [askPrint, setAskPrint] = useState(null); // { ticket_id, total, payment }
   const [thm, setThm] = useState(false); // παράθυρο επιλογής θέματος
+  const [tools, setTools] = useState(false); // ☰ εργαλεία (νέα διάταξη)
+  const L2 = !!ui.lay2;
   const [day, setDay] = useState(false); // ταμείο ημέρας (Χ / Ζ)
   const [rcp, setRcp] = useState(false); // επανεκτύπωση απόδειξης
   const [cxd, setCxd] = useState(null);  // ακύρωση διανομής (επιβεβαίωση)
@@ -2277,7 +2283,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
   const st = (o) => (!o ? "free" : o.drafts ? "draft" : o.due > 0 ? "busy" : "paid");
 
   return (
-    <div className={"rg pane-" + pane + (showTables ? " full" : "")}>
+    <div className={"rg pane-" + pane + (showTables ? " full" : "") + (L2 ? " lay2" : "")}>
       <PrintAlert p={f && f.print} />
       <HealthBar f={f} user={user} />
       {RS.ui}
@@ -2288,6 +2294,20 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               {l}{opens[k].length ? <i>{opens[k].length}</i> : null}
             </button>
           ))}
+          {L2 ? (<>
+            <button className={"rg-out rg-tbtn" + (tools ? " on" : "")} onClick={() => setTools((x) => !x)} title="Εργαλεία" aria-label="Εργαλεία">☰</button>
+            {tools && <div className="rg-menu-bg" style={{ zIndex: 40 }} onClick={() => setTools(false)} />}
+            {tools && <div className="rg-tools" onClick={() => setTools(false)}>
+          {FEAT.kds_enabled && FEAT.kds_button && can(user, "kds") && <button className="rg-kds tl-i" onClick={() => window.open("/kds", "papa_kds")} title="Οθόνη κουζίνας (KDS)">👨‍🍳 KDS</button>}
+          {can(user, "x") && <button className="rg-out tl-i" onClick={() => setDay(true)} title="Ταμείο ημέρας · Χ / Ζ" aria-label="Ταμείο ημέρας">📊</button>}
+          {can(user, "reprint_receipt") && <button className="rg-out tl-i" onClick={() => setRcp(true)} title="Επανεκτύπωση απόδειξης" aria-label="Επανεκτύπωση απόδειξης">🧾</button>}
+          {FEAT.soldout_enabled && can(user, "soldout") && <button className="rg-out tl-i" onClick={() => setSo(true)} title="Τελείωσαν (86)" aria-label="Τελείωσαν">🚫</button>}
+          {can(user, "catalog") && <button className="rg-out tl-i" onClick={() => setCe(true)} title="Κατάλογος: ονόματα, ενεργό/ανενεργό" aria-label="Κατάλογος">✏️</button>}
+          <button className="rg-out tl-i" onClick={() => setThm(true)} title="Θέμα εμφάνισης" aria-label="Θέμα εμφάνισης">🎨</button>
+          <button className="rg-out tl-i" onClick={onOut} title={user.name}>⏻</button>
+              <div className="tl-who">{user.name}</div>
+            </div>}
+          </>) : (<>
           {FEAT.kds_enabled && FEAT.kds_button && can(user, "kds") && <button className="rg-kds" onClick={() => window.open("/kds", "papa_kds")} title="Οθόνη κουζίνας (KDS)">👨‍🍳 KDS</button>}
           {can(user, "x") && <button className="rg-out" onClick={() => setDay(true)} title="Ταμείο ημέρας · Χ / Ζ" aria-label="Ταμείο ημέρας">📊</button>}
           {can(user, "reprint_receipt") && <button className="rg-out" onClick={() => setRcp(true)} title="Επανεκτύπωση απόδειξης" aria-label="Επανεκτύπωση απόδειξης">🧾</button>}
@@ -2295,6 +2315,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           {can(user, "catalog") && <button className="rg-out" onClick={() => setCe(true)} title="Κατάλογος: ονόματα, ενεργό/ανενεργό" aria-label="Κατάλογος">✏️</button>}
           <button className="rg-out" onClick={() => setThm(true)} title="Θέμα εμφάνισης" aria-label="Θέμα εμφάνισης">🎨</button>
           <button className="rg-out" onClick={onOut} title={user.name}>⏻</button>
+          </>)}
         </div>
 
         <div className="rg-strip">
@@ -2417,12 +2438,14 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
             </div>
           </div>
         ) : (
-          <>
-            <div className="rg-cats two2" style={{ "--cols": Math.max(1, Math.ceil(catalog.cats.length / 2)) }}>
+          <div className={L2 ? "rg-body2" : "rg-body1"}>
+            <div className={"rg-cats " + (L2 ? "vcol" : "two2")} style={{ "--cols": Math.max(1, Math.ceil(catalog.cats.length / 2)) }}>
               {catalog.cats.map((c) => <button key={c.id} data-ic={catIcon(c.name)} style={catSt(catalog, c.id)} className={!s && cat === c.id ? "on" : ""} onClick={() => { setCat(c.id); setQ(""); setOpenX(null); }}>{nameFor(ui, c.name)}</button>)}
               <button className={"rg-sbtn" + (rsrch || q ? " on" : "")} title="Αναζήτηση" onClick={() => { if (rsrch || q) { setQ(""); setRsrch(false); } else setRsrch(true); }}>{rsrch || q ? "✕" : "🔍"}</button>
             </div>
+            <div className="rg-main">
             {(rsrch || q) && <div className="rg-srow"><input autoFocus className="rg-search" placeholder="🔍 Αναζήτηση / κωδικός" value={q} onChange={(e) => setQ(e.target.value)} /></div>}
+            {L2 && !s && (() => { const fv2 = favTop(catalog.items.filter((i) => !i.soldout).filter(fitK), 8); return fv2.length ? <div className="rg-fav"><span>★ Συχνά</span>{fv2.map((it) => <button key={it.id} style={tileStyle(catalog, it)} onClick={() => tapItem(it)}>{nameFor(ui, it.name)}<b>{eur(prc(it))}</b></button>)}</div> : null; })()}
             <div className={"pos-items tiles sz-m catc cols" + (ui.cols || 7)}>
               {items.map((it) => {
                 const inDraft = drafts.filter((l) => l.item_id === it.id).reduce((a, l) => a + l.qty, 0);
@@ -2469,8 +2492,22 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               })}
               {!items.length && <div className="pos-empty">Τίποτα εδώ.</div>}
             </div>
-          </>
+            </div>
+          </div>
         )}
+        {L2 && (() => {
+          const depa = opens.tables.filter((o) => tcOn() && tcSt(o, o.table_id) === "depa").length;
+          return (
+            <div className="rg-status">
+              {depa > 0 && <button className="st-depa" onClick={() => { setTab("tables"); pick(null); }}>⚠ ΔΕΠΑ σε εκκρεμότητα · {depa}</button>}
+              {parked.length > 0 && <button className="st-park" onClick={() => { setTab("take"); setPendList(true); }}>⏸ Σε αναμονή · {parked.length}</button>}
+              <button onClick={() => { setTab("tables"); pick(null); }}>🍽 Ανοιχτά τραπέζια · {opens.tables.length}</button>
+              <button onClick={() => { setTab("deliv"); pick(null); }}>🛵 Delivery · {opens.deliv.length}</button>
+              <span className="st-sp" />
+              <span className="st-who">{user.name}</span>
+            </div>
+          );
+        })()}
       </div>
 
       {!(showTables || (tab === "deliv" && !cur)) && (
@@ -2543,6 +2580,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                 )}
                 <div className="rg-tbar">
                   <button className="rg-send" disabled={busy || !drafts.length} onClick={sendOnly}>➤ ΑΠΟΣΤΟΛΗ{drafts.length ? <i>{drafts.reduce((a, l) => a + l.qty, 0)}</i> : null}</button>
+                  {L2 && <button className="rg-tpay" disabled={busy || !total || !!block} title={block || ""} onClick={() => setPayFor({ service: null, label: "Κλείσιμο " + (tk ? tk.table_name : ""), table: true, mode: "all", sel: {} })}>💳<span>Πληρωμή</span></button>}
                   <button className={"rg-more" + (menu ? " on" : "")} onClick={() => setMenu((m) => !m)}>{menu ? "✕" : "☰"}<span>{menu ? "Κλείσιμο" : "Ενέργειες"}</span></button>
                 </div>
               </div>
@@ -2556,7 +2594,18 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
               </div>
             </>
           ) : (
-            <>
+            L2 ? (<>
+            <div className="rg-q2">
+              <button className="q-cash" disabled={busy || !total} onClick={() => checkout("cash", "pack")}>💶 Μετρητά<small>πακέτο · {eur(total)}</small></button>
+              <button className="q-card" disabled={busy || !total} onClick={() => checkout("card", "pack")}>💳 Κάρτα<small>πακέτο · {eur(total)}</small></button>
+            </div>
+            <div className="rg-q3">
+              <button disabled={busy || !v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ Αναμονή</button>
+              <button disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ · τυπώνεται παραγγελία" })}>⋯ IRIS / Τιμολόγιο</button>
+              {f && f.cfg && f.cfg.hand && <button disabled={busy || !total} onClick={() => setPayFor({ service: "hand", label: "ΣΤΟ ΧΕΡΙ · χωρίς χαρτί" })}>🤲 Στο χέρι</button>}
+              <button disabled={busy || !total} onClick={() => setPayFor({ service: "hand", rcOnly: true, label: "ΜΟΝΟ ΑΠΟΔΕΙΞΗ · χωρίς χαρτί παραγγελίας" })}>🧾 Μόνο απόδειξη</button>
+            </div>
+            </>) : <>
             <button className="pos-btn big rg-hold full" disabled={busy || !v.lines.length} onClick={() => setHold({ note: (tk && tk.note) || "" })}>⏸ ΑΝΑΜΟΝΗ</button>
             <div className="rg-acts">
               <button className="pos-btn big rg-pack" style={f && f.cfg && f.cfg.hand ? undefined : { gridColumn: "1/-1" }} disabled={busy || !total} onClick={() => setPayFor({ service: "pack", label: "ΠΑΚΕΤΟ · τυπώνεται παραγγελία" })}>🛍 ΠΑΚΕΤΟ</button>
@@ -2579,6 +2628,11 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="pos-kpw" onClick={() => setThm(false)}>
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
             <div style={{ margin: "4px 0 12px" }}><DevicePrinter /></div>
+            <div className="mh">Διάταξη ταμείου · αυτή η συσκευή</div>
+            <div className="rg-themes">
+              <button className={!L2 ? "on" : ""} onClick={() => setUi({ lay2: false })}>Κλασική</button>
+              <button className={L2 ? "on" : ""} onClick={() => setUi({ lay2: true })}>✨ Νέα (δοκιμαστική)</button>
+            </div>
             <div className="mh">Στήλες προϊόντων</div>
             <div className="rg-themes">
               {[5, 6, 7, 8].map((n) => <button key={n} className={(ui.cols || 7) === n ? "on" : ""} onClick={() => setUi({ cols: n })}>{n} στήλες</button>)}
@@ -3701,6 +3755,52 @@ const CSS = `
 /* κουμπιά κατηγοριών & λειτουργιών: τα ονόματα να χωράνε (όχι κόψιμο στη μέση) */
 @media (max-width:700px){.pos .rg-cats.two2{grid-template-columns:repeat(var(--cols),minmax(112px,1fr)) 56px!important;overflow-x:auto}.pos .rg-cats.two2 button{white-space:nowrap;word-break:normal}}
 @media (max-width:820px){.pos .rg-modes button{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px!important;padding-left:4px;padding-right:4px}}
+/* ===== Νέα διάταξη ταμείου (ui.lay2) ===== */
+.rg.lay2 .rg-left{position:relative}
+.rg.lay2 .rg-modes{align-items:stretch}
+.rg.lay2 .rg-modes button:not(.rg-out):not(.rg-kds){padding:12px 8px;font-size:15px}
+.rg.lay2 .rg-tbtn{font-size:22px!important}
+.rg-tools{position:absolute;right:10px;top:64px;z-index:41;background:var(--sheet,#fff);color:var(--txt);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.25);padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;width:min(360px,92vw)}
+.rg-tools .tl-i{width:auto!important;height:auto!important;min-height:52px;display:flex!important;align-items:center;gap:8px;justify-content:flex-start!important;padding:8px 12px!important;border:1px solid var(--line)!important;border-radius:10px!important;background:var(--card)!important;color:var(--txt)!important;font-size:18px!important;flex:none}
+.rg-tools .tl-i::after{content:attr(title);font-size:13px;font-weight:700}
+.rg-tools .rg-kds.tl-i::after{content:""}
+.rg-tools .tl-who{grid-column:1/-1;font-size:12px;opacity:.6;text-align:center;padding-top:2px}
+.rg-body1{display:contents}
+.rg-body2{flex:1;min-height:0;display:grid;grid-template-columns:168px minmax(0,1fr)}
+.rg-main{min-width:0;overflow-y:auto}
+.pos .rg-cats.vcol{display:flex!important;flex-direction:column;gap:6px!important;padding:8px!important;overflow-y:auto;border-right:1px solid var(--line);background:var(--card)}
+.pos .rg-cats.vcol button{min-height:54px!important;font-size:15px!important;text-align:left;justify-content:flex-start;padding:8px 10px!important;border-radius:10px!important;white-space:normal;word-break:normal;line-height:1.15;flex:none}
+.pos .rg-cats.vcol .rg-sbtn{order:-1;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-size:16px;cursor:pointer}
+.pos .rg-cats.vcol .rg-sbtn.on{background:#3b82f6;border-color:#3b82f6;color:#fff}
+.rg-fav{display:flex;gap:6px;padding:8px 10px 0;overflow-x:auto;align-items:center}
+.rg-fav span{font-size:12px;font-weight:800;opacity:.7;white-space:nowrap}
+.pos .rg-fav button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid var(--line);border-left:5px solid var(--pc,var(--cc,hsl(var(--h,210) 60% 52%)));border-radius:8px;background:var(--card);color:var(--txt);padding:6px 10px;font-weight:700;font-size:13px;cursor:pointer;max-width:170px;text-align:left}
+.pos .rg-fav button b{font-size:12px;opacity:.75}
+.rg-status{display:flex;gap:6px;align-items:center;padding:6px 8px;border-top:1px solid var(--line);background:var(--card);overflow-x:auto;flex:none;position:sticky;bottom:0;z-index:5}
+.pos .rg-status button{flex:none;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--txt);padding:6px 12px;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
+.pos .rg-status .st-depa{background:#fef3c7;border-color:#f59e0b;color:#633806}
+.pos .rg-status .st-park{background:#ede9fe;border-color:#a78bfa;color:#3c3489}
+.rg-status .st-sp{flex:1}.rg-status .st-who{font-size:12px;opacity:.6;white-space:nowrap}
+.rg.lay2 .rg-left{display:flex;flex-direction:column;overflow:hidden}
+.rg.lay2 .rg-left>.cf-grid,.rg.lay2 .rg-left>.dv2,.rg.lay2 .rg-left>.pos-map{flex:1;overflow-y:auto}
+/* δεξιά στήλη σαν απόδειξη */
+.rg.lay2 .rg-oh b{font-size:20px;letter-spacing:.01em}
+.rg.lay2 .rg-lines .rg-l{border-bottom:1px dashed var(--line);border-radius:0!important}
+.rg.lay2 .rg-total{border-top:2px solid var(--txt);padding-top:8px;margin-top:4px}
+.rg.lay2 .rg-total b{font-size:38px;font-variant-numeric:tabular-nums}
+.rg-q2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pos .rg-q2 button{min-height:76px;border:0;border-radius:14px;color:#fff!important;font-size:20px;font-weight:900!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.pos .rg-q2 button small{font-size:12px;font-weight:700;opacity:.9}
+.pos .rg-q2 .q-cash{background:#16a34a}.pos .rg-q2 .q-card{background:#2563eb}
+.pos .rg-q2 button:disabled{opacity:.45}
+.rg-q3{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pos .rg-q3 button{flex:1 1 45%;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt)!important;font-weight:700!important;font-size:13px;cursor:pointer}
+.pos .rg-q3 button:disabled{opacity:.45}
+.rg.lay2 .rg-tbar{grid-template-columns:1fr 92px 92px}
+.pos .rg-tpay{border:0;border-radius:16px;background:#2563eb;color:#fff!important;font-size:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+.pos .rg-tpay span{font-size:12px;font-weight:800}.pos .rg-tpay:disabled{opacity:.4}
+@media (max-width:900px){.rg-body2{grid-template-columns:120px minmax(0,1fr)}.pos .rg-cats.vcol button{font-size:13px!important;min-height:46px!important}}
+@media (max-width:700px){.rg-body2{display:flex;flex-direction:column}.pos .rg-cats.vcol{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.pos .rg-cats.vcol button{min-width:110px;text-align:center;justify-content:center}.rg.lay2 .rg-tbar{grid-template-columns:1fr 70px 70px}}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
