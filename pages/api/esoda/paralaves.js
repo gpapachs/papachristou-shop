@@ -1,0 +1,135 @@
+// Παραλαβές εμπορευμάτων — Ψηφιακό Δελτίο Αποστολής (Β' φάση, ρόλος «λήπτη»).
+// Ο υπάλληλος σκανάρει το QR του δελτίου του προμηθευτή → βλέπει τι γράφει → «Παραλήφθηκε» ή «Απόρριψη».
+// myDATA: GetDeliveryNoteStatus, RequestDocs (περιεχόμενο), ConfirmDeliveryOutcome (FULL), RejectDeliveryNote.
+// Πρόσβαση: ενεργοί χρήστες της εφαρμογής Κρατήσεις (Supabase login). Στοιχεία myDATA: MYDATA_USER_ID / MYDATA_KEY στο Vercel.
+const ROW = "fin_paralaves";
+const BASE = (process.env.MYDATA_ENV || "prod").toLowerCase() === "test" ? "https://mydataapidev.aade.gr/" : "https://mydatapi.aade.gr/myDATA/";
+
+async function client() {
+  const { createClient } = await import("@supabase/supabase-js");
+  return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+}
+async function staffFrom(req, s) {
+  const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const { data: u, error } = await s.auth.getUser(token);
+  if (error || !u || !u.user) return null;
+  const { data: st } = await s.from("staff").select("username,display_name,role,active").eq("user_id", u.user.id).maybeSingle();
+  if (!st || !st.active) return null;
+  return st;
+}
+
+// --- μικρός αναλυτής XML (χωρίς εξαρτήσεις): ετικέτες με ή χωρίς πρόθεμα namespace ---
+const unesc = (v) => String(v).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const all = (xml, tag) => { const re = new RegExp(`<(?:\\w+:)?${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:\\w+:)?${tag}>`, "g"); const out = []; let m; while ((m = re.exec(xml))) out.push(m[1]); return out; };
+const one = (xml, tag) => { const a = all(xml || "", tag); return a.length ? unesc(a[0].trim()) : ""; };
+
+async function md(method, path, body) {
+  const uid = process.env.MYDATA_USER_ID, key = process.env.MYDATA_KEY;
+  if (!uid || !key) { const e = new Error("Λείπουν τα στοιχεία myDATA (MYDATA_USER_ID / MYDATA_KEY) στο Vercel."); e.code = "nocreds"; throw e; }
+  const r = await fetch(BASE + path, {
+    method,
+    headers: { "aade-user-id": uid, "ocp-apim-subscription-key": key, ...(body ? { "Content-Type": "application/xml" } : {}) },
+    body,
+    signal: AbortSignal.timeout(20000),
+  });
+  const t = await r.text();
+  if (r.status === 401) throw new Error("Το myDATA απέρριψε τα στοιχεία σύνδεσης (401).");
+  if (!r.ok) throw new Error(`myDATA ${r.status}: ${one(t, "message") || t.slice(0, 200)}`);
+  return t;
+}
+const mdErrors = (xml) => all(xml, "error").map((e) => `${one(e, "message")}${one(e, "code") ? " (" + one(e, "code") + ")" : ""}`).join(" · ");
+const STATUS = { REGISTERED: "Καταχωρήθηκε", INTRANSIT: "Σε μεταφορά", DELIVEREDBYCARRIER: "Παραδόθηκε από μεταφορέα", COMPLETED: "Ολοκληρώθηκε (παραλήφθηκε)", REJECTED: "Απορρίφθηκε", CANCELLED: "Ακυρώθηκε", FAILEDDELIVERY: "Αποτυχία παράδοσης" };
+const stTxt = (s) => STATUS[String(s || "").toUpperCase().replace(/[^A-Z]/g, "")] || s || "—";
+
+async function lookup(s, qr) {
+  const st = await md("GET", "GetDeliveryNoteStatus?qrUrl=" + encodeURIComponent(qr));
+  const errs = mdErrors(st);
+  if (errs && !one(st, "invoiceMark")) throw new Error(errs);
+  const mark = one(st, "invoiceMark");
+  const status = one(st, "status");
+  const history = all(st, "lifecycleHistory").map((h) => ({ type: one(h, "eventType"), at: one(h, "eventTimestamp"), vat: one(h, "actorVat"), outcome: one(h, "outcome"), reason: one(h, "rejectionReason") }));
+  // περιεχόμενο δελτίου: RequestDocs για το συγκεκριμένο ΜΑΡΚ (ως λήπτης)
+  let doc = null;
+  if (/^\d+$/.test(mark)) {
+    try {
+      const prev = (BigInt(mark) - 1n).toString();
+      const x = await md("GET", `RequestDocs?mark=${prev}&maxMark=${mark}`);
+      const inv = all(x, "invoice").find((i) => one(i, "mark") === mark) || all(x, "invoice")[0];
+      if (inv) {
+        const issuer = all(inv, "issuer")[0] || "";
+        const head = all(inv, "invoiceHeader")[0] || "";
+        const dn = all(head, "otherDeliveryNoteHeader")[0] || "";
+        const addr = (a) => { if (!a) return ""; return [one(a, "street"), one(a, "number"), one(a, "postalCode"), one(a, "city")].filter(Boolean).join(" "); };
+        doc = {
+          vat: one(issuer, "vatNumber"), name: one(issuer, "name"),
+          type: one(head, "invoiceType"), series: one(head, "series"), aa: one(head, "aa"), date: one(head, "issueDate"),
+          dispatch: [one(head, "dispatchDate"), one(head, "dispatchTime")].filter(Boolean).join(" "),
+          vehicle: one(head, "vehicleNumber"), purpose: one(head, "movePurpose"),
+          from: addr(all(dn, "loadingAddress")[0]), to: addr(all(dn, "deliveryAddress")[0]),
+          lines: all(inv, "invoiceDetails").map((l) => ({ n: one(l, "lineNumber"), descr: one(l, "itemDescr"), code: one(l, "itemCode"), qty: one(l, "quantity"), unit: one(l, "measurementUnit"), net: one(l, "netValue") })),
+          gross: one(all(inv, "invoiceSummary")[0] || "", "totalGrossValue"),
+        };
+      }
+    } catch (e) { doc = { error: e.message }; }
+  }
+  // επωνυμία προμηθευτή από τα έξοδα (αν δεν τη στέλνει το myDATA)
+  if (doc && doc.vat && !doc.name) {
+    const { data } = await s.from("fin_expense_docs").select("supplier_name").eq("supplier_vat", doc.vat).not("supplier_name", "is", null).limit(1);
+    if (data && data[0]) doc.name = data[0].supplier_name;
+  }
+  return { mark, status, statusText: stTxt(status), history, doc, canAct: ["REGISTERED", "INTRANSIT", "DELIVEREDBYCARRIER"].includes(String(status).toUpperCase().replace(/[^A-Z]/g, "")) };
+}
+
+async function readList(s) {
+  const { data } = await s.from("menu").select("data").eq("id", ROW).maybeSingle();
+  return (data && data.data && data.data.list) || [];
+}
+async function addEntry(s, e) {
+  const list = [e, ...(await readList(s))].slice(0, 500);
+  await s.from("menu").upsert({ id: ROW, data: { list }, updated_at: new Date().toISOString() });
+}
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const s = await client();
+    const who = await staffFrom(req, s);
+    if (!who) return res.status(403).json({ error: "Σύνδεση με λογαριασμό προσωπικού (όπως στις Κρατήσεις)." });
+    const by = who.display_name || who.username;
+
+    if (req.method === "GET") return res.json({ list: await readList(s), me: by, creds: !!(process.env.MYDATA_USER_ID && process.env.MYDATA_KEY) });
+
+    const b = req.body || {};
+    const qr = String(b.qr || "").trim();
+    if (qr && (!/^https:\/\/[a-z0-9.-]*aade\.gr\//i.test(qr) || qr.length > 600)) return res.status(400).json({ error: "Δεν είναι QR ψηφιακού δελτίου της ΑΑΔΕ." });
+
+    if (b.action === "lookup") {
+      if (!qr) return res.status(400).json({ error: "Λείπει το QR." });
+      return res.json(await lookup(s, qr));
+    }
+    if (b.action === "confirm" || b.action === "reject") {
+      if (!qr) return res.status(400).json({ error: "Λείπει το QR." });
+      const info = await lookup(s, qr).catch(() => null);
+      const reason = String(b.reason || "").trim().slice(0, 300);
+      const xml = b.action === "confirm"
+        ? `<?xml version="1.0" encoding="utf-8"?><ConfirmDeliveryOutcomeRequest><qrUrl>${esc(qr)}</qrUrl><outcome>FULL</outcome></ConfirmDeliveryOutcomeRequest>`
+        : `<?xml version="1.0" encoding="utf-8"?><RejectDeliveryNoteRequest><qrUrl>${esc(qr)}</qrUrl>${reason ? `<rejectionReason>${esc(reason)}</rejectionReason>` : ""}</RejectDeliveryNoteRequest>`;
+      const r = await md("POST", b.action === "confirm" ? "ConfirmDeliveryOutcome" : "RejectDeliveryNote", xml);
+      const code = one(r, "statusCode");
+      if (code !== "Success") return res.status(422).json({ error: mdErrors(r) || code || "Άγνωστο σφάλμα myDATA" });
+      const e = {
+        at: new Date().toISOString(), by, action: b.action, reason: reason || undefined,
+        resMark: one(r, b.action === "confirm" ? "deliveryOutcomeMark" : "rejectMark"),
+        mark: info && info.mark, supplier: info && info.doc && (info.doc.name || info.doc.vat), vat: info && info.doc && info.doc.vat,
+        doc: info && info.doc && [info.doc.series, info.doc.aa].filter(Boolean).join(" "), lines: info && info.doc && info.doc.lines ? info.doc.lines.length : undefined,
+      };
+      await addEntry(s, e);
+      return res.json({ ok: true, entry: e });
+    }
+    return res.status(400).json({ error: "Άγνωστη ενέργεια." });
+  } catch (e) {
+    return res.status(e.code === "nocreds" ? 503 : 500).json({ error: e.message || String(e), code: e.code });
+  }
+}

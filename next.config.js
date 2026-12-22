@@ -38,6 +38,19 @@ module.exports = {
     }, {
       source: "/:file(manifest|admin|pos|tameio|online).webmanifest",
       headers: [{ key: "Content-Type", value: "application/manifest+json" }, { key: "Cache-Control", value: "public, max-age=3600" }],
+    }, {
+      // Παραλαβές: χρειάζεται την κάμερα για το QR του δελτίου αποστολής
+      source: "/paralaves/:path*",
+      headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }],
+    }, {
+      source: "/paralaves",
+      headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }, { key: "Cache-Control", value: "no-cache" }],
+    }, {
+      source: "/paralaves/sw.js",
+      headers: [{ key: "Service-Worker-Allowed", value: "/paralaves" }, { key: "Cache-Control", value: "no-cache" }],
+    }, {
+      source: "/paralaves/manifest.webmanifest",
+      headers: [{ key: "Content-Type", value: "application/manifest+json" }],
     }];
   },
   // esoda.psitopoleiopapachristou.gr → η εφαρμογή ΕΣΟΔΑ–ΕΞΟΔΑ (public/esoda), αυτόνομη εφαρμογή στο δικό της subdomain
@@ -57,6 +70,8 @@ module.exports = {
         { source: "/", has: [{ type: "host", value: "order.psitopoleiopapachristou.gr" }], destination: "/paraggelia" },
         // online.psitopoleiopapachristou.gr → εφαρμογή «Online παραγγελίες» (οθόνη παραγγελιών + διαθεσιμότητα)
         { source: "/", has: [{ type: "host", value: "online.psitopoleiopapachristou.gr" }], destination: "/online" },
+        // Παραλαβές εμπορευμάτων (ψηφιακό δελτίο αποστολής) — εφαρμογή κινητού
+        { source: "/paralaves", destination: "/paralaves/index.html" },
         { source: "/", has: host, destination: "/esoda/index.html" },
         { source: "/:path((?!esoda/|api/).*)", has: host, destination: "/esoda/:path" },
       ],

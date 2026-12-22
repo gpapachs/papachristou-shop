@@ -1,0 +1,18 @@
+{
+  "id": "/paralaves",
+  "name": "Παραλαβές — Ψητοπωλείο Παπαχρήστου",
+  "short_name": "Παραλαβές",
+  "description": "Παραλαβή εμπορευμάτων με σκανάρισμα του ψηφιακού δελτίου αποστολής (myDATA)",
+  "lang": "el",
+  "start_url": "/paralaves",
+  "scope": "/paralaves",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f6f8",
+  "theme_color": "#0f766e",
+  "icons": [
+    { "src": "/paralaves/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/paralaves/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/paralaves/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

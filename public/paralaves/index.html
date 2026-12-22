@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Παραλαβές · Ψητοπωλείο Παπαχρήστου</title>
+<link rel="manifest" href="/paralaves/manifest.webmanifest">
+<meta name="theme-color" content="#0f766e">
+<link rel="icon" href="/paralaves/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/paralaves/icons/icon-apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Παραλαβές">
+<style>
+:root{--bg:#f3f6f8;--card:#fff;--line:#e3e8ee;--ink:#0f172a;--mute:#64748b;--acc:#0f766e;--ok:#16a34a;--bad:#dc2626;--warn:#d97706}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+header{position:sticky;top:0;z-index:5;background:var(--acc);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+header h1{font-size:18px;font-weight:800;flex:1}
+header small{opacity:.85;font-size:12px}
+header button{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:10px;padding:7px 10px;font:inherit;font-size:13px}
+main{max-width:640px;margin:0 auto;padding:14px 14px calc(30px + env(safe-area-inset-bottom))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.big{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:120px;border:0;border-radius:18px;background:var(--acc);color:#fff;font:inherit;font-size:22px;font-weight:900;cursor:pointer}
+.big span{font-size:13px;font-weight:600;opacity:.9}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:12px;padding:12px 14px;font:inherit;font-weight:700;cursor:pointer}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}.btn.bad{background:#fff;border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:10px}.row>*{flex:1}
+input,textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff;color:var(--ink)}
+.mute{color:var(--mute);font-size:13px}
+.err{background:#fee2e2;color:#991b1b;border-radius:12px;padding:12px;margin-bottom:12px;font-size:14px}
+.okmsg{background:#dcfce7;color:#14532d;border-radius:12px;padding:14px;margin-bottom:12px;font-weight:700}
+#cam{position:fixed;inset:0;background:#000;z-index:20;display:none;flex-direction:column}
+#cam video{flex:1;width:100%;object-fit:cover}
+#cam .frame{position:absolute;left:50%;top:45%;width:70vmin;height:70vmin;transform:translate(-50%,-50%);border:3px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+#cam .bar{position:absolute;left:0;right:0;bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center}
+#cam .hint{position:absolute;top:calc(18px + env(safe-area-inset-top));left:0;right:0;text-align:center;color:#fff;font-weight:700}
+.st{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:800;background:#e0f2fe;color:#075985}
+.st.done{background:#dcfce7;color:#14532d}.st.rej{background:#fee2e2;color:#991b1b}
+.lines{margin-top:10px;border-top:1px dashed var(--line)}
+.ln{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line)}
+.ln .q{font-weight:900;white-space:nowrap;min-width:70px;text-align:right}
+.hist .h{padding:10px 0;border-bottom:1px solid var(--line)}
+.hist .h:last-child{border-bottom:0}
+.pill{font-size:12px;font-weight:800;border-radius:999px;padding:2px 8px}
+.pill.c{background:#dcfce7;color:#14532d}.pill.r{background:#fee2e2;color:#991b1b}
+#login{display:none}
+h2{font-size:16px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<header><h1>📦 Παραλαβές</h1><small id="who"></small><button id="out" style="display:none">Έξοδος</button></header>
+<main>
+  <div id="login" class="card">
+    <h2>Σύνδεση</h2>
+    <p class="mute" style="margin-bottom:10px">Με τον λογαριασμό σου από τις Κρατήσεις.</p>
+    <input id="u" placeholder="Όνομα χρήστη" autocomplete="username" autocapitalize="none" style="margin-bottom:8px">
+    <input id="p" type="password" placeholder="Κωδικός" autocomplete="current-password" style="margin-bottom:10px">
+    <div id="lerr" class="err" style="display:none"></div>
+    <button class="btn ok" id="lbtn" style="width:100%">Σύνδεση</button>
+  </div>
+
+  <div id="app" style="display:none">
+    <div id="nocreds" class="err" style="display:none">Δεν έχουν οριστεί ακόμη τα στοιχεία σύνδεσης myDATA (MYDATA_USER_ID / MYDATA_KEY) στο Vercel. Μέχρι τότε η εφαρμογή δεν μπορεί να επιβεβαιώσει παραλαβές.</div>
+    <div id="msg"></div>
+    <div id="scanBox">
+      <button class="big" id="scan">📷 Σκανάρισμα δελτίου<span>Στόχευσε το QR του δελτίου αποστολής του προμηθευτή</span></button>
+      <details class="card" style="margin-top:12px"><summary class="mute">Δεν διαβάζεται το QR; Επικόλληση συνδέσμου</summary>
+        <div style="margin-top:10px"><input id="qrIn" placeholder="https://…aade.gr/…"><button class="btn" id="qrGo" style="width:100%;margin-top:8px">Αναζήτηση</button></div>
+      </details>
+    </div>
+    <div id="res"></div>
+    <div class="card hist"><h2>Τελευταίες παραλαβές</h2><div id="hist" class="mute">Φόρτωση…</div></div>
+  </div>
+</main>
+
+<div id="cam">
+  <video id="vid" playsinline muted></video>
+  <div class="frame"></div>
+  <div class="hint">Βάλε το QR μέσα στο πλαίσιο</div>
+  <div class="bar"><button class="btn" id="camX" style="min-width:140px">✕ Κλείσιμο</button></div>
+</div>
+<canvas id="cv" style="display:none"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="/paralaves/config.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const cfg = window.KDS_CONFIG;
+const sb = supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtT = (iso) => { try { return new Date(iso).toLocaleString("el-GR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return iso; } };
+let cur = null;
+
+async function api(method, body) {
+  const { data: { session } } = await sb.auth.getSession();
+  const r = await fetch("/api/esoda/paralaves", { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || "Σφάλμα " + r.status); e.status = r.status; throw e; }
+  return j;
+}
+function msg(html, cls) { $("msg").innerHTML = html ? `<div class="${cls || "err"}">${html}</div>` : ""; if (html) window.scrollTo({ top: 0, behavior: "smooth" }); }
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $("login").style.display = "block"; return; }
+  try {
+    const d = await api("GET");
+    $("login").style.display = "none"; $("app").style.display = "block"; $("out").style.display = "";
+    $("who").textContent = d.me || "";
+    $("nocreds").style.display = d.creds ? "none" : "block";
+    hist(d.list);
+  } catch (e) {
+    if (e.status === 403) { await sb.auth.signOut(); $("login").style.display = "block"; $("lerr").style.display = "block"; $("lerr").textContent = e.message; }
+    else msg(h(e.message));
+  }
+}
+$("lbtn").onclick = async () => {
+  $("lerr").style.display = "none";
+  const u = $("u").value.trim(); const email = u.includes("@") ? u : u.toLowerCase() + "@staff.kratiseis.app";
+  const { error } = await sb.auth.signInWithPassword({ email, password: $("p").value });
+  if (error) { $("lerr").style.display = "block"; $("lerr").textContent = error.message === "Invalid login credentials" ? "Λάθος όνομα ή κωδικός." : error.message; return; }
+  $("p").value = ""; boot();
+};
+$("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+function hist(list) {
+  if (!list || !list.length) { $("hist").innerHTML = "Καμία παραλαβή ακόμη."; return; }
+  $("hist").innerHTML = list.slice(0, 40).map((e) => `<div class="h"><span class="pill ${e.action === "confirm" ? "c" : "r"}">${e.action === "confirm" ? "✓ Παραλήφθηκε" : "✕ Απορρίφθηκε"}</span> <b>${h(e.supplier || "Προμηθευτής")}</b>${e.doc ? " · " + h(e.doc) : ""}<div class="mute">${fmtT(e.at)} · ${h(e.by)}${e.reason ? " · «" + h(e.reason) + "»" : ""}${e.resMark ? " · ΜΑΡΚ " + h(e.resMark) : ""}</div></div>`).join("");
+}
+
+// ---- κάμερα / QR ----
+let stream = null, raf = 0, det = null;
+async function openCam() {
+  msg("");
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+  } catch (e) { msg("Δεν δόθηκε άδεια για την κάμερα. Επίτρεψέ την από τις ρυθμίσεις του browser ή επικόλλησε τον σύνδεσμο του QR."); return; }
+  $("cam").style.display = "flex";
+  const v = $("vid"); v.srcObject = stream; await v.play().catch(() => {});
+  if ("BarcodeDetector" in window) { try { det = new BarcodeDetector({ formats: ["qr_code"] }); } catch { det = null; } }
+  const cv = $("cv"), ctx = cv.getContext("2d", { willReadFrequently: true });
+  const tick = async () => {
+    if (!stream) return;
+    if (v.readyState >= 2) {
+      let txt = null;
+      try {
+        if (det) { const r = await det.detect(v); if (r && r[0]) txt = r[0].rawValue; }
+        else if (window.jsQR) {
+          const w = Math.min(720, v.videoWidth), hh = Math.round(v.videoHeight * (w / v.videoWidth));
+          cv.width = w; cv.height = hh; ctx.drawImage(v, 0, 0, w, hh);
+          const q = jsQR(ctx.getImageData(0, 0, w, hh).data, w, hh, { inversionAttempts: "dontInvert" });
+          if (q) txt = q.data;
+        }
+      } catch {}
+      if (txt) { closeCam(); try { navigator.vibrate && navigator.vibrate(80); } catch {} lookup(txt); return; }
+    }
+    raf = setTimeout(tick, 180);
+  };
+  tick();
+}
+function closeCam() { clearTimeout(raf); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; $("cam").style.display = "none"; }
+$("scan").onclick = openCam; $("camX").onclick = closeCam;
+$("qrGo").onclick = () => { const v = $("qrIn").value.trim(); if (v) lookup(v); };
+
+async function lookup(qr) {
+  if (!/^https:\/\/[a-z0-9.-]*aade\.gr\//i.test(qr)) { msg("Αυτό το QR δεν είναι ψηφιακού δελτίου αποστολής της ΑΑΔΕ. Σκάναρε το QR του δελτίου (όχι του τιμολογίου ή άλλο)."); return; }
+  $("res").innerHTML = `<div class="card mute">Αναζήτηση στο myDATA…</div>`;
+  try {
+    const d = await api("POST", { action: "lookup", qr });
+    cur = { qr, d }; show();
+  } catch (e) { $("res").innerHTML = ""; msg(h(e.message)); }
+}
+function show() {
+  const { d } = cur; const doc = d.doc || {};
+  const stc = /COMPLETED/i.test(d.status) ? "done" : /REJECT|CANCEL|FAILED/i.test(d.status) ? "rej" : "";
+  const lines = (doc.lines || []).map((l) => `<div class="ln"><div style="flex:1">${h(l.descr || l.code || "Είδος " + l.n)}</div><div class="q">${h(l.qty || "")} ${h(unit(l.unit))}</div></div>`).join("");
+  $("res").innerHTML = `<div class="card">
+    <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div><b style="font-size:18px">${h(doc.name || doc.vat || "Προμηθευτής")}</b><div class="mute">${doc.vat ? "ΑΦΜ " + h(doc.vat) + " · " : ""}${h([doc.series, doc.aa].filter(Boolean).join(" ")) || "ΜΑΡΚ " + h(d.mark)}${doc.date ? " · " + h(doc.date) : ""}</div></div><span class="st ${stc}">${h(d.statusText)}</span></div>
+    ${doc.from || doc.to ? `<div class="mute" style="margin-top:6px">${doc.from ? "Από: " + h(doc.from) : ""}${doc.to ? "<br>Προς: " + h(doc.to) : ""}${doc.vehicle ? "<br>Όχημα: " + h(doc.vehicle) : ""}</div>` : ""}
+    ${lines ? `<div class="lines">${lines}</div>` : doc.error ? `<div class="mute" style="margin-top:8px">Δεν φορτώθηκαν τα είδη (${h(doc.error)}). Έλεγξε το χαρτί του δελτίου.</div>` : `<div class="mute" style="margin-top:8px">Τα είδη δεν είναι ακόμη διαθέσιμα — έλεγξε το χαρτί του δελτίου.</div>`}
+  </div>
+  ${d.canAct ? `<div class="card">
+    <h2>Έλεγξες τα εμπορεύματα;</h2>
+    <div class="row" style="margin-bottom:10px"><button class="btn ok" id="bOk" style="padding:16px">✓ Παραλήφθηκε</button></div>
+    <details><summary class="mute">Πρόβλημα με την παραλαβή</summary>
+      <div style="margin-top:10px"><textarea id="why" rows="2" placeholder="Λόγος απόρριψης (π.χ. χαλασμένο εμπόρευμα, λάθος παραγγελία)"></textarea>
+      <button class="btn bad" id="bRej" style="width:100%;margin-top:8px">✕ Απόρριψη όλου του δελτίου</button>
+      <p class="mute" style="margin-top:6px">Για ελλείψεις σε ποσότητα συνεννοήσου με τον προμηθευτή (πιστωτικό) — η απόρριψη αφορά όλο το δελτίο.</p></div>
+    </details></div>`
+    : `<div class="card mute">Για αυτό το δελτίο δεν χρειάζεται ενέργεια (κατάσταση: ${h(d.statusText)}).</div>`}
+  <button class="btn" id="bNew" style="width:100%">📷 Επόμενο δελτίο</button>`;
+  if ($("bOk")) $("bOk").onclick = () => act("confirm");
+  if ($("bRej")) $("bRej").onclick = () => { const w = $("why").value.trim(); if (!w) { $("why").focus(); $("why").placeholder = "Γράψε πρώτα τον λόγο"; return; } if (confirm("Απόρριψη ΟΛΟΥ του δελτίου; Δεν αναιρείται.")) act("reject", w); };
+  $("bNew").onclick = () => { $("res").innerHTML = ""; cur = null; openCam(); };
+  $("scanBox").style.display = "none";
+}
+const unit = (u) => ({ 1: "τεμ.", 2: "κιλά", 3: "λίτρα", 4: "μέτρα", 5: "τ.μ.", 6: "κ.μ.", 7: "τεμ." }[u] || "");
+async function act(action, reason) {
+  document.querySelectorAll("#res button").forEach((b) => (b.disabled = true));
+  try {
+    const r = await api("POST", { action, qr: cur.qr, reason });
+    msg(action === "confirm" ? `✓ Η παραλαβή καταχωρήθηκε στο myDATA${r.entry.resMark ? " (ΜΑΡΚ " + h(r.entry.resMark) + ")" : ""}.` : `Το δελτίο απορρίφθηκε στο myDATA${r.entry.resMark ? " (ΜΑΡΚ " + h(r.entry.resMark) + ")" : ""}.`, "okmsg");
+    $("res").innerHTML = ""; $("scanBox").style.display = ""; cur = null;
+    const d = await api("GET"); hist(d.list);
+  } catch (e) { msg(h(e.message)); document.querySelectorAll("#res button").forEach((b) => (b.disabled = false)); }
+}
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/paralaves/sw.js", { scope: "/paralaves" }).catch(() => {});
+boot();
+</script>
+</body>
+</html>
