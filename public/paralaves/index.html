@@ -208,7 +208,7 @@ async function act(action, reason) {
   } catch (e) { msg(h(e.message)); document.querySelectorAll("#res button").forEach((b) => (b.disabled = false)); }
 }
 
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/paralaves/sw.js", { scope: "/paralaves" }).catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/paralaves/sw.js", { scope: location.hostname.startsWith("paralaves.") ? "/" : "/paralaves" }).catch(() => {});
 boot();
 </script>
 </body>

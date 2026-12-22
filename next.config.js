@@ -43,11 +43,15 @@ module.exports = {
       source: "/paralaves/:path*",
       headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }],
     }, {
+      source: "/",
+      has: [{ type: "host", value: "paralaves.psitopoleiopapachristou.gr" }],
+      headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }, { key: "Cache-Control", value: "no-cache" }],
+    }, {
       source: "/paralaves",
       headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" }, { key: "Cache-Control", value: "no-cache" }],
     }, {
       source: "/paralaves/sw.js",
-      headers: [{ key: "Service-Worker-Allowed", value: "/paralaves" }, { key: "Cache-Control", value: "no-cache" }],
+      headers: [{ key: "Service-Worker-Allowed", value: "/" }, { key: "Cache-Control", value: "no-cache" }],
     }, {
       source: "/paralaves/manifest.webmanifest",
       headers: [{ key: "Content-Type", value: "application/manifest+json" }],
@@ -72,6 +76,8 @@ module.exports = {
         { source: "/", has: [{ type: "host", value: "online.psitopoleiopapachristou.gr" }], destination: "/online" },
         // Παραλαβές εμπορευμάτων (ψηφιακό δελτίο αποστολής) — εφαρμογή κινητού
         { source: "/paralaves", destination: "/paralaves/index.html" },
+        // paralaves.psitopoleiopapachristou.gr → η ίδια εφαρμογή στο δικό της subdomain
+        { source: "/", has: [{ type: "host", value: "paralaves.psitopoleiopapachristou.gr" }], destination: "/paralaves/index.html" },
         { source: "/", has: host, destination: "/esoda/index.html" },
         { source: "/:path((?!esoda/|api/).*)", has: host, destination: "/esoda/:path" },
       ],
