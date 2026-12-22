@@ -43,6 +43,55 @@ const mdErrors = (xml) => all(xml, "error").map((e) => `${one(e, "message")}${on
 const STATUS = { REGISTERED: "Καταχωρήθηκε", INTRANSIT: "Σε μεταφορά", DELIVEREDBYCARRIER: "Παραδόθηκε από μεταφορέα", COMPLETED: "Ολοκληρώθηκε (παραλήφθηκε)", REJECTED: "Απορρίφθηκε", CANCELLED: "Ακυρώθηκε", FAILEDDELIVERY: "Αποτυχία παράδοσης" };
 const stTxt = (s) => STATUS[String(s || "").toUpperCase().replace(/[^A-Z]/g, "")] || s || "—";
 
+// ---- Λίστα δελτίων προς εμάς (RequestDocs: ό,τι έχει εκδοθεί με λήπτη το κατάστημα) ----
+const DST = { 1: "REGISTERED", 2: "CANCELLED", 3: "INTRANSIT", 4: "REJECTED", 5: "DELIVEREDBYCARRIER", 7: "FAILEDDELIVERY", 8: "COMPLETED", 9: "INTRANSITRETURN" };
+const PENDING = new Set(["REGISTERED", "INTRANSIT", "DELIVEREDBYCARRIER"]);
+const ddmm = (d) => d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4);
+function noteOf(inv) {
+  const head = all(inv, "invoiceHeader")[0] || "";
+  const issuer = all(inv, "issuer")[0] || "";
+  const dn = all(head, "otherDeliveryNoteHeader")[0] || "";
+  const qr = one(inv, "qrCodeUrl");
+  const ds = one(inv, "invoiceDeliveryStatus");
+  const type = one(head, "invoiceType");
+  const isDn = !!dn || !!ds || type === "9.3" || one(head, "isDeliveryNote") === "true";
+  if (!isDn) return null;
+  const addr = (a) => (a ? [one(a, "street"), one(a, "number"), one(a, "postalCode"), one(a, "city")].filter(Boolean).join(" ") : "");
+  const code = DST[Number(ds)] || (ds ? String(ds).toUpperCase().replace(/[^A-Z]/g, "") : "");
+  return {
+    mark: one(inv, "mark"), qr, status: code, statusText: stTxt(code) === code ? (code ? code : "Χωρίς κατάσταση") : stTxt(code), pending: PENDING.has(code),
+    vat: one(issuer, "vatNumber"), name: one(issuer, "name"), type, series: one(head, "series"), aa: one(head, "aa"), date: one(head, "issueDate"),
+    dispatch: [one(head, "dispatchDate"), one(head, "dispatchTime")].filter(Boolean).join(" "), vehicle: one(head, "vehicleNumber"), purpose: one(head, "movePurpose"),
+    from: addr(all(dn, "loadingAddress")[0]), to: addr(all(dn, "deliveryAddress")[0]),
+    lines: all(inv, "invoiceDetails").map((l) => ({ n: one(l, "lineNumber"), descr: one(l, "itemDescr"), code: one(l, "itemCode"), qty: one(l, "quantity"), unit: one(l, "measurementUnit") })),
+    gross: one(all(inv, "invoiceSummary")[0] || "", "totalGrossValue"),
+    events: all(inv, "deliveryEvents").map((e) => ({ type: one(e, "eventType"), at: one(e, "eventTimestamp"), vat: one(e, "actorVat"), outcome: one(e, "outcome"), reason: one(e, "rejectionReason"), vehicle: one(all(e, "transportDetails")[0] || "", "vehicleNumber") })),
+  };
+}
+const _list = new Map();
+async function listNotes(s, fromD, toD) {
+  const ck = fromD + "|" + toD;
+  const c = _list.get(ck); if (c && Date.now() - c.at < 60000) return c.v;
+  const out = []; let pk = "", rk = "", pages = 0;
+  do {
+    const q = `RequestDocs?mark=0&dateFrom=${ddmm(fromD)}&dateTo=${ddmm(toD)}` + (pk ? `&nextPartitionKey=${encodeURIComponent(pk)}&nextRowKey=${encodeURIComponent(rk)}` : "");
+    const x = await md("GET", q);
+    for (const inv of all(x, "invoice")) { const n = noteOf(inv); if (n) out.push(n); }
+    const ct = all(x, "continuationToken")[0] || "";
+    pk = one(ct, "nextPartitionKey"); rk = one(ct, "nextRowKey"); pages++;
+  } while (pk && pages < 25);
+  // επωνυμίες από τα έξοδα όπου λείπουν
+  const miss = [...new Set(out.filter((n) => !n.name && n.vat).map((n) => n.vat))];
+  if (miss.length) {
+    const { data } = await s.from("fin_expense_docs").select("supplier_vat,supplier_name").in("supplier_vat", miss).not("supplier_name", "is", null).limit(2000);
+    const nm = {}; (data || []).forEach((r) => (nm[r.supplier_vat] = nm[r.supplier_vat] || r.supplier_name));
+    out.forEach((n) => { if (!n.name && nm[n.vat]) n.name = nm[n.vat]; });
+  }
+  out.sort((a, b) => (b.date || "").localeCompare(a.date || "") || String(b.mark).localeCompare(String(a.mark)));
+  _list.set(ck, { at: Date.now(), v: out });
+  return out;
+}
+
 async function lookup(s, qr) {
   const st = await md("GET", "GetDeliveryNoteStatus?qrUrl=" + encodeURIComponent(qr));
   const errs = mdErrors(st);
@@ -99,7 +148,22 @@ export default async function handler(req, res) {
     if (!who) return res.status(403).json({ error: "Σύνδεση με λογαριασμό προσωπικού (όπως στις Κρατήσεις)." });
     const by = who.display_name || who.username;
 
-    if (req.method === "GET") return res.json({ list: await readList(s), me: by, creds: !!(process.env.MYDATA_USER_ID && process.env.MYDATA_KEY) });
+    if (req.method === "GET") {
+      const creds = !!(process.env.MYDATA_USER_ID && process.env.MYDATA_KEY);
+      const log = await readList(s);
+      if (req.query.notes && creds) {
+        const isD = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ""));
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Athens" });
+        const toD = isD(req.query.to) ? req.query.to : today;
+        const fromD = isD(req.query.from) ? req.query.from : new Date(Date.now() - 30 * 864e5).toLocaleDateString("en-CA", { timeZone: "Europe/Athens" });
+        const notes = await listNotes(s, fromD, toD);
+        // ποιος από εμάς επιβεβαίωσε/απέρριψε (από το δικό μας ιστορικό)
+        const byMark = {}; log.forEach((e) => { if (e.mark && !byMark[e.mark]) byMark[e.mark] = e; });
+        notes.forEach((n) => { const e = byMark[n.mark]; if (e) n.ours = { by: e.by, at: e.at, action: e.action, reason: e.reason }; });
+        return res.json({ notes, from: fromD, to: toD, me: by, creds, list: log });
+      }
+      return res.json({ list: log, me: by, creds });
+    }
 
     const b = req.body || {};
     const qr = String(b.qr || "").trim();
@@ -126,6 +190,7 @@ export default async function handler(req, res) {
         doc: info && info.doc && [info.doc.series, info.doc.aa].filter(Boolean).join(" "), lines: info && info.doc && info.doc.lines ? info.doc.lines.length : undefined,
       };
       await addEntry(s, e);
+      _list.clear();
       return res.json({ ok: true, entry: e });
     }
     return res.status(400).json({ error: "Άγνωστη ενέργεια." });

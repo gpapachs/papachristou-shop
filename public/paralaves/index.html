@@ -46,6 +46,21 @@ input,textarea{width:100%;font:inherit;border:1px solid var(--line);border-radiu
 .pill{font-size:12px;font-weight:800;border-radius:999px;padding:2px 8px}
 .pill.c{background:#dcfce7;color:#14532d}.pill.r{background:#fee2e2;color:#991b1b}
 #login{display:none}
+.tabs{display:flex;gap:6px;margin-bottom:12px;position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:4;background:var(--bg);padding:6px 0}
+.tabs button{flex:1;border:1px solid var(--line);background:#fff;border-radius:12px;padding:11px 6px;font:inherit;font-weight:800;font-size:14px;color:var(--ink);position:relative}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tabs i{position:absolute;top:-7px;right:-4px;background:var(--bad);color:#fff;border-radius:999px;font-style:normal;font-size:12px;padding:1px 7px}
+.note{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.note.pend{border-left:6px solid var(--warn)}
+.note .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.note .sum{color:var(--mute);font-size:13px;margin-top:4px}
+.note .acts{display:flex;gap:8px;margin-top:10px}
+.note .acts .btn{flex:1;padding:12px}
+.ev{font-size:12.5px;color:var(--mute);padding:3px 0}
+.filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.filters input{width:auto;padding:8px;font-size:14px;flex:1;min-width:130px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:700}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 h2{font-size:16px;margin-bottom:8px}
 </style>
 </head>
@@ -62,16 +77,28 @@ h2{font-size:16px;margin-bottom:8px}
   </div>
 
   <div id="app" style="display:none">
-    <div id="nocreds" class="err" style="display:none">Δεν έχουν οριστεί ακόμη τα στοιχεία σύνδεσης myDATA (MYDATA_USER_ID / MYDATA_KEY) στο Vercel. Μέχρι τότε η εφαρμογή δεν μπορεί να επιβεβαιώσει παραλαβές.</div>
+    <div id="nocreds" class="err" style="display:none">Δεν έχουν οριστεί τα στοιχεία myDATA στο Vercel.</div>
+    <div class="tabs"><button id="tP" class="on">📥 Εκκρεμούν<i id="nP" style="display:none"></i></button><button id="tH">📜 Ιστορικό</button><button id="tS">📷 Σκανάρισμα</button></div>
     <div id="msg"></div>
-    <div id="scanBox">
-      <button class="big" id="scan">📷 Σκανάρισμα δελτίου<span>Στόχευσε το QR του δελτίου αποστολής του προμηθευτή</span></button>
-      <details class="card" style="margin-top:12px"><summary class="mute">Δεν διαβάζεται το QR; Επικόλληση συνδέσμου</summary>
-        <div style="margin-top:10px"><input id="qrIn" placeholder="https://…aade.gr/…"><button class="btn" id="qrGo" style="width:100%;margin-top:8px">Αναζήτηση</button></div>
-      </details>
+    <div id="vP"><div id="pend" class="mute">Φόρτωση δελτίων από το myDATA…</div><button class="btn" id="rP" style="width:100%">↻ Ανανέωση</button></div>
+    <div id="vH" style="display:none">
+      <div class="filters">
+        <button class="chip on" data-d="30">30 ημ.</button><button class="chip" data-d="90">90 ημ.</button><button class="chip" data-d="365">1 έτος</button>
+        <input type="date" id="hF"><input type="date" id="hT">
+      </div>
+      <div class="filters"><input id="hQ" placeholder="🔍 Προμηθευτής ή είδος…"><button class="chip" id="hAll">Όλα</button><button class="chip" id="hDone">✓ Παραλήφθηκαν</button><button class="chip" id="hRej">✕ Απορρίφθηκαν</button></div>
+      <div id="hSum" class="mute" style="margin-bottom:8px"></div>
+      <div id="hist"></div>
+    </div>
+    <div id="vS" style="display:none">
+      <div id="scanBox">
+        <button class="big" id="scan">📷 Σκανάρισμα δελτίου<span>Στόχευσε το QR του δελτίου αποστολής του προμηθευτή</span></button>
+        <details class="card" style="margin-top:12px"><summary class="mute">Δεν διαβάζεται το QR; Επικόλληση συνδέσμου</summary>
+          <div style="margin-top:10px"><input id="qrIn" placeholder="https://…aade.gr/…"><button class="btn" id="qrGo" style="width:100%;margin-top:8px">Αναζήτηση</button></div>
+        </details>
+      </div>
     </div>
     <div id="res"></div>
-    <div class="card hist"><h2>Τελευταίες παραλαβές</h2><div id="hist" class="mute">Φόρτωση…</div></div>
   </div>
 </main>
 
@@ -94,9 +121,9 @@ const h = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<"
 const fmtT = (iso) => { try { return new Date(iso).toLocaleString("el-GR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return iso; } };
 let cur = null;
 
-async function api(method, body) {
+async function api(method, body, qs) {
   const { data: { session } } = await sb.auth.getSession();
-  const r = await fetch("/api/esoda/paralaves", { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") }, body: body ? JSON.stringify(body) : undefined });
+  const r = await fetch("/api/esoda/paralaves" + (qs || ""), { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + (session ? session.access_token : "") }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error(j.error || "Σφάλμα " + r.status); e.status = r.status; throw e; }
   return j;
@@ -111,7 +138,7 @@ async function boot() {
     $("login").style.display = "none"; $("app").style.display = "block"; $("out").style.display = "";
     $("who").textContent = d.me || "";
     $("nocreds").style.display = d.creds ? "none" : "block";
-    hist(d.list);
+    setView("P");
   } catch (e) {
     if (e.status === 403) { await sb.auth.signOut(); $("login").style.display = "block"; $("lerr").style.display = "block"; $("lerr").textContent = e.message; }
     else msg(h(e.message));
@@ -126,10 +153,64 @@ $("lbtn").onclick = async () => {
 };
 $("out").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
-function hist(list) {
-  if (!list || !list.length) { $("hist").innerHTML = "Καμία παραλαβή ακόμη."; return; }
-  $("hist").innerHTML = list.slice(0, 40).map((e) => `<div class="h"><span class="pill ${e.action === "confirm" ? "c" : "r"}">${e.action === "confirm" ? "✓ Παραλήφθηκε" : "✕ Απορρίφθηκε"}</span> <b>${h(e.supplier || "Προμηθευτής")}</b>${e.doc ? " · " + h(e.doc) : ""}<div class="mute">${fmtT(e.at)} · ${h(e.by)}${e.reason ? " · «" + h(e.reason) + "»" : ""}${e.resMark ? " · ΜΑΡΚ " + h(e.resMark) : ""}</div></div>`).join("");
+// ---- καρτέλες ----
+let view = "P", notesP = [], notesH = [], hRange = { d: 30 }, hFilter = "all";
+const dAth = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Europe/Athens" });
+function setView(v) {
+  view = v; ["P", "H", "S"].forEach((k) => { $("t" + k).classList.toggle("on", k === v); $("v" + k).style.display = k === v ? "" : "none"; });
+  $("res").innerHTML = ""; cur = null; $("scanBox").style.display = "";
+  if (v === "P") loadPending(); if (v === "H") loadHist();
 }
+$("tP").onclick = () => setView("P"); $("tH").onclick = () => setView("H"); $("tS").onclick = () => setView("S");
+$("rP").onclick = () => loadPending(true);
+const unitTxt = (u) => ({ 1: "τεμ.", 2: "κιλά", 3: "λίτρα", 4: "μέτρα", 5: "τ.μ.", 6: "κ.μ.", 7: "τεμ." }[u] || "");
+const docNo = (n) => [n.series, n.aa].filter((x) => x && x !== "0").join(" ") || "ΜΑΡΚ " + n.mark;
+const fmtD = (d) => (d ? d.split("-").reverse().join("/") : "");
+const stCls = (n) => (n.status === "COMPLETED" ? "done" : /REJECT|CANCEL|FAILED/.test(n.status) ? "rej" : "");
+const itemsBrief = (n) => (n.lines || []).slice(0, 3).map((l) => (l.descr || l.code || "είδος") + (l.qty ? " ×" + l.qty : "")).join(" · ") + ((n.lines || []).length > 3 ? ` · +${n.lines.length - 3}` : "");
+function noteCard(n, i, src) {
+  return `<div class="note${n.pending ? " pend" : ""}">
+    <div class="top"><div><b>${h(n.name || n.vat || "Προμηθευτής")}</b><div class="sum">${h(docNo(n))} · ${h(fmtD(n.date))}${n.gross && Number(n.gross) ? " · " + Number(n.gross).toLocaleString("el-GR", { style: "currency", currency: "EUR" }) : ""}</div></div><span class="st ${stCls(n)}">${h(n.statusText)}</span></div>
+    ${itemsBrief(n) ? `<div class="sum">${h(itemsBrief(n))}</div>` : ""}
+    ${n.ours ? `<div class="sum">${n.ours.action === "confirm" ? "✓" : "✕"} ${h(n.ours.by)} · ${h(fmtT(n.ours.at))}${n.ours.reason ? " · «" + h(n.ours.reason) + "»" : ""}</div>` : ""}
+    <div class="acts">${n.pending && n.qr ? `<button class="btn ok" data-src="${src}" data-i="${i}" data-a="open">✓ Παραλαβή</button>` : ""}<button class="btn" data-src="${src}" data-i="${i}" data-a="det">Λεπτομέρειες</button></div>
+  </div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-a]"); if (!b) return;
+  const n = (b.dataset.src === "P" ? notesP : notesH)[Number(b.dataset.i)]; if (!n) return;
+  cur = { qr: n.qr, d: { mark: n.mark, status: n.status, statusText: n.statusText, doc: n, canAct: n.pending && !!n.qr, events: n.events } };
+  show(); window.scrollTo({ top: 0, behavior: "smooth" });
+});
+async function loadPending(force) {
+  $("pend").innerHTML = "Φόρτωση δελτίων από το myDATA…";
+  try {
+    const d = await api("GET", null, `?notes=1&from=${dAth(Date.now() - 45 * 864e5)}&to=${dAth(Date.now())}${force ? "&r=" + Date.now() : ""}`);
+    notesP = d.notes.filter((n) => n.pending);
+    $("nP").style.display = notesP.length ? "" : "none"; $("nP").textContent = notesP.length;
+    $("pend").innerHTML = notesP.length ? notesP.map((n, i) => noteCard(n, i, "P")).join("") : `<div class="card mute">Δεν υπάρχουν δελτία που περιμένουν παραλαβή (τελευταίες 45 ημέρες).</div>`;
+  } catch (e) { $("pend").innerHTML = `<div class="err">${h(e.message)}</div>`; }
+}
+async function loadHist() {
+  const from = hRange.from || dAth(Date.now() - (hRange.d - 1) * 864e5), to = hRange.to || dAth(Date.now());
+  $("hF").value = from; $("hT").value = to;
+  $("hist").innerHTML = `<div class="mute">Φόρτωση…</div>`;
+  try { const d = await api("GET", null, `?notes=1&from=${from}&to=${to}`); notesH = d.notes; renderHist(); }
+  catch (e) { $("hist").innerHTML = `<div class="err">${h(e.message)}</div>`; }
+}
+function renderHist() {
+  const q = $("hQ").value.trim().toLowerCase();
+  const list = notesH.map((n, i) => [n, i]).filter(([n]) => (hFilter === "all" || (hFilter === "done" ? n.status === "COMPLETED" : /REJECT/.test(n.status))) && (!q || (n.name || "").toLowerCase().includes(q) || (n.vat || "").includes(q) || (n.lines || []).some((l) => (l.descr || "").toLowerCase().includes(q))));
+  const done = notesH.filter((n) => n.status === "COMPLETED").length, rej = notesH.filter((n) => /REJECT/.test(n.status)).length, pend = notesH.filter((n) => n.pending).length;
+  $("hSum").textContent = `${notesH.length} δελτία · ${done} παραλήφθηκαν · ${rej} απορρίφθηκαν · ${pend} εκκρεμούν`;
+  $("hist").innerHTML = list.length ? list.map(([n, i]) => noteCard(n, i, "H")).join("") : `<div class="card mute">Κανένα δελτίο.</div>`;
+}
+document.querySelectorAll(".chip[data-d]").forEach((c) => (c.onclick = () => { document.querySelectorAll(".chip[data-d]").forEach((x) => x.classList.remove("on")); c.classList.add("on"); hRange = { d: Number(c.dataset.d) }; loadHist(); }));
+$("hF").onchange = $("hT").onchange = () => { document.querySelectorAll(".chip[data-d]").forEach((x) => x.classList.remove("on")); hRange = { from: $("hF").value, to: $("hT").value >= $("hF").value ? $("hT").value : $("hF").value }; loadHist(); };
+$("hQ").oninput = renderHist;
+[["hAll", "all"], ["hDone", "done"], ["hRej", "rej"]].forEach(([id, f]) => ($(id).onclick = () => { hFilter = f; ["hAll", "hDone", "hRej"].forEach((x) => $(x).classList.toggle("on", x === id)); renderHist(); }));
+$("hAll").classList.add("on");
+function hist() {}
 
 // ---- κάμερα / QR ----
 let stream = null, raf = 0, det = null;
@@ -191,12 +272,14 @@ function show() {
       <p class="mute" style="margin-top:6px">Για ελλείψεις σε ποσότητα συνεννοήσου με τον προμηθευτή (πιστωτικό) — η απόρριψη αφορά όλο το δελτίο.</p></div>
     </details></div>`
     : `<div class="card mute">Για αυτό το δελτίο δεν χρειάζεται ενέργεια (κατάσταση: ${h(d.statusText)}).</div>`}
-  <button class="btn" id="bNew" style="width:100%">📷 Επόμενο δελτίο</button>`;
+  ${(d.events || doc.events || []).length ? `<div class="card"><h2>Διαδρομή</h2>${(d.events || doc.events).map((e) => `<div class="ev">${h(fmtT(e.at))} · ${h(EVT[e.type] || e.type)}${e.vehicle ? " · " + h(e.vehicle) : ""}${e.outcome ? " · " + h(e.outcome) : ""}${e.reason ? " · «" + h(e.reason) + "»" : ""}</div>`).join("")}</div>` : ""}
+  <button class="btn" id="bNew" style="width:100%">${view === "S" ? "📷 Επόμενο δελτίο" : "‹ Πίσω στη λίστα"}</button>`;
   if ($("bOk")) $("bOk").onclick = () => act("confirm");
   if ($("bRej")) $("bRej").onclick = () => { const w = $("why").value.trim(); if (!w) { $("why").focus(); $("why").placeholder = "Γράψε πρώτα τον λόγο"; return; } if (confirm("Απόρριψη ΟΛΟΥ του δελτίου; Δεν αναιρείται.")) act("reject", w); };
-  $("bNew").onclick = () => { $("res").innerHTML = ""; cur = null; openCam(); };
-  $("scanBox").style.display = "none";
+  $("bNew").onclick = () => { $("res").innerHTML = ""; cur = null; if (view === "S") openCam(); else { $("v" + view).style.display = ""; } };
+  $("scanBox").style.display = "none"; if (view !== "S") $("v" + view).style.display = "none";
 }
+const EVT = { RegisterTransfer: "Φόρτωση / μεταφορά", ConfirmDeliveryOutcome: "Παράδοση", RejectDeliveryNote: "Απόρριψη", CancelDeliveryNote: "Ακύρωση", ConfirmDeliveryReturn: "Επιστροφή" };
 const unit = (u) => ({ 1: "τεμ.", 2: "κιλά", 3: "λίτρα", 4: "μέτρα", 5: "τ.μ.", 6: "κ.μ.", 7: "τεμ." }[u] || "");
 async function act(action, reason) {
   document.querySelectorAll("#res button").forEach((b) => (b.disabled = true));
@@ -204,7 +287,7 @@ async function act(action, reason) {
     const r = await api("POST", { action, qr: cur.qr, reason });
     msg(action === "confirm" ? `✓ Η παραλαβή καταχωρήθηκε στο myDATA${r.entry.resMark ? " (ΜΑΡΚ " + h(r.entry.resMark) + ")" : ""}.` : `Το δελτίο απορρίφθηκε στο myDATA${r.entry.resMark ? " (ΜΑΡΚ " + h(r.entry.resMark) + ")" : ""}.`, "okmsg");
     $("res").innerHTML = ""; $("scanBox").style.display = ""; cur = null;
-    const d = await api("GET"); hist(d.list);
+    setView(view);
   } catch (e) { msg(h(e.message)); document.querySelectorAll("#res button").forEach((b) => (b.disabled = false)); }
 }
 
