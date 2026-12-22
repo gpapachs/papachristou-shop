@@ -88,6 +88,7 @@ module.exports = {
       // το διαχειριστικό ζει πλέον στο δικό του subdomain (εγκαθίσταται ως ξεχωριστή εφαρμογή)
       { source: "/admin", has: [{ type: "host", value: "psitopoleiopapachristou.gr" }], destination: "https://admin.psitopoleiopapachristou.gr/", permanent: false },
       ...APP_LINKS.map(([source, destination]) => ({ source, destination, permanent: false })),
+      { source: "/paralaves", has: [{ type: "host", value: "psitopoleiopapachristou.gr" }], destination: "https://paralaves.psitopoleiopapachristou.gr/", permanent: false },
       // παλιές διευθύνσεις του pos.* → τα νέα subdomains
       // παλιές διευθύνσεις του pos.* → τα νέα subdomains
       { source: "/pos", has: [{ type: "host", value: "pos.psitopoleiopapachristou.gr" }], destination: "https://mobile.psitopoleiopapachristou.gr/", permanent: false },
