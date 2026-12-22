@@ -445,7 +445,7 @@ export default function PosSettings({ itemsView, sub }) {
           <div style={{ display: "grid", gap: 8, fontSize: 14 }}>
             {(() => {
               const pcs = Object.entries(d.agent.pcs || {}).sort((a, b) => (a[1].seen < b[1].seen ? 1 : -1));
-              const on = (x) => x && Date.now() - new Date(x.seen).getTime() < 20000;
+              const on = (x) => x && Date.now() - new Date(x.seen).getTime() < 150000; // καρδιοχτύπι κάθε 60″ + έλεγχος έως 30″
               const any = pcs.some(([, x]) => on(x));
               return (
                 <div style={{ display: "grid", gap: 6 }}>

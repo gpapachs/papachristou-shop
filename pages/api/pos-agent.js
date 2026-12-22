@@ -11,6 +11,9 @@ export const config = { api: { bodyParser: { sizeLimit: "4mb" } } };
 //  GET  ?key=…            → [{ id, host, port, data (base64 ESC/POS) }]  (τα δεσμεύει ως «printing»)
 //  POST { key, id, ok, error }  → επιβεβαίωση εκτύπωσης
 //  GET  ?key=…&script=1   → το πρόγραμμα PowerShell για Windows
+// μνήμη ανά instance: λιγότερες εγγραφές/ερωτήματα σε κάθε έλεγχο
+let _staleAt = 0, _lastJobAt = 0; const _beat = new Map();
+const athHour = () => Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Athens", hour: "2-digit", hour12: false })) % 24;
 const same = (a, b) => { const x = Buffer.from(String(a || "")), y = Buffer.from(String(b || "")); return x.length === y.length && x.length > 0 && crypto.timingSafeEqual(x, y); };
 
 export default async function handler(req, res) {
@@ -47,7 +50,7 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     // ξανά στην ουρά όσα «κόλλησαν» σε printing πάνω από 60"
     // (ο χρόνος «δέσμευσης» κρατιέται στο printed_at όσο είναι printing)
-    await s.from("pos_print_jobs").update({ status: "queued", printed_at: null }).eq("status", "printing").lt("printed_at", new Date(Date.now() - 60000).toISOString());
+    if (Date.now() - _staleAt > 20000) { _staleAt = Date.now(); await s.from("pos_print_jobs").update({ status: "queued", printed_at: null }).eq("status", "printing").lt("printed_at", new Date(Date.now() - 60000).toISOString()); }
     const [{ data: jobs }, { data: printers }] = await Promise.all([
       s.from("pos_print_jobs").select("*").eq("status", "queued").order("id").limit(10),
       s.from("pos_printers").select("*"),
@@ -69,15 +72,29 @@ export default async function handler(req, res) {
     }
     {
       const pc = String(req.query.pc || "").replace(/[^\w\-. ]/g, "").slice(0, 40) || "PowerShell";
+      if (Date.now() - (_beat.get(pc) || 0) > 60000) { _beat.set(pc, Date.now());
       const { data: prev } = await s.from("menu").select("data").eq("id", "pos_agent").maybeSingle();
       const pcs = { ...(((prev && prev.data) || {}).pcs || {}) };
       const now = new Date().toISOString();
       pcs[pc] = { seen: now, ua: String(req.headers["user-agent"] || "").slice(0, 80), exe: /PapaPrint/.test(String(req.headers["user-agent"] || "")), v: String(req.query.v || "").slice(0, 8) || null, cid: String(req.query.cid || "").slice(0, 80) || null };
       for (const k of Object.keys(pcs)) if (Date.now() - new Date(pcs[k].seen).getTime() > 30 * 864e5) delete pcs[k];
       await s.from("menu").upsert({ id: "pos_agent", data: { seen: now, ua: pcs[pc].ua, pcs }, updated_at: now });
+      }
     }
     // ρυθμός ελέγχου για το PapaPrint 2: πιο συχνά όταν υπάρχουν ανοιχτές παραγγελίες
-    try { const { count } = await s.from("pos_carts").select("id", { count: "exact", head: true }); res.setHeader("X-Poll", String(count ? 2000 : 8000)); } catch {}
+    // Προσαρμοστικός ρυθμός (το PapaPrint δέχεται 1–30″): γρήγορα όταν τυπώνουμε/δουλεύει το POS, αραιά όταν είναι ήσυχα και τη νύχτα
+    try {
+      if (out.length) _lastJobAt = Date.now();
+      let ms;
+      if (out.length || Date.now() - _lastJobAt < 3 * 60000) ms = 1500;
+      else {
+        const { data: lc } = await s.from("pos_carts").select("updated_at").order("updated_at", { ascending: false }).limit(1);
+        const last = lc && lc[0] ? new Date(lc[0].updated_at).getTime() : 0;
+        const h = athHour(), open = h >= 11 || h < 1;
+        ms = last && Date.now() - last < 10 * 60000 ? 2500 : last ? 5000 : open ? 10000 : 30000;
+      }
+      res.setHeader("X-Poll", String(ms));
+    } catch {}
     return res.json(out);
   }
 
