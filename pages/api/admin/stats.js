@@ -19,11 +19,22 @@ function top(map, n = 8) {
 
 export default async function handler(req, res) {
   if (!isAuthed(req)) return res.status(401).json({ error: "Μη εξουσιοδοτημένο." });
-  const days = Math.min(365, Math.max(1, parseInt(req.query.days || "30", 10) || 30));
-  const since = new Date(Date.now() - days * 864e5);
+  // Περίοδος: είτε ?days=N (τελευταίες N ημέρες) είτε ?from=ΕΕΕΕ-ΜΜ-ΗΗ&to=ΕΕΕΕ-ΜΜ-ΗΗ (ημέρες Αθήνας, μαζί και οι δύο)
+  const isD = (x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x || ""));
+  const today0 = athensDay(Date.now());
+  let fromD, toD;
+  if (isD(req.query.from)) { fromD = req.query.from; toD = isD(req.query.to) ? req.query.to : fromD; if (toD < fromD) [fromD, toD] = [toD, fromD]; }
+  else { const n = Math.min(365, Math.max(1, parseInt(req.query.days || "30", 10) || 30)); toD = today0; fromD = athensDay(Date.now() - (n - 1) * 864e5); }
+  const addD = (d, k) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + k); return x.toISOString().slice(0, 10); };
+  // όριο: έως 366 ημέρες
+  if ((new Date(toD) - new Date(fromD)) / 864e5 > 365) fromD = addD(toD, -365);
+  // μεσάνυχτα Αθήνας → UTC (+2 χειμώνα / +3 καλοκαίρι)
+  const athMidnight = (d) => { for (const off of ["+02:00", "+03:00"]) { const t = new Date(d + "T00:00:00" + off); if (athensDay(t) === d && athensDay(t.getTime() - 1) !== d) return t; } return new Date(d + "T00:00:00+02:00"); };
+  const since = athMidnight(fromD), until = athMidnight(addD(toD, 1));
+  const days = Math.round((new Date(toD) - new Date(fromD)) / 864e5) + 1;
   let rows;
   try {
-    rows = await listVisits(since.toISOString());
+    rows = await listVisits(since.toISOString(), until.toISOString());
   } catch (e) {
     return res.status(500).json({ error: e.message });
   }
@@ -51,7 +62,7 @@ export default async function handler(req, res) {
   rows = all.filter((r) => !r.d.staff);
 
   const byDay = {};
-  for (let i = days - 1; i >= 0; i--) byDay[athensDay(Date.now() - i * 864e5)] = { views: 0, visits: 0 };
+  for (let d0 = fromD; d0 <= toD; d0 = addD(d0, 1)) byDay[d0] = { views: 0, visits: 0 };
   const pages = {}, refs = {}, devices = {}, hours = Array(24).fill(0);
   const today = athensDay(Date.now());
   const weekAgo = Date.now() - 7 * 864e5;
@@ -74,7 +85,7 @@ export default async function handler(req, res) {
   }
 
   res.status(200).json({
-    days,
+    days, from: fromD, to: toD,
     totals,
     daily: Object.entries(byDay).map(([day, v]) => ({ day, ...v })),
     pages: top(pages, 10),

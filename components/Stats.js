@@ -3,24 +3,37 @@ import { useEffect, useState } from "react";
 // Καρτέλα «Στατιστικά» στο διαχειριστικό.
 export default function Stats() {
   const [days, setDays] = useState(30);
+  const [rng, setRng] = useState(null); // { from, to } για συγκεκριμένη ημέρα/διάστημα
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
+  const dayAth = (t) => new Date(t).toLocaleDateString("en-CA", { timeZone: "Europe/Athens" });
+  const today = dayAth(Date.now()), yest = dayAth(Date.now() - 864e5);
 
   useEffect(() => {
     setD(null); setErr("");
-    fetch("/api/admin/stats?days=" + days)
+    fetch("/api/admin/stats?" + (rng ? `from=${rng.from}&to=${rng.to}` : "days=" + days))
       .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || "Σφάλμα"); return j; })
       .then(setD)
       .catch((e) => setErr(e.message));
-  }, [days]);
+  }, [days, rng && rng.from, rng && rng.to]);
+  const fmt = (x) => x.split("-").reverse().join("/");
+  const perLabel = d ? (d.from === d.to ? (d.from === today ? "Σήμερα" : d.from === yest ? "Χθες" : fmt(d.from)) : rng ? `${fmt(d.from)} – ${fmt(d.to)}` : `Τελευταίες ${d.days} ημέρες`) : "";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
         <span style={{ fontSize: 13, opacity: 0.7, marginRight: 6 }}>Περίοδος:</span>
         {[7, 30, 90, 365].map((n) => (
-          <button key={n} onClick={() => setDays(n)} style={{ ...chip, ...(days === n ? chipOn : {}) }}>{n === 365 ? "1 έτος" : n + " ημέρες"}</button>
+          <button key={n} onClick={() => { setRng(null); setDays(n); }} style={{ ...chip, ...(!rng && days === n ? chipOn : {}) }}>{n === 365 ? "1 έτος" : n + " ημέρες"}</button>
         ))}
+        <button onClick={() => setRng({ from: today, to: today })} style={{ ...chip, ...(rng && rng.from === today && rng.to === today ? chipOn : {}) }}>Σήμερα</button>
+        <button onClick={() => setRng({ from: yest, to: yest })} style={{ ...chip, ...(rng && rng.from === yest && rng.to === yest ? chipOn : {}) }}>Χθες</button>
+        <span style={{ display: "inline-flex", gap: 6, alignItems: "center", marginLeft: 6, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 13, opacity: 0.7 }}>Από</span>
+          <input type="date" max={today} value={rng ? rng.from : ""} onChange={(e) => e.target.value && setRng({ from: e.target.value, to: rng && rng.to >= e.target.value ? rng.to : e.target.value })} style={dateIn} />
+          <span style={{ fontSize: 13, opacity: 0.7 }}>έως</span>
+          <input type="date" max={today} value={rng ? rng.to : ""} onChange={(e) => e.target.value && setRng({ from: rng && rng.from <= e.target.value ? rng.from : e.target.value, to: e.target.value })} style={dateIn} />
+        </span>
       </div>
       {err && <p style={{ color: "#E08A7D" }}>Δεν φορτώθηκαν τα στατιστικά: {err}</p>}
       {!d && !err && <p style={{ opacity: 0.6 }}>Φόρτωση...</p>}
@@ -29,12 +42,12 @@ export default function Stats() {
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10 }}>
             <Tile label="Σήμερα" a={d.totals.today.visits} b={d.totals.today.views} />
             <Tile label="Τελευταίες 7 ημέρες" a={d.totals.week.visits} b={d.totals.week.views} />
-            <Tile label={`Τελευταίες ${d.days} ημέρες`} a={d.totals.period.visits} b={d.totals.period.views} />
+            <Tile label={perLabel} a={d.totals.period.visits} b={d.totals.period.views} />
           </div>
-          <Box title="Επισκέψεις ανά ημέρα">
+          {d.days > 1 && <Box title="Επισκέψεις ανά ημέρα">
             <Bars data={d.daily.map((x) => ({ label: x.day.slice(5).split("-").reverse().join("/"), v: x.visits, v2: x.views }))} />
             <p style={{ fontSize: 12, opacity: 0.55, margin: "8px 0 0" }}>Σκούρα μπάρα: επισκέψεις (άνθρωποι που μπήκαν) · ανοιχτή: σελίδες που άνοιξαν συνολικά.</p>
-          </Box>
+          </Box>}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 14 }}>
             <Box title="Πιο δημοφιλείς σελίδες"><List rows={d.pages} /></Box>
             <Box title="Από πού ήρθαν"><List rows={d.refs} /></Box>
@@ -153,5 +166,6 @@ function Bars({ data, small }) {
     </div>
   );
 }
+const dateIn = { padding: "6px 8px", borderRadius: 8, border: "1px solid rgba(127,127,127,.35)", background: "transparent", color: "inherit", font: "inherit", fontSize: 13 };
 const chip = { background: "transparent", border: "1px solid var(--line)", color: "var(--cream)", borderRadius: 999, padding: "5px 12px", fontSize: 12.5, cursor: "pointer" };
 const chipOn = { background: "var(--rose-deep)", borderColor: "var(--rose-deep)", color: "#fff" };
