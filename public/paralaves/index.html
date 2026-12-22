@@ -166,12 +166,13 @@ $("rP").onclick = () => loadPending(true);
 const unitTxt = (u) => ({ 1: "τεμ.", 2: "κιλά", 3: "λίτρα", 4: "μέτρα", 5: "τ.μ.", 6: "κ.μ.", 7: "τεμ." }[u] || "");
 const docNo = (n) => [n.series, n.aa].filter((x) => x && x !== "0").join(" ") || "ΜΑΡΚ " + n.mark;
 const fmtD = (d) => (d ? d.split("-").reverse().join("/") : "");
-const stCls = (n) => (n.status === "COMPLETED" ? "done" : /REJECT|CANCEL|FAILED/.test(n.status) ? "rej" : "");
+const stCls = (n) => (n.noAction ? "" : n.status === "COMPLETED" ? "done" : /REJECT|CANCEL|FAILED/.test(n.status) ? "rej" : "");
 const itemsBrief = (n) => (n.lines || []).slice(0, 3).map((l) => (l.descr || l.code || "είδος") + (l.qty ? " ×" + l.qty : "")).join(" · ") + ((n.lines || []).length > 3 ? ` · +${n.lines.length - 3}` : "");
 function noteCard(n, i, src) {
   return `<div class="note${n.pending ? " pend" : ""}">
     <div class="top"><div><b>${h(n.name || n.vat || "Προμηθευτής")}</b><div class="sum">${h(docNo(n))} · ${h(fmtD(n.date))}${n.gross && Number(n.gross) ? " · " + Number(n.gross).toLocaleString("el-GR", { style: "currency", currency: "EUR" }) : ""}</div></div><span class="st ${stCls(n)}">${h(n.statusText)}</span></div>
     ${itemsBrief(n) ? `<div class="sum">${h(itemsBrief(n))}</div>` : ""}
+    ${n.noAction ? `<div class="sum" style="color:#0f766e">ℹ️ Ο προμηθευτής το έκοψε χωρίς παρακολούθηση παράδοσης (Α' φάση) — δεν χρειάζεται επιβεβαίωση.</div>` : ""}
     ${n.ours ? `<div class="sum">${n.ours.action === "confirm" ? "✓" : "✕"} ${h(n.ours.by)} · ${h(fmtT(n.ours.at))}${n.ours.reason ? " · «" + h(n.ours.reason) + "»" : ""}</div>` : ""}
     <div class="acts">${n.pending && n.qr ? `<button class="btn ok" data-src="${src}" data-i="${i}" data-a="open">✓ Παραλαβή</button>` : ""}<button class="btn" data-src="${src}" data-i="${i}" data-a="det">Λεπτομέρειες</button></div>
   </div>`;
@@ -188,7 +189,9 @@ async function loadPending(force) {
     const d = await api("GET", null, `?notes=1&from=${dAth(Date.now() - 45 * 864e5)}&to=${dAth(Date.now())}${force ? "&r=" + Date.now() : ""}`);
     notesP = d.notes.filter((n) => n.pending);
     $("nP").style.display = notesP.length ? "" : "none"; $("nP").textContent = notesP.length;
-    $("pend").innerHTML = notesP.length ? notesP.map((n, i) => noteCard(n, i, "P")).join("") : `<div class="card mute">Δεν υπάρχουν δελτία που περιμένουν παραλαβή (τελευταίες 45 ημέρες).</div>`;
+    const na = d.notes.filter((n) => n.noAction).length;
+    $("pend").innerHTML = (notesP.length ? notesP.map((n, i) => noteCard(n, i, "P")).join("") : `<div class="card mute">Δεν υπάρχουν δελτία που περιμένουν παραλαβή (τελευταίες 45 ημέρες).</div>`)
+      + (na ? `<div class="card mute">ℹ️ ${na} ακόμη δελτία των τελευταίων 45 ημερών δεν χρειάζονται ενέργεια: οι προμηθευτές τα έκοψαν χωρίς παρακολούθηση παράδοσης (Α' φάση). Θα τα βρεις στο «Ιστορικό».</div>` : "");
   } catch (e) { $("pend").innerHTML = `<div class="err">${h(e.message)}</div>`; }
 }
 async function loadHist() {
@@ -202,7 +205,8 @@ function renderHist() {
   const q = $("hQ").value.trim().toLowerCase();
   const list = notesH.map((n, i) => [n, i]).filter(([n]) => (hFilter === "all" || (hFilter === "done" ? n.status === "COMPLETED" : /REJECT/.test(n.status))) && (!q || (n.name || "").toLowerCase().includes(q) || (n.vat || "").includes(q) || (n.lines || []).some((l) => (l.descr || "").toLowerCase().includes(q))));
   const done = notesH.filter((n) => n.status === "COMPLETED").length, rej = notesH.filter((n) => /REJECT/.test(n.status)).length, pend = notesH.filter((n) => n.pending).length;
-  $("hSum").textContent = `${notesH.length} δελτία · ${done} παραλήφθηκαν · ${rej} απορρίφθηκαν · ${pend} εκκρεμούν`;
+  const na = notesH.filter((n) => n.noAction).length;
+  $("hSum").textContent = `${notesH.length} δελτία · ${pend} εκκρεμούν · ${done} παραλήφθηκαν · ${rej} απορρίφθηκαν${na ? " · " + na + " χωρίς ενέργεια (Α' φάση)" : ""}`;
   $("hist").innerHTML = list.length ? list.map(([n, i]) => noteCard(n, i, "H")).join("") : `<div class="card mute">Κανένα δελτίο.</div>`;
 }
 document.querySelectorAll(".chip[data-d]").forEach((c) => (c.onclick = () => { document.querySelectorAll(".chip[data-d]").forEach((x) => x.classList.remove("on")); c.classList.add("on"); hRange = { d: Number(c.dataset.d) }; loadHist(); }));

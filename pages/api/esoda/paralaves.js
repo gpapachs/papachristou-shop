@@ -88,6 +88,19 @@ async function listNotes(s, fromD, toD) {
     out.forEach((n) => { if (!n.name && nm[n.vat]) n.name = nm[n.vat]; });
   }
   out.sort((a, b) => (b.date || "").localeCompare(a.date || "") || String(b.mark).localeCompare(String(a.mark)));
+  // Δελτία χωρίς κατάσταση παράδοσης: ρωτάμε το myDATA ένα-ένα (έως 40 πιο πρόσφατα) για να ξέρουμε αν περιμένουν ενέργεια
+  const noSt = out.filter((n) => !n.status && n.qr).slice(0, 40);
+  for (let i = 0; i < noSt.length; i += 8) {
+    await Promise.all(noSt.slice(i, i + 8).map(async (n) => {
+      try {
+        const st = await md("GET", "GetDeliveryNoteStatus?qrUrl=" + encodeURIComponent(n.qr));
+        const code = String(one(st, "status") || "").toUpperCase().replace(/[^A-Z]/g, "");
+        if (code) { n.status = code; n.statusText = stTxt(code); n.pending = PENDING.has(code); }
+        else { n.noAction = true; n.statusText = "Δεν απαιτείται ενέργεια"; n.why = mdErrors(st) || ""; }
+      } catch (e) { n.noAction = true; n.statusText = "Δεν απαιτείται ενέργεια"; n.why = e.message; }
+    }));
+  }
+  out.forEach((n) => { if (!n.status && !n.noAction) { n.noAction = true; n.statusText = "Δεν απαιτείται ενέργεια"; } });
   _list.set(ck, { at: Date.now(), v: out });
   return out;
 }
