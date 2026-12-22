@@ -2352,7 +2352,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           {tab === "take" && <>
             {tabsShown.map((id) => { const t = openTake.get(id); return (
               <button key={id} className={"wtab" + (cur === id ? " on" : "")} onClick={() => cur !== id && pick(id, "take")}>
-                {(t && t.table_name) || (tk && tk.id === id && tk.table_name) || "#" + id}{t && t.note ? " · " + t.note : ""}{t ? " · " + eur(t.total + (t.dsum || 0)) : ""}
+                {(t && t.table_name) || (tk && tk.id === id && tk.table_name) || (t && (t.day_no || t.ticket_no) ? "#" + (t.day_no || t.ticket_no) : "Νέα παραγγελία")}{t && t.note ? " · " + t.note : ""}{t ? " · " + eur(t.total + (t.dsum || 0)) : cur === id && total ? " · " + eur(total) : ""}
               </button>
             ); })}
             {!cur && <button className="wtab on">Νέα παραγγελία</button>}
