@@ -80,8 +80,19 @@ export default async function handler(req, res) {
       totals.period.visits++;
       refs[srcOf(r)] = (refs[srcOf(r)] || 0) + 1;
     }
-    if (d === today) { totals.today.views++; if (r.entry) totals.today.visits++; }
-    if (new Date(r.ts).getTime() >= weekAgo) { totals.week.views++; if (r.entry) totals.week.visits++; }
+  }
+  // «Σήμερα» και «7 ημέρες» είναι πάντα οι πραγματικές (ανεξάρτητα από την περίοδο που διάλεξες)
+  {
+    const wkStart = athMidnight(athensDay(weekAgo + 864e5));
+    let wk = rows;
+    if (since > wkStart || until < new Date()) {
+      try { wk = (await listVisits(wkStart.toISOString())).filter((r) => !dev(r.device).staff); } catch { wk = []; }
+    }
+    for (const r of wk) {
+      if (new Date(r.ts) < wkStart) continue;
+      totals.week.views++; if (r.entry) totals.week.visits++;
+      if (athensDay(r.ts) === today) { totals.today.views++; if (r.entry) totals.today.visits++; }
+    }
   }
 
   res.status(200).json({

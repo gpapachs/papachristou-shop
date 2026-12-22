@@ -40,9 +40,10 @@ export default function Stats() {
       {d && (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10 }}>
+            {rng && !(d.from === today && d.to === today) && <Tile label={"Επιλογή: " + perLabel} a={d.totals.period.visits} b={d.totals.period.views} />}
             <Tile label="Σήμερα" a={d.totals.today.visits} b={d.totals.today.views} />
             <Tile label="Τελευταίες 7 ημέρες" a={d.totals.week.visits} b={d.totals.week.views} />
-            <Tile label={perLabel} a={d.totals.period.visits} b={d.totals.period.views} />
+            {!rng && <Tile label={perLabel} a={d.totals.period.visits} b={d.totals.period.views} />}
           </div>
           {d.days > 1 && <Box title="Επισκέψεις ανά ημέρα">
             <Bars data={d.daily.map((x) => ({ label: x.day.slice(5).split("-").reverse().join("/"), v: x.visits, v2: x.views }))} />
