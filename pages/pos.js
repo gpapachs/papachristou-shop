@@ -3882,6 +3882,21 @@ const CSS = `
  .pos .pos-kp>.pos-btn:last-child{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));z-index:3;margin:0 -16px calc(-16px - env(safe-area-inset-bottom))!important;padding:10px 16px calc(10px + env(safe-area-inset-bottom))!important;background:var(--sheet);box-shadow:0 -8px 16px -8px rgba(0,0,0,.18)}
  .pos .pos-sheet{max-height:calc(100dvh - 12px)}
 }
+/* Έξτρα: η γραμμή «Τροποποίηση» και οι ομάδες δεν συμπιέζονται· τιμή στη γωνία χωρίς να πέφτει πάνω στο όνομα */
+.pos .xmodal .pos-xbox{grid-auto-rows:max-content}
+.pos .xmodal .pos-xbox>*{min-height:max-content}
+.pos .xmodal .xmods{overflow-y:hidden}
+.pos .xmodal .xmods button{height:auto!important;line-height:1.2}
+@media (max-width:700px){.pos .xmodal .pos-xbox .pos-chips button.xc2{padding:19px 4px 6px!important}.pos .xmodal .pos-xbox .pos-chips button.xc2 .xp2{top:4px;right:6px;font-size:10.5px}}
+/* παράθυρα: πάντα μέσα στο ορατό ύψος (χωρίς να κρύβονται κάτω από τη μπάρα του browser) */
+.pos .pos-kpw{height:100dvh;bottom:auto}
+/* Κινητό, λίστα τραπεζιών: 4 σε κάθε σειρά */
+@media (max-width:640px){
+ .pos .cf-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;padding:8px 6px!important}
+ .pos .cf-t{min-height:74px;padding:7px 6px;border-radius:11px;gap:2px}
+ .pos .cf-t .n{font-size:15px} .pos .cf-t .v{font-size:12.5px} .pos .cf-t.free .v{font-size:11px} .pos .cf-t .m{font-size:10.5px}
+ .pos .cf-t .tlock,.pos .cf-t .tdepa{font-size:10px;line-height:1.15}
+}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
