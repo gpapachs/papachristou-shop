@@ -1107,7 +1107,7 @@ function XChips({ g, cur, pick }) {
 function ModBar() {
   const [, f] = useState(0);
   if (!FEAT.xmods_enabled || !(FEAT.xmods || []).length) return null;
-  return <div className="xmods"><span>Τροποποίηση:</span>{FEAT.xmods.map((m) => <button key={m} className={XMOD === m ? "on" : ""} onClick={() => { XMOD = XMOD === m ? null : m; f((x) => x + 1); }}>{m}</button>)}<i>{XMOD ? `πάτα έξτρα → «${XMOD} …»` : ""}</i></div>;
+  return <div className="xmods">{FEAT.xmods.map((m) => <button key={m} className={XMOD === m ? "on" : ""} onClick={() => { XMOD = XMOD === m ? null : m; f((x) => x + 1); }}>{m}</button>)}<i>{XMOD ? `πάτα έξτρα → «${XMOD} …»` : ""}</i></div>;
 }
 // Έξτρα: κάθε ομάδα με δικό της χρώμα, καθαρή κεφαλίδα (υποχρεωτικό / ένα / πολλά)
 const XG_HUES = [212, 150, 28, 280, 340, 190, 95];
@@ -3896,6 +3896,16 @@ const CSS = `
  .pos .cf-t{min-height:74px;padding:7px 6px;border-radius:11px;gap:2px}
  .pos .cf-t .n{font-size:15px} .pos .cf-t .v{font-size:12.5px} .pos .cf-t.free .v{font-size:11px} .pos .cf-t .m{font-size:10.5px}
  .pos .cf-t .tlock,.pos .cf-t .tdepa{font-size:10px;line-height:1.15}
+}
+/* Τροποποιητές: χωρίς τίτλο, σε 2η σειρά αν χρειαστεί (όχι κύλιση) */
+.pos .xmodal .xmods{flex-wrap:wrap!important;overflow:visible!important}
+.pos .xmodal .xmods button{flex:1 1 auto!important;min-width:0}
+/* Κινητό, λίστα τραπεζιών (σερβιτόροι): 4 σε κάθε σειρά */
+@media (max-width:640px){
+ .pos .pos-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;padding:6px!important}
+ .pos .pos-grid .pos-table{min-height:70px!important;padding:7px 5px!important;border-radius:11px!important;gap:2px!important}
+ .pos .pos-grid .pos-table .tn{font-size:15px!important} .pos .pos-grid .pos-table .tt{font-size:12.5px!important} .pos .pos-grid .pos-table .tm{font-size:10.5px!important;line-height:1.15}
+ .pos .pos-grid .pos-table .tlock,.pos .pos-grid .pos-table .tdepa{font-size:10px!important;line-height:1.15}
 }
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
