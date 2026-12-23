@@ -1,7 +1,8 @@
 import VivaBadge from "../../components/VivaBadge";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/router";
-import { getMenu, getSiteContent } from "../../lib/store";
+import { getSiteContent } from "../../lib/store";
+import { getMenuLite } from "../../lib/menuPublic";
 import { mergeSite, SHOP } from "../../lib/site";
 import { resolveLang, catName, prodName, prodNote } from "../../lib/i18n";
 import { getOrderSettings } from "../../lib/orders";
@@ -14,7 +15,7 @@ import CategoryNav from "../../components/CategoryNav";
 
 export async function getServerSideProps({ req, query }) {
   const lang = resolveLang(req, query);
-  const [menu, saved, cfg] = await Promise.all([getMenu(), getSiteContent().catch(() => null), getOrderSettings().catch(() => ({ enabled: false }))]);
+  const [menu, saved, cfg] = await Promise.all([getMenuLite(), getSiteContent().catch(() => null), getOrderSettings().catch(() => ({ enabled: false }))]);
   const site = mergeSite(saved);
   site.ordersOn = !!cfg.enabled;
   // Χωρίς τις μεγάλες φωτογραφίες κατηγοριών: η σελίδα φορτώνει πιο γρήγορα
