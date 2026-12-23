@@ -3872,6 +3872,16 @@ const CSS = `
 .pos .rg-tsearch input{width:100%;height:48px;border-radius:12px;border:1px solid color-mix(in srgb,var(--sk-btx,#94a3b8) 30%,transparent);background:var(--card);color:var(--txt);font-size:16px;padding:0 40px 0 14px;outline:none}
 .pos .rg-tsearch input:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.25)}
 .pos .rg-tsearch button{position:absolute;right:6px;border:0;background:transparent;color:var(--txt);font-size:18px;cursor:pointer;width:32px;height:32px}
+/* Κινητό: σε ΟΛΑ τα παράθυρα το περιεχόμενο κυλάει και τα κουμπιά ενεργειών μένουν σταθερά κάτω */
+@media (max-width:760px){
+ .pos .pos-kpw .rg-modal,.pos .pos-kpw .pos-kp{max-height:calc(100dvh - 12px);overflow-y:auto;overscroll-behavior:contain;align-content:start}
+ .pos .rg-modal>:is(.rg-acts,.tt-acts,.pl-acts,.dr-acts,.cfm-acts,.cv-foot,.ob-acts,.fl-acts,.rg-foot),
+ .pos .rg-modal>.pos-btn:last-child,.pos .rg-modal>.so-back:last-child{position:sticky;bottom:-20px;z-index:3;margin:0 -20px -20px!important;padding:10px 20px calc(10px + env(safe-area-inset-bottom))!important;background:var(--sheet);box-shadow:0 -8px 16px -8px rgba(0,0,0,.18)}
+ .pos .rg-modal>.pos-btn:last-child,.pos .rg-modal>.so-back:last-child{width:calc(100% + 40px);border-radius:0!important}
+ .pos .pos-kp>:is(.rg-acts,.tt-acts,.pl-acts,.dr-acts,.cfm-acts,.cv-foot,.ob-acts,.fl-acts),
+ .pos .pos-kp>.pos-btn:last-child{position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));z-index:3;margin:0 -16px calc(-16px - env(safe-area-inset-bottom))!important;padding:10px 16px calc(10px + env(safe-area-inset-bottom))!important;background:var(--sheet);box-shadow:0 -8px 16px -8px rgba(0,0,0,.18)}
+ .pos .pos-sheet{max-height:calc(100dvh - 12px)}
+}
 .rg.full{grid-template-columns:1fr!important}.rg.full>.rg-right{display:none!important}
 .pos .fv-seg{display:inline-flex;gap:4px}
 .pos .f3-b{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:10px;padding:7px 12px;font-weight:800;cursor:pointer}
