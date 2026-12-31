@@ -64,6 +64,7 @@ function Login({ onIn }) {
 export default function KDS() {
   const [auth, setAuth] = useState(null); // null = έλεγχος
   const [feed, setFeed] = useState([]);
+  const [pend, setPend] = useState([]);
   const [err, setErr] = useState("");
   const [, tick] = useState(0);
   const [view, setView] = useState("live"); // live | sum | done
@@ -95,6 +96,7 @@ export default function KDS() {
       }
       seen.current = new Set(list.map((e) => e.id));
       setFeed(list);
+      setPend(j.pending || []);
     } catch (e) { if (e.auth) setAuth(false); else setErr(e.message); }
   }
   useEffect(() => {
@@ -142,6 +144,19 @@ export default function KDS() {
     return [...m.values()].sort((a, b) => a.ord - b.ord || b.qty - a.qty);
   }, [open, posts]);
 
+  // σύνολα από παραγγελίες σε αναμονή (πακέτο) + delivery σε εκκρεμότητα
+  const pendV = pend.filter((c) => chan === "all" || chan === c.chan || (chan === "table" && false));
+  const psums = useMemo(() => {
+    const m = new Map();
+    for (const c of pendV) for (const l of c.items) {
+      const key = l.name + (l.extras && l.extras.length ? " · " + l.extras.join(", ") : "");
+      const x = m.get(key) || { name: l.name, extras: l.extras || [], cat: l.cat || "Λοιπά", ord: l.cat_ord ?? 999, take: 0, deliv: 0, sent: 0, who: [] };
+      x[c.chan] += l.qty; if (l.sent) x.sent += l.qty; x.who.push(`${c.label}×${l.qty}`); m.set(key, x);
+    }
+    return [...m.values()].sort((a, b) => a.ord - b.ord || (b.take + b.deliv) - (a.take + a.deliv));
+  }, [pend, chan]);
+  const pTot = { take: pendV.filter((c) => c.chan === "take").length, deliv: pendV.filter((c) => c.chan === "deliv").length, items: psums.reduce((a, x) => a + x.take + x.deliv, 0) };
+
   if (auth === null) return <Shell big={big}><div className="k-center">Φόρτωση…</div></Shell>;
   if (!auth) return <Shell big={big}><Login onIn={() => setAuth(true)} /></Shell>;
   if (off) return <Shell big={big}><div className="k-center">Η οθόνη κουζίνας (KDS) είναι απενεργοποιημένη από το διαχειριστικό (POS → 🎛 Λειτουργίες).</div></Shell>;
@@ -163,6 +178,7 @@ export default function KDS() {
         <div className="k-tabs v">
           <button className={view === "live" ? "on" : ""} onClick={() => setView("live")}>Παραγγελίες</button>
           <button className={view === "sum" ? "on" : ""} onClick={() => setView("sum")}>Σύνολα</button>
+          <button className={view === "pend" ? "on" : ""} onClick={() => setView("pend")}>⏸ Αναμονή + 🛵{pTot.take + pTot.deliv > 0 && <i>{pTot.take + pTot.deliv}</i>}</button>
           <button className={view === "done" ? "on" : ""} onClick={() => setView("done")}>Έτοιμα</button>
         </div>
         <span style={{ flex: 1 }} />
@@ -244,6 +260,34 @@ export default function KDS() {
         </div>
       )}
 
+      {view === "pend" && (
+        <div className="k-sum">
+          <div className="k-ptot">
+            <span>⏸ Σε αναμονή: <b>{pTot.take}</b></span>
+            <span>🛵 Delivery σε εκκρεμότητα: <b>{pTot.deliv}</b></span>
+            <span>Σύνολο τεμαχίων: <b>{pTot.items}</b></span>
+          </div>
+          {!psums.length && <div className="k-empty">Καμία παραγγελία σε αναμονή ή delivery σε εκκρεμότητα 👌</div>}
+          {psums.length > 0 && <div className="k-srow k-phead"><b className="q">Σύν.</b><div className="n">Είδος</div><span className="pc">⏸</span><span className="pc">🛵</span><span className="c">Κατηγορία</span></div>}
+          {psums.map((x, i) => (
+            <div key={i} className="k-srow">
+              <b className="q">{x.take + x.deliv}</b>
+              <div className="n">{x.name}{x.extras.length > 0 && <small>+ {x.extras.join(", ")}</small>}<small className="tb">{x.who.join(" · ")}{x.sent > 0 ? ` · στην κουζίνα: ${x.sent}` : ""}</small></div>
+              <span className="pc">{x.take || "–"}</span>
+              <span className="pc">{x.deliv || "–"}</span>
+              <span className="c">{x.cat}</span>
+            </div>
+          ))}
+          {pendV.length > 0 && (
+            <div className="k-plist">
+              {pendV.map((c) => (
+                <div key={c.id} className="k-pord"><b>{c.chan === "deliv" ? "🛵" : "⏸"} {c.label}</b> <small>{hhmm(c.opened_at)} · {minsSince(c.opened_at)}′</small><div>{c.items.map((l) => `${l.qty}× ${l.name}${l.extras.length ? " (" + l.extras.join(", ") + ")" : ""}`).join(" · ")}</div></div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {view === "done" && (
         <div className="k-sum">
           {!closed.length && <div className="k-empty">Δεν υπάρχουν έτοιμες κάρτες.</div>}
@@ -307,6 +351,10 @@ function Shell({ children, big }) {
         .k-sum{padding:12px;display:grid;gap:8px;max-width:1100px}
         .k-srow{display:flex;align-items:center;gap:12px;background:#141c2f;border:1px solid #22304d;border-radius:14px;padding:10px 14px}
         .k-srow.cx{border-color:#ef4444}
+        .k-srow .pc{min-width:2.6em;text-align:center;font-weight:900;font-size:1.25em;color:#fbbf24}
+        .k-phead{background:transparent;border:0;padding:2px 14px;color:#8fa3c8}.k-phead .q,.k-phead .n,.k-phead .pc,.k-phead .c{font-size:.85em!important;font-weight:700!important;color:#8fa3c8!important}
+        .k-ptot{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}.k-ptot span{background:#1c2740;border:1px solid #2b3b5e;border-radius:999px;padding:8px 14px;font-weight:700}.k-ptot b{color:#fbbf24;font-size:1.15em}
+        .k-plist{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}.k-pord{background:#10172a;border:1px dashed #2b3b5e;border-radius:12px;padding:8px 12px;font-size:.92em}.k-pord small{color:#a5b4d4}.k-pord div{margin-top:4px;color:#dbe4f5}
         .k-srow .q{min-width:2.2em;text-align:center;font-size:1.6em;font-weight:900}.k-srow .n{flex:1;font-weight:800;font-size:1.15em}.k-srow small{display:block;font-weight:600;font-size:.75em;color:#a5b4d4}.k-srow .c{color:#8fb0ff;font-weight:800;font-size:.85em}
         .k-re{border:1px solid #2a3a5e;background:#141f3a;color:#fff;border-radius:10px;padding:8px 12px;font-weight:800}
         .k-err{color:#fecaca;font-weight:700}.k-err.bar{background:#7f1d1d;padding:8px 14px}
