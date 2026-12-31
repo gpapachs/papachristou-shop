@@ -283,15 +283,13 @@ export default function KDS() {
             <span>Σύνολο τεμαχίων: <b>{pTot.items}</b></span>
           </div>
           {!psums.length && <div className="k-empty">Καμία παραγγελία σε αναμονή ή delivery σε εκκρεμότητα 👌</div>}
-          {psums.length > 0 && <div className="k-srow k-phead"><b className="q">Σύν.</b><div className="n">Είδος</div><span className="pc">⏸</span><span className="pc">🛵</span><span className="c">Κατηγορία</span></div>}
+          {psums.length > 0 && <div className="k-srow k-phead"><b className="q">Σύν.</b><div className="n">Είδος</div><span className="c">Κατηγορία</span></div>}
           {psums.map((x, i) => (
             <div key={i} style={{ display: "contents" }}>
-            {(i === 0 || psums[i - 1].cat !== x.cat) && (() => { const g = psums.filter((y) => y.cat === x.cat); const tk = g.reduce((a, y) => a + y.take, 0), dl = g.reduce((a, y) => a + y.deliv, 0); return <div className="k-srow k-pcat"><b className="q">{tk + dl}</b><div className="n">{x.cat}</div><span className="pc">{tk || "–"}</span><span className="pc">{dl || "–"}</span><span className="c">σύνολο κατηγορίας</span></div>; })()}
+            {(i === 0 || psums[i - 1].cat !== x.cat) && (() => { const g = psums.filter((y) => y.cat === x.cat); const tk = g.reduce((a, y) => a + y.take, 0), dl = g.reduce((a, y) => a + y.deliv, 0); return <div className="k-srow k-pcat"><b className="q">{tk + dl}</b><div className="n">{x.cat}</div><span className="c">σύνολο κατηγορίας</span></div>; })()}
             <div className="k-srow">
               <b className="q">{x.take + x.deliv}</b>
               <div className="n">{x.name}{x.extras.length > 0 && <small>+ {x.extras.join(", ")}</small>}<small className="tb">{x.who.join(" · ")}{x.sent > 0 ? ` · στην κουζίνα: ${x.sent}` : ""}</small></div>
-              <span className="pc">{x.take || "–"}</span>
-              <span className="pc">{x.deliv || "–"}</span>
               <span className="c">{x.cat}</span>
             </div>
             </div>
