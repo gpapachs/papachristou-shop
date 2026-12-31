@@ -357,7 +357,15 @@ export default function KDS() {
                   <div className="pm">💶 {c.due > 0 ? <>Είσπραξη <b>{eurK(c.due)}</b>{c.due !== c.total && <small> / {eurK(c.total)}</small>}</> : <b className="paid">Πληρωμένη ({eurK(c.total)})</b>}</div>
                   {c.cust && (c.cust.address || c.cust.area) && <div className="pa">📍 {[c.cust.address, c.cust.floor ? "όροφος " + c.cust.floor : "", c.cust.area].filter(Boolean).join(", ")}</div>}
                   {c.cust && c.cust.phone && <div className="pp">📞 {c.cust.phone}{c.cust.name && c.label.indexOf(c.cust.name) < 0 ? " · " + c.cust.name : ""}{c.cust.pay ? " · " + c.cust.pay : ""}</div>}
-                  <ul>{c.items.map((l, i) => <li key={i}><b>{l.qty}×</b> {l.name}{l.extras.length > 0 && <em> + {l.extras.join(", ")}</em>}{l.notes && <span className="in">✎ {l.notes}</span>}</li>)}</ul>
+                  {c.chan === "deliv" ? (
+                    <div className="psum">
+                      {(() => { const m = new Map(); c.items.forEach((l) => { const k = l.name + "|" + l.extras.join(", ") + "|" + (l.notes || "") + "|" + l.price; const x = m.get(k) || { ...l, qty: 0 }; x.qty += l.qty; m.set(k, x); }); return [...m.values()]; })().map((l, i) => (
+                        <div key={i} className="sl"><span><b>{l.qty}×</b> {l.name}{l.extras.length > 0 && <em> + {l.extras.join(", ")}</em>}{l.notes && <span className="in">✎ {l.notes}</span>}</span><span className="pr">{eurK(l.qty * l.price)}</span></div>
+                      ))}
+                      {c.fee > 0 && <div className="sl fee"><span>🛵 Κόστος διανομής</span><span className="pr">{eurK(c.fee)}</span></div>}
+                      <div className="sl tot"><span>ΣΥΝΟΛΟ</span><span className="pr">{eurK(c.total)}</span></div>
+                    </div>
+                  ) : <ul>{c.items.map((l, i) => <li key={i}><b>{l.qty}×</b> {l.name}{l.extras.length > 0 && <em> + {l.extras.join(", ")}</em>}{l.notes && <span className="in">✎ {l.notes}</span>}</li>)}</ul>}
                   {(c.note || (c.cust && c.cust.notes)) && <div className="pn">💬 {[c.note, c.cust && c.cust.notes].filter(Boolean).join(" · ")}</div>}
                   <div className="pf">{t ? <small>μπήκε {hhmm(c.opened_at)}</small> : <span />}<button className="prd" onClick={() => pReady(c)}>✓ ΕΤΟΙΜΟ</button></div>
                 </div>
@@ -450,6 +458,8 @@ function Shell({ children, big }) {
         .k-pord .pte{display:flex;gap:4px}.k-pord .pte input{background:#0b1222;color:#fff;border:1px solid #f59e0b;border-radius:8px;padding:4px 6px;font-size:1em}.k-pord .pte button{border:0;border-radius:8px;padding:4px 10px;font-weight:900;cursor:pointer;background:#f59e0b;color:#111}.k-pord .pte button+button{background:#334155;color:#fff}
         .k-pord .pf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.k-pord .prd{border:0;background:#16a34a;color:#fff;font-weight:900;border-radius:10px;padding:9px 16px;font-size:1.05em;cursor:pointer}
         .k-pord.rdy{opacity:.55;border-left-color:#16a34a}.k-pord .pre{border:1px solid #475569;background:transparent;color:#cbd5e1;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer}
+        .k-pord .psum{display:flex;flex-direction:column;gap:3px;margin-top:2px}.k-pord .sl{display:flex;justify-content:space-between;gap:10px;color:#e5edf9}.k-pord .sl em{color:#c4b5fd;font-style:normal;font-size:.9em}.k-pord .sl .in{display:block;color:#fca5a5;font-size:.88em;margin-left:1.6em}.k-pord .sl .pr{white-space:nowrap;font-variant-numeric:tabular-nums;color:#cbd5e1}
+        .k-pord .sl.fee{color:#7dd3fc;border-top:1px dashed #2b3b5e;padding-top:4px}.k-pord .sl.tot{border-top:2px solid #38bdf8;padding-top:5px;font-weight:900;font-size:1.15em}.k-pord .sl.tot .pr{color:#6ee7b7}
         .k-ptot{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}.k-ptot span{background:#1c2740;border:1px solid #2b3b5e;border-radius:999px;padding:8px 14px;font-weight:700}.k-ptot b{color:#fbbf24;font-size:1.15em}
         .k-plist{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}.k-pord{background:#141c2f;border:1px solid #2b3b5e;border-left:5px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:.95em;display:flex;flex-direction:column;gap:5px}.k-pord.dl{border-left-color:#38bdf8}
         .k-pord .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.k-pord .ph b{font-size:1.1em}.k-pord small{color:#a5b4d4}
