@@ -1683,7 +1683,7 @@ function Ticket({ id, user, ui, setUi, onBack, say, onErr }) {
             {menu && (
               <div className="rg-menu">
                 <button className="m-bill" disabled={busy || v.due <= 0} onClick={() => { setMenu(false); run(async () => { const r = await api("bill", { ticket_id: id }); say(`Λογαριασμός ${eur(r.total)} → εκτύπωση ✓`); }); }}>🧾 Λογαριασμός<small>εκτύπωση για τον πελάτη</small></button>
-                <button className="m-rep" disabled={!sent.length} onClick={() => { setMenu(false); setSheet({ k: "reprint" }); }}>🖨 Επανεκτύπωση<small>κουζίνα / ΔΕΠΑ</small></button>
+                <button className="m-rep" disabled={!sent.length && !(v.ticket.kind !== "table" && drafts.length)} onClick={() => { setMenu(false); setSheet({ k: "reprint" }); }}>🖨 Επανεκτύπωση<small>κουζίνα / ΔΕΠΑ</small></button>
                 {v.ticket.kind === "table" && can(user, "tables") && <button className="m-move" disabled={!sent.length && !drafts.length} onClick={() => { setMenu(false); setTools("move"); }}>⇄ Μεταφορά<small>/ ένωση τραπεζιών</small></button>}
                 {v.ticket.kind === "table" && (can(user, "cancel_sent") || can(user, "void_order")) && <button className="m-cx" disabled={!sent.length} onClick={() => { setMenu(false); setTools("cancel"); }}>✕ Ακυρώσεις<small>είδος / ΔΕΠΑ / τραπέζι</small></button>}
               </div>
@@ -2445,7 +2445,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                       ? <button className="ob-b green" disabled={busy || !(t.items || []).length} onClick={() => setDisp({ t: { ...t, due: t.due + (t.dsum || 0) } })}>{pickup ? "🛍 Παράδοση" : "🛵 Σε διανομέα"}</button>
                       : t.due > 0 ? <button className="ob-b teal" disabled={busy} onClick={() => setDisp({ t, settle: true })}>💶 Εξόφληση</button> : null}
                     <button className="ob-b slate" onClick={() => pick(t.id)}>✎ Άνοιγμα παραγγελίας</button>
-                    {t.ticket_no && <button className="ob-b slate" onClick={() => setRp(t.id)}>🖨 Επανεκτύπωση</button>}
+                    {(t.items || []).length > 0 && <button className="ob-b slate" onClick={() => setRp(t.id)}>🖨 Επανεκτύπωση</button>}
                     <button className={"ob-b " + (cxd === t.id ? "red" : "slate")} disabled={busy} onClick={async () => {
                       if (cxd !== t.id) { setCxd(t.id); setTimeout(() => setCxd((x) => (x === t.id ? null : x)), 3500); return; }
                       setCxd(null); setBusy(true);
@@ -2577,9 +2577,9 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
         <div className="rg-foot">
           {drafts.length > 0 && <button className={"rg-clear" + (sure ? " sure" : "")} onClick={() => { if (!sure) { setSure(true); setTimeout(() => setSure(false), 3000); } else { setSure(false); clearAll(); } }}>{sure ? "Πάτα ξανά για αφαίρεση όλων" : "🗑 Αφαίρεση όλων"}</button>}
           <div className="rg-total"><span>Σύνολο</span><b>{eur(total)}</b></div>
-          {cur && sent.length > 0 && kind !== "tables" && (
+          {cur && (sent.length > 0 || drafts.length > 0) && kind !== "tables" && (
             <div className="rg-mini">
-              <button disabled={busy} onClick={() => setRp(true)}>🖨 Επανεκτύπωση</button>
+              <button disabled={busy} onClick={async () => { try { await flush(); } catch {} setRp(true); }}>🖨 Επανεκτύπωση</button>
               <button disabled={busy || !(v.due > 0)} onClick={async () => { setBusy(true); try { await flush(); const r = await api("bill", { ticket_id: curRef.current }); say(`Λογαριασμός ${eur(r.total)} → εκτύπωση ✓`); } catch (e) { onErr(e); } setBusy(false); }}>🧾 Λογαριασμός</button>
             </div>
           )}
@@ -2594,7 +2594,7 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
                   <div className="rg-menu">
                     <button className="m-pay" disabled={busy || !total || !!block} onClick={go(async () => setPayFor({ service: null, label: "Κλείσιμο " + (tk ? tk.table_name : ""), table: true, mode: "all", sel: {} }))}>💳 Πληρωμή / Κλείσιμο{block ? <small>{block}</small> : <small>{eur(v.due || total)}</small>}</button>
                     <button className="m-bill" disabled={busy || !(v.due > 0)} onClick={go(async () => { setBusy(true); try { await flush(); const rr = await api("bill", { ticket_id: curRef.current }); say(`Λογαριασμός ${eur(rr.total)} → εκτύπωση ✓`); } catch (e) { onErr(e); } setBusy(false); })}>🧾 Λογαριασμός<small>εκτύπωση για τον πελάτη</small></button>
-                    <button className="m-rep" disabled={busy || !sent.length} onClick={go(async () => setRp(true))}>🖨 Επανεκτύπωση<small>κουζίνα / ΔΕΠΑ</small></button>
+                    <button className="m-rep" disabled={busy || (!sent.length && !(tk && tk.kind !== "table" && drafts.length))} onClick={go(async () => { try { await flush(); } catch {} setRp(true); })}>🖨 Επανεκτύπωση<small>κουζίνα / ΔΕΠΑ</small></button>
                     {can(user, "tables") && <button className="m-move" disabled={busy || (!sent.length && !drafts.length)} onClick={go(async () => { await flush(); setTt("move"); })}>⇄ Μεταφορά / Ένωση<small>σε άλλο τραπέζι</small></button>}
                     {(can(user, "cancel_sent") || can(user, "void_order")) && <button className="m-cx" disabled={busy || !sent.length} onClick={go(async () => { await flush(); setTt("cancel"); })}>✕ Ακυρώσεις<small>είδος / ΔΕΠΑ / τραπέζι</small></button>}
                   </div>
