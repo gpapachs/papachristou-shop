@@ -122,6 +122,7 @@ export default async function handler(req, res) {
       case "fire": await POS.fireHeld(CID(b.ticket_id), who); return res.json(await POS.ticketView(CID(b.ticket_id)));
       case "kds-done": return res.json(await KDS.kdsDone(b.id, b.idx, b.n));
       case "kds-close": return res.json(await KDS.kdsClose(b.id, b.op));
+      case "kds-print": return res.json(await KDS.kdsPrintHour(b, who));
       case "kds-pready": return res.json(await KDS.kdsPendReady(b.id, b.op));
       case "move": return res.json(await POS.moveTable(CID(b.ticket_id), Number(b.table_id), who, b.sel && typeof b.sel === "object" ? b.sel : null));
       case "cancel-round": await POS.cancelRound(CID(b.ticket_id), Number(b.round_id), b.reason, who); if (await POS.closeIfEmpty(CID(b.ticket_id), who)) return res.json({ closed: true }); return res.json(await POS.ticketView(CID(b.ticket_id)));
