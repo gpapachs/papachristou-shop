@@ -667,6 +667,8 @@ function FiscalCard({ d, load, api }) {
   const [is, setIs] = useState(d.issuer || {});
   const [pv, setPv] = useState(d.provider || {});
   const [footer, setFooter] = useState(d.pos.receipt_footer || "Ευχαριστούμε!");
+  const [omsgOn, setOmsgOn] = useState(!!d.pos.order_msg_on);
+  const [omsg, setOmsg] = useState(d.pos.order_msg || "");
   const [auto, setAuto] = useState(!!d.pos.depa_auto);
   const [rcAuto, setRcAuto] = useState(d.pos.receipt_autoprint !== false);
   const [hand, setHand] = useState(!!d.pos.hand_enabled);
@@ -682,7 +684,7 @@ function FiscalCard({ d, load, api }) {
     </label>
   );
   const save = async () => {
-    try { await api({ action: "save_pos", pos: { issuer: is, provider: pv, receipt_footer: footer, depa_auto: auto, receipt_autoprint: rcAuto, hand_enabled: hand } }); toast("Αποθηκεύτηκε"); await load(); show(); } catch (e) { toast(e.message, "bad"); }
+    try { await api({ action: "save_pos", pos: { issuer: is, provider: pv, receipt_footer: footer, order_msg_on: omsgOn, order_msg: omsg, depa_auto: auto, receipt_autoprint: rcAuto, hand_enabled: hand } }); toast("Αποθηκεύτηκε"); await load(); show(); } catch (e) { toast(e.message, "bad"); }
   };
   const test = async (kind) => { try { await api({ action: "fiscal_test", kind }); toast("Στάλθηκε δοκιμαστική εκτύπωση"); } catch (e) { toast(e.message, "bad"); } };
   return (
@@ -702,6 +704,8 @@ function FiscalCard({ d, load, api }) {
         {F("license", "Αρ. άδειας ΥΠΑΗΕΣ", { src: pv, set: setPv, ph: "ζητήστε τον από τη Wrapp" })}
         {F("url", "Ιστότοπος παρόχου", { src: pv, set: setPv })}
         <label style={{ display: "grid", gap: 3, fontSize: 12.5 }}>Υποσέλιδο απόδειξης<input className="adm-in" value={footer} onChange={(e) => setFooter(e.target.value)} /></label>
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, fontWeight: 700 }}><input type="checkbox" checked={omsgOn} onChange={(e) => setOmsgOn(e.target.checked)} /> Μήνυμα στο χαρτί παραγγελίας (πακέτο / delivery)</label>
+        <label style={{ display: "grid", gap: 3, fontSize: 12.5 }}>Κείμενο μηνύματος (κάθε γραμμή χωριστά · η 1η με μεγάλα γράμματα)<textarea className="adm-in" rows={5} value={omsg} onChange={(e) => setOmsg(e.target.value)} placeholder={"ΚΑΛΗ ΧΡΟΝΙΑ!\nΕυχαριστούμε που μας προτιμήσατε"} /></label>
       </div>
       <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13, marginTop: 10 }}>
         <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Αυτόματη εκτύπωση ΔΕΠΑ για τον πελάτη σε κάθε αποστολή γύρου τραπεζιού
