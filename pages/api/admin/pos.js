@@ -276,6 +276,10 @@ export default async function handler(req, res) {
         }
         return res.json({ ok: true, id });
       }
+      if (b.action === "deliv_fee_apply") {
+        const { applyDelivFee } = await import("../../../lib/pos");
+        return res.status(200).json(await applyDelivFee({ name: "Διαχειριστής", dev: "admin", role: "manager" }));
+      }
       if (b.action === "save_pos") {
         const cfg = await getOrderSettings();
         if (b.pos && b.pos.live === true && !(cfg.pos || {}).live) {
