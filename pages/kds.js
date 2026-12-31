@@ -16,8 +16,9 @@ function noteTime(...txts) {
   if (m) { h = +m[1]; mi = +m[2]; }
   else if ((m = t.match(/(?:στις|τις|για|ώρα|ωρα|at)\s*([01]?\d|2[0-3])(?!\d)/i))) { h = +m[1]; mi = 0; }
   else return null;
+  // ωράριο μαγαζιού: 1–10 χωρίς «πμ» σημαίνει απόγευμα/βράδυ (07:30 → 19:30, «στις 2» → 14:00)
   if (h >= 1 && h <= 11 && /μμ|μ\.μ|pm/i.test(t)) h += 12;
-  else if (h >= 1 && h <= 6 && !/πμ|π\.μ|am/i.test(t)) h += 12; // «στις 2» = 14:00 σε εστίαση
+  else if (h >= 1 && h <= 10 && !/πμ|π\.μ|am/i.test(t)) h += 12;
   return { min: (h < 6 ? h + 24 : h) * 60 + mi, label: String(h % 24).padStart(2, "0") + ":" + String(mi).padStart(2, "0") };
 }
 const minsSince = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
