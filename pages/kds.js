@@ -159,7 +159,9 @@ export default function KDS() {
   }, [open, posts]);
 
   // σύνολα από παραγγελίες σε αναμονή (πακέτο) + delivery σε εκκρεμότητα
-  const pendV = pend.filter((c) => chan === "all" || chan === c.chan || (chan === "table" && false));
+  const pendAll = pend.filter((c) => chan === "all" || chan === c.chan);
+  const pendV = pendAll.filter((c) => !c.ready);
+  const pendR = pendAll.filter((c) => c.ready).sort((a, b) => b.ready - a.ready);
   const psums = useMemo(() => {
     const m = new Map();
     for (const c of pendV) for (const l of c.items) {
@@ -170,7 +172,7 @@ export default function KDS() {
     return [...m.values()].sort((a, b) => a.ord - b.ord || (b.take + b.deliv) - (a.take + a.deliv));
   }, [pend, chan]);
   const eurK = (c) => (Number(c || 0) / 100).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
-  const pTot = { due: pendV.reduce((a, c) => a + (c.due || 0), 0), total: pendV.reduce((a, c) => a + (c.total || 0), 0), take: pendV.filter((c) => c.chan === "take").length, deliv: pendV.filter((c) => c.chan === "deliv").length, items: psums.reduce((a, x) => a + x.take + x.deliv, 0) };
+  const pTot = { due: pendAll.reduce((a, c) => a + (c.due || 0), 0), total: pendAll.reduce((a, c) => a + (c.total || 0), 0), take: pendV.filter((c) => c.chan === "take").length, deliv: pendV.filter((c) => c.chan === "deliv").length, items: psums.reduce((a, x) => a + x.take + x.deliv, 0) };
 
   const timed = pendV.map((c) => ({ c, t: noteTime(c.note, c.cust && c.cust.notes) })).sort((a, b) => (a.t ? a.t.min : 1e9) - (b.t ? b.t.min : 1e9) || Date.parse(a.c.opened_at) - Date.parse(b.c.opened_at));
   const byTime = (() => {
@@ -183,11 +185,16 @@ export default function KDS() {
       for (const l of x.c.items) {
         G.n += l.qty;
         const C = G.cats.get(l.cat) || { cat: l.cat, ord: l.cat_ord ?? 999, n: 0, items: new Map() };
-        C.n += l.qty; const key = l.name + (l.extras.length ? " + " + l.extras.join(", ") : ""); C.items.set(key, (C.items.get(key) || 0) + l.qty); G.cats.set(l.cat, C);
+        C.n += l.qty; const key = l.name + "|" + l.extras.join(", ");
+        const I = C.items.get(key) || { name: l.name, extras: l.extras, n: 0, who: [] }; I.n += l.qty; I.who.push(`${x.c.label}×${l.qty}`); C.items.set(key, I); G.cats.set(l.cat, C);
       }
     }
     return g;
   })();
+  function pReady(c, op) {
+    setPend((P) => P.map((x) => (x.id === c.id ? { ...x, ready: op === "reopen" ? null : Date.now() } : x)));
+    api("kds-pready", { id: c.id, op }).catch((e) => setErr(e.message));
+  }
   async function saveTime(c, v) {
     if (!/^\d{1,2}:\d{2}$/.test(v || "")) return;
     const note = (c.note ? c.note + " · " : "") + "ώρα " + v;
@@ -317,7 +324,12 @@ export default function KDS() {
               <div className="h"><b className="tm">{G.k === "—" ? "Χωρίς ώρα" : "🕒 " + G.k}</b><span>{G.orders.length} παρ.</span><span>{G.n} τεμ.</span><span className="mo">💶 {eurK(G.due)}</span></div>
               <div className="who">{G.orders.map((c) => (c.chan === "deliv" ? "🛵 " : "⏸ ") + c.label).join(" · ")}</div>
               {[...G.cats.values()].sort((a, b) => a.ord - b.ord).map((C) => (
-                <div key={C.cat} className="ct"><b>{C.n}</b> <span className="cn">{C.cat}</span><span className="its">{[...C.items.entries()].map(([k, n]) => `${n}× ${k}`).join(" · ")}</span></div>
+                <div key={C.cat} style={{ display: "contents" }}>
+                  <div className="k-srow k-pcat"><b className="q">{C.n}</b><div className="n">{C.cat}</div><span className="c">σύνολο κατηγορίας</span></div>
+                  {[...C.items.values()].sort((a, b) => b.n - a.n).map((I, j) => (
+                    <div key={j} className="k-srow"><b className="q">{I.n}</b><div className="n">{I.name}{I.extras.length > 0 && <small>+ {I.extras.join(", ")}</small>}<small className="tb">{I.who.join(" · ")}</small></div><span className="c">{C.cat}</span></div>
+                  ))}
+                </div>
               ))}
             </div>
           ))}
@@ -332,7 +344,7 @@ export default function KDS() {
             </div>
             </div>
           ))}
-          {pendV.length > 0 && (
+          {(pendV.length > 0 || pendR.length > 0) && (
             <div className="k-plist">
               {timed.map(({ c, t }) => (
                 <div key={c.id} className={"k-pord" + (c.chan === "deliv" ? " dl" : "")}>
@@ -345,7 +357,14 @@ export default function KDS() {
                   {c.cust && c.cust.phone && <div className="pp">📞 {c.cust.phone}{c.cust.name && c.label.indexOf(c.cust.name) < 0 ? " · " + c.cust.name : ""}{c.cust.pay ? " · " + c.cust.pay : ""}</div>}
                   <ul>{c.items.map((l, i) => <li key={i}><b>{l.qty}×</b> {l.name}{l.extras.length > 0 && <em> + {l.extras.join(", ")}</em>}{l.notes && <span className="in">✎ {l.notes}</span>}</li>)}</ul>
                   {(c.note || (c.cust && c.cust.notes)) && <div className="pn">💬 {[c.note, c.cust && c.cust.notes].filter(Boolean).join(" · ")}</div>}
-                  {t && <small className="pin">μπήκε {hhmm(c.opened_at)}</small>}
+                  <div className="pf">{t ? <small>μπήκε {hhmm(c.opened_at)}</small> : <span />}<button className="prd" onClick={() => pReady(c)}>✓ ΕΤΟΙΜΟ</button></div>
+                </div>
+              ))}
+              {pendR.map((c) => (
+                <div key={c.id} className={"k-pord rdy" + (c.chan === "deliv" ? " dl" : "")}>
+                  <div className="ph"><b>✓ {c.chan === "deliv" ? "🛵" : "⏸"} {c.label}</b><small>έτοιμο {hhmm(new Date(c.ready).toISOString())}</small></div>
+                  <div>{c.items.map((l) => `${l.qty}× ${l.name}`).join(" · ")}</div>
+                  <div className="pf"><span className="pm">{c.due > 0 ? "💶 " + eurK(c.due) : "Πληρωμένη"}</span><button className="pre" onClick={() => pReady(c, "reopen")}>↺ Επαναφορά</button></div>
                 </div>
               ))}
             </div>
@@ -427,6 +446,8 @@ function Shell({ children, big }) {
         .k-ptime .who{color:#a5b4d4;font-size:.88em}.k-ptime .ct{display:flex;gap:10px;align-items:baseline;border-top:1px solid #22304d;padding-top:5px}.k-ptime .ct b{font-size:1.3em;min-width:1.8em;text-align:center}.k-ptime .cn{font-weight:900;color:#8fb0ff;text-transform:uppercase;min-width:7em}.k-ptime .its{color:#e5edf9}
         .k-pord .pta{border:1px dashed #f59e0b;background:transparent;color:#fbbf24;border-radius:8px;padding:4px 10px;font-weight:800;cursor:pointer;font-size:.95em}
         .k-pord .pte{display:flex;gap:4px}.k-pord .pte input{background:#0b1222;color:#fff;border:1px solid #f59e0b;border-radius:8px;padding:4px 6px;font-size:1em}.k-pord .pte button{border:0;border-radius:8px;padding:4px 10px;font-weight:900;cursor:pointer;background:#f59e0b;color:#111}.k-pord .pte button+button{background:#334155;color:#fff}
+        .k-pord .pf{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px}.k-pord .prd{border:0;background:#16a34a;color:#fff;font-weight:900;border-radius:10px;padding:9px 16px;font-size:1.05em;cursor:pointer}
+        .k-pord.rdy{opacity:.55;border-left-color:#16a34a}.k-pord .pre{border:1px solid #475569;background:transparent;color:#cbd5e1;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer}
         .k-ptot{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}.k-ptot span{background:#1c2740;border:1px solid #2b3b5e;border-radius:999px;padding:8px 14px;font-weight:700}.k-ptot b{color:#fbbf24;font-size:1.15em}
         .k-plist{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}.k-pord{background:#141c2f;border:1px solid #2b3b5e;border-left:5px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:.95em;display:flex;flex-direction:column;gap:5px}.k-pord.dl{border-left-color:#38bdf8}
         .k-pord .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.k-pord .ph b{font-size:1.1em}.k-pord small{color:#a5b4d4}
