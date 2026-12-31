@@ -8,6 +8,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 const WARN = 10, LATE = 20; // λεπτά
 const CH = { table: ["🍽", "Τραπέζι"], take: ["🛍", "Πακέτο"], deliv: ["🛵", "Delivery"] };
 const chanOf = (e) => (e.chan === "table" ? "table" : e.customer && e.customer.type === "delivery" ? "deliv" : e.chan === "deliv" ? "deliv" : e.chan ? "take" : "table");
+// ώρα που γράφει ο χρήστης στα σχόλια (π.χ. «14:30», «14.30», «στις 2») → λεπτά της ημέρας (μετά τα μεσάνυχτα +24ω)
+function noteTime(...txts) {
+  const t = txts.filter(Boolean).join(" ");
+  let m = t.match(/(?:^|[^\d])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?!\d)/);
+  let h, mi;
+  if (m) { h = +m[1]; mi = +m[2]; }
+  else if ((m = t.match(/(?:στις|τις|για|ώρα|ωρα|at)\s*([01]?\d|2[0-3])(?!\d)/i))) { h = +m[1]; mi = 0; }
+  else return null;
+  if (h >= 1 && h <= 11 && /μμ|μ\.μ|pm/i.test(t)) h += 12;
+  else if (h >= 1 && h <= 6 && !/πμ|π\.μ|am/i.test(t)) h += 12; // «στις 2» = 14:00 σε εστίαση
+  return { min: (h < 6 ? h + 24 : h) * 60 + mi, label: String(h % 24).padStart(2, "0") + ":" + String(mi).padStart(2, "0") };
+}
 const minsSince = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
 const hhmm = (iso) => new Date(iso).toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Athens" });
 let DEV = "";
@@ -280,8 +292,15 @@ export default function KDS() {
           ))}
           {pendV.length > 0 && (
             <div className="k-plist">
-              {pendV.map((c) => (
-                <div key={c.id} className="k-pord"><b>{c.chan === "deliv" ? "🛵" : "⏸"} {c.label}</b> <small>{hhmm(c.opened_at)} · {minsSince(c.opened_at)}′</small><div>{c.items.map((l) => `${l.qty}× ${l.name}${l.extras.length ? " (" + l.extras.join(", ") + ")" : ""}`).join(" · ")}</div></div>
+              {pendV.map((c) => ({ c, t: noteTime(c.note, c.cust && c.cust.notes) })).sort((a, b) => (a.t ? a.t.min : 1e9) - (b.t ? b.t.min : 1e9) || Date.parse(a.c.opened_at) - Date.parse(b.c.opened_at)).map(({ c, t }) => (
+                <div key={c.id} className={"k-pord" + (c.chan === "deliv" ? " dl" : "")}>
+                  <div className="ph"><b>{c.chan === "deliv" ? "🛵" : "⏸"} {c.label}</b>{t ? <span className="pt">🕒 {t.label}</span> : <small>μπήκε {hhmm(c.opened_at)} · {minsSince(c.opened_at)}′</small>}</div>
+                  {c.cust && (c.cust.address || c.cust.area) && <div className="pa">📍 {[c.cust.address, c.cust.floor ? "όροφος " + c.cust.floor : "", c.cust.area].filter(Boolean).join(", ")}</div>}
+                  {c.cust && c.cust.phone && <div className="pp">📞 {c.cust.phone}{c.cust.name && c.label.indexOf(c.cust.name) < 0 ? " · " + c.cust.name : ""}{c.cust.pay ? " · " + c.cust.pay : ""}</div>}
+                  <ul>{c.items.map((l, i) => <li key={i}><b>{l.qty}×</b> {l.name}{l.extras.length > 0 && <em> + {l.extras.join(", ")}</em>}{l.notes && <span className="in">✎ {l.notes}</span>}</li>)}</ul>
+                  {(c.note || (c.cust && c.cust.notes)) && <div className="pn">💬 {[c.note, c.cust && c.cust.notes].filter(Boolean).join(" · ")}</div>}
+                  {t && <small className="pin">μπήκε {hhmm(c.opened_at)}</small>}
+                </div>
               ))}
             </div>
           )}
@@ -354,7 +373,12 @@ function Shell({ children, big }) {
         .k-srow .pc{min-width:2.6em;text-align:center;font-weight:900;font-size:1.25em;color:#fbbf24}
         .k-phead{background:transparent;border:0;padding:2px 14px;color:#8fa3c8}.k-phead .q,.k-phead .n,.k-phead .pc,.k-phead .c{font-size:.85em!important;font-weight:700!important;color:#8fa3c8!important}
         .k-ptot{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}.k-ptot span{background:#1c2740;border:1px solid #2b3b5e;border-radius:999px;padding:8px 14px;font-weight:700}.k-ptot b{color:#fbbf24;font-size:1.15em}
-        .k-plist{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}.k-pord{background:#10172a;border:1px dashed #2b3b5e;border-radius:12px;padding:8px 12px;font-size:.92em}.k-pord small{color:#a5b4d4}.k-pord div{margin-top:4px;color:#dbe4f5}
+        .k-plist{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}.k-pord{background:#141c2f;border:1px solid #2b3b5e;border-left:5px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:.95em;display:flex;flex-direction:column;gap:5px}.k-pord.dl{border-left-color:#38bdf8}
+        .k-pord .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.k-pord .ph b{font-size:1.1em}.k-pord small{color:#a5b4d4}
+        .k-pord .pt{background:#f59e0b;color:#111;font-weight:900;border-radius:8px;padding:3px 9px;font-size:1.05em;white-space:nowrap}
+        .k-pord .pa{color:#7dd3fc;font-weight:700}.k-pord .pp{color:#cbd5e1;font-size:.92em}
+        .k-pord ul{margin:2px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}.k-pord li{color:#e5edf9}.k-pord li em{color:#c4b5fd;font-style:normal;font-size:.9em}.k-pord li .in{display:block;color:#fca5a5;font-size:.88em;margin-left:1.6em}
+        .k-pord .pn{background:#3b2f0b;border:1px solid #a16207;color:#fde68a;border-radius:8px;padding:6px 9px;font-weight:700}.k-pord .pin{align-self:flex-end}
         .k-srow .q{min-width:2.2em;text-align:center;font-size:1.6em;font-weight:900}.k-srow .n{flex:1;font-weight:800;font-size:1.15em}.k-srow small{display:block;font-weight:600;font-size:.75em;color:#a5b4d4}.k-srow .c{color:#8fb0ff;font-weight:800;font-size:.85em}
         .k-re{border:1px solid #2a3a5e;background:#141f3a;color:#fff;border-radius:10px;padding:8px 12px;font-weight:800}
         .k-err{color:#fecaca;font-weight:700}.k-err.bar{background:#7f1d1d;padding:8px 14px}
