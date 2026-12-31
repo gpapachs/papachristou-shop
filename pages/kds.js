@@ -194,12 +194,19 @@ export default function KDS() {
     }
     return g;
   })();
-  async function printHour(G) {
-    const lines = [];
-    [...G.cats.values()].sort((a, b) => a.ord - b.ord).forEach((C) => [...C.items.values()].sort((a, b) => b.n - a.n).forEach((I) => lines.push({ name: I.name, qty: I.n, extras: I.extras, cat: C.cat, cat_ord: C.ord, notes: "👤 " + I.who.join(" · ") })));
-    const olist = G.orders.map((c) => `${c.chan === "deliv" ? "DELIVERY" : "ΑΝΑΜΟΝΗ"} ${c.label}${c.cust && c.cust.address ? " — " + c.cust.address : ""}${c.cust && c.cust.phone ? " — " + c.cust.phone : ""}${c.due > 0 ? " — " + eurK(c.due) : ""}`);
-    const note = `${G.orders.length} παραγγελίες · ${G.n} τεμάχια`;
-    try { const r = await api("kds-print", { label: G.k === "—" ? "Χωρίς ώρα" : G.k, lines, note, olist, due: G.due }); setErr(""); setPrinted(G.k); setTimeout(() => setPrinted(null), 3000); return r; } catch (e) { setErr(e.message); }
+  // εκτύπωση: ένα χαρτί ανά κατηγορία (ή μόνο μία κατηγορία)
+  async function printHour(G, only) {
+    const cats = [...G.cats.values()].sort((a, b) => a.ord - b.ord).filter((C) => !only || C.cat === only);
+    const base = G.k === "—" ? "Χωρίς ώρα" : G.k;
+    try {
+      for (const C of cats) {
+        const lines = [...C.items.values()].sort((a, b) => b.n - a.n).map((I) => ({ name: I.name, qty: I.n, extras: I.extras, cat: C.cat, cat_ord: C.ord, notes: "👤 " + I.who.join(" · ") }));
+        const ords = G.orders.filter((c) => c.items.some((l) => l.cat === C.cat));
+        const olist = ords.map((c) => `${c.chan === "deliv" ? "DELIVERY" : "ΑΝΑΜΟΝΗ"} ${c.label}${c.cust && c.cust.address ? " — " + c.cust.address : ""}`);
+        await api("kds-print", { label: base + " · " + C.cat, lines, note: `${C.cat}: ${C.n} τεμάχια · ${ords.length} παραγγελίες`, olist });
+      }
+      setErr(""); setPrinted(G.k + (only || "")); setTimeout(() => setPrinted(null), 3000);
+    } catch (e) { setErr(e.message); }
   }
   function pReady(c, op) {
     setPend((P) => P.map((x) => (x.id === c.id ? { ...x, ready: op === "reopen" ? null : Date.now() } : x)));
@@ -331,11 +338,11 @@ export default function KDS() {
           {!psums.length && <div className="k-empty">Καμία παραγγελία σε αναμονή ή delivery σε εκκρεμότητα 👌</div>}
           {pmode === "time" && byTime.map((G) => (
             <div key={G.k} className="k-ptime">
-              <div className="h"><b className="tm">{G.k === "—" ? "Χωρίς ώρα" : "🕒 " + G.k}</b><span>{G.orders.length} παρ.</span><span>{G.n} τεμ.</span><span className="mo">💶 {eurK(G.due)}</span><button className="k-pprint" onClick={() => printHour(G)}>{printed === G.k ? "✓ Στάλθηκε" : "🖨 Εκτύπωση"}</button></div>
+              <div className="h"><b className="tm">{G.k === "—" ? "Χωρίς ώρα" : "🕒 " + G.k}</b><span>{G.orders.length} παρ.</span><span>{G.n} τεμ.</span><span className="mo">💶 {eurK(G.due)}</span><button className="k-pprint" onClick={() => printHour(G)}>{printed === G.k ? "✓ Στάλθηκαν" : "🖨 Ανά κατηγορία"}</button></div>
               <div className="who">{G.orders.map((c) => (c.chan === "deliv" ? "🛵 " : "⏸ ") + c.label).join(" · ")}</div>
               {[...G.cats.values()].sort((a, b) => a.ord - b.ord).map((C) => (
                 <div key={C.cat} style={{ display: "contents" }}>
-                  <div className="k-srow k-pcat"><b className="q">{C.n}</b><div className="n">{C.cat}</div><span className="c">σύνολο κατηγορίας</span></div>
+                  <div className="k-srow k-pcat"><b className="q">{C.n}</b><div className="n">{C.cat}</div><button className="k-pprint sm" onClick={() => printHour(G, C.cat)}>{printed === G.k + C.cat ? "✓" : "🖨"}</button></div>
                   {[...C.items.values()].sort((a, b) => b.n - a.n).map((I, j) => (
                     <div key={j} className="k-srow"><b className="q">{I.n}</b><div className="n">{I.name}{I.extras.length > 0 && <small>+ {I.extras.join(", ")}</small>}<small className="tb">{I.who.join(" · ")}</small></div><span className="c">{C.cat}</span></div>
                   ))}
@@ -468,7 +475,7 @@ function Shell({ children, big }) {
         .k-pord.rdy{opacity:.55;border-left-color:#16a34a}.k-pord .pre{border:1px solid #475569;background:transparent;color:#cbd5e1;border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer}
         .k-pord .psum{display:flex;flex-direction:column;gap:3px;margin-top:2px}.k-pord .sl{display:flex;justify-content:space-between;gap:10px;color:#e5edf9}.k-pord .sl em{color:#c4b5fd;font-style:normal;font-size:.9em}.k-pord .sl .in{display:block;color:#fca5a5;font-size:.88em;margin-left:1.6em}.k-pord .sl .pr{white-space:nowrap;font-variant-numeric:tabular-nums;color:#cbd5e1}
         .k-pord .sl.fee{color:#7dd3fc;border-top:1px dashed #2b3b5e;padding-top:4px}.k-pord .sl.tot{border-top:2px solid #38bdf8;padding-top:5px;font-weight:900;font-size:1.15em}.k-pord .sl.tot .pr{color:#6ee7b7}
-        .k-pprint{margin-left:auto;border:0;background:#2563eb;color:#fff;font-weight:900;border-radius:10px;padding:8px 14px;cursor:pointer;font-size:.95em}
+        .k-pprint.sm{margin-left:auto;padding:6px 12px;font-size:1em}.k-pprint{margin-left:auto;border:0;background:#2563eb;color:#fff;font-weight:900;border-radius:10px;padding:8px 14px;cursor:pointer;font-size:.95em}
         .k-ptot{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}.k-ptot span{background:#1c2740;border:1px solid #2b3b5e;border-radius:999px;padding:8px 14px;font-weight:700}.k-ptot b{color:#fbbf24;font-size:1.15em}
         .k-plist{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}.k-pord{background:#141c2f;border:1px solid #2b3b5e;border-left:5px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:.95em;display:flex;flex-direction:column;gap:5px}.k-pord.dl{border-left-color:#38bdf8}
         .k-pord .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.k-pord .ph b{font-size:1.1em}.k-pord small{color:#a5b4d4}
