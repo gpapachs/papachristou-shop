@@ -167,7 +167,8 @@ export default function KDS() {
     }
     return [...m.values()].sort((a, b) => a.ord - b.ord || (b.take + b.deliv) - (a.take + a.deliv));
   }, [pend, chan]);
-  const pTot = { take: pendV.filter((c) => c.chan === "take").length, deliv: pendV.filter((c) => c.chan === "deliv").length, items: psums.reduce((a, x) => a + x.take + x.deliv, 0) };
+  const eurK = (c) => (Number(c || 0) / 100).toLocaleString("el-GR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+  const pTot = { due: pendV.reduce((a, c) => a + (c.due || 0), 0), total: pendV.reduce((a, c) => a + (c.total || 0), 0), take: pendV.filter((c) => c.chan === "take").length, deliv: pendV.filter((c) => c.chan === "deliv").length, items: psums.reduce((a, x) => a + x.take + x.deliv, 0) };
 
   if (auth === null) return <Shell big={big}><div className="k-center">Φόρτωση…</div></Shell>;
   if (!auth) return <Shell big={big}><Login onIn={() => setAuth(true)} /></Shell>;
@@ -281,6 +282,7 @@ export default function KDS() {
             <span>⏸ Σε αναμονή: <b>{pTot.take}</b></span>
             <span>🛵 Delivery σε εκκρεμότητα: <b>{pTot.deliv}</b></span>
             <span>Σύνολο τεμαχίων: <b>{pTot.items}</b></span>
+            <span className="k-pmoney">💶 Προς είσπραξη: <b>{eurK(pTot.due)}</b>{pTot.total !== pTot.due && <small> (σύνολο {eurK(pTot.total)}, έχουν πληρωθεί {eurK(pTot.total - pTot.due)})</small>}</span>
           </div>
           {!psums.length && <div className="k-empty">Καμία παραγγελία σε αναμονή ή delivery σε εκκρεμότητα 👌</div>}
           {psums.length > 0 && <div className="k-srow k-phead"><b className="q">Σύν.</b><div className="n">Είδος</div><span className="c">Κατηγορία</span></div>}
@@ -299,6 +301,7 @@ export default function KDS() {
               {pendV.map((c) => ({ c, t: noteTime(c.note, c.cust && c.cust.notes) })).sort((a, b) => (a.t ? a.t.min : 1e9) - (b.t ? b.t.min : 1e9) || Date.parse(a.c.opened_at) - Date.parse(b.c.opened_at)).map(({ c, t }) => (
                 <div key={c.id} className={"k-pord" + (c.chan === "deliv" ? " dl" : "")}>
                   <div className="ph"><b>{c.chan === "deliv" ? "🛵" : "⏸"} {c.label}</b>{t ? <span className="pt">🕒 {t.label}</span> : <small>μπήκε {hhmm(c.opened_at)} · {minsSince(c.opened_at)}′</small>}</div>
+                  <div className="pm">💶 {c.due > 0 ? <>Είσπραξη <b>{eurK(c.due)}</b>{c.due !== c.total && <small> / {eurK(c.total)}</small>}</> : <b className="paid">Πληρωμένη ({eurK(c.total)})</b>}</div>
                   {c.cust && (c.cust.address || c.cust.area) && <div className="pa">📍 {[c.cust.address, c.cust.floor ? "όροφος " + c.cust.floor : "", c.cust.area].filter(Boolean).join(", ")}</div>}
                   {c.cust && c.cust.phone && <div className="pp">📞 {c.cust.phone}{c.cust.name && c.label.indexOf(c.cust.name) < 0 ? " · " + c.cust.name : ""}{c.cust.pay ? " · " + c.cust.pay : ""}</div>}
                   <ul>{c.items.map((l, i) => <li key={i}><b>{l.qty}×</b> {l.name}{l.extras.length > 0 && <em> + {l.extras.join(", ")}</em>}{l.notes && <span className="in">✎ {l.notes}</span>}</li>)}</ul>
@@ -377,6 +380,8 @@ function Shell({ children, big }) {
         .k-srow .pc{min-width:2.6em;text-align:center;font-weight:900;font-size:1.25em;color:#fbbf24}
         .k-phead{background:transparent;border:0;padding:2px 14px;color:#8fa3c8}.k-phead .q,.k-phead .n,.k-phead .pc,.k-phead .c{font-size:.85em!important;font-weight:700!important;color:#8fa3c8!important}
         .k-pcat{background:#1e3a5f;border-color:#3b82f6;margin-top:8px}.k-pcat .n{font-size:1.25em!important;text-transform:uppercase;letter-spacing:.03em}.k-pcat .q,.k-pcat .pc{color:#fff!important}
+        .k-pmoney{background:#064e3b!important;border-color:#10b981!important}.k-pmoney b{color:#6ee7b7!important;font-size:1.3em!important}.k-pmoney small{color:#a7f3d0}
+        .k-pord .pm{font-size:1.05em;color:#d1fae5}.k-pord .pm b{color:#6ee7b7;font-size:1.15em}.k-pord .pm .paid{color:#94a3b8;font-size:1em}
         .k-ptot{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}.k-ptot span{background:#1c2740;border:1px solid #2b3b5e;border-radius:999px;padding:8px 14px;font-weight:700}.k-ptot b{color:#fbbf24;font-size:1.15em}
         .k-plist{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}.k-pord{background:#141c2f;border:1px solid #2b3b5e;border-left:5px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:.95em;display:flex;flex-direction:column;gap:5px}.k-pord.dl{border-left-color:#38bdf8}
         .k-pord .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.k-pord .ph b{font-size:1.1em}.k-pord small{color:#a5b4d4}
