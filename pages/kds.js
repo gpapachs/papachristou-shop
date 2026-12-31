@@ -11,7 +11,7 @@ const chanOf = (e) => (e.chan === "table" ? "table" : e.customer && e.customer.t
 // ώρα που γράφει ο χρήστης στα σχόλια (π.χ. «14:30», «14.30», «στις 2») → λεπτά της ημέρας (μετά τα μεσάνυχτα +24ω)
 function noteTime(...txts) {
   const t = txts.filter(Boolean).join(" ");
-  let m = t.match(/(?:^|[^\d])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?!\d)/);
+  let m = t.match(/(?:^|[^\d])([01]?\d|2[0-3])\s*[:.]\s*([0-5]\d)(?!\d|\s*(?:€|ευρ|eur))/i);
   let h, mi;
   if (m) { h = +m[1]; mi = +m[2]; }
   else if ((m = t.match(/(?:στις|τις|για|ώρα|ωρα|at)\s*([01]?\d|2[0-3])(?!\d)/i))) { h = +m[1]; mi = 0; }
@@ -263,10 +263,13 @@ export default function KDS() {
         <div className="k-sum">
           {!sums.length && <div className="k-empty">Τίποτα σε εκκρεμότητα 👌</div>}
           {sums.map((x, i) => (
-            <div key={i} className="k-srow">
+            <div key={i} style={{ display: "contents" }}>
+            {(i === 0 || sums[i - 1].cat !== x.cat) && <div className="k-srow k-pcat"><b className="q">{sums.filter((y) => y.cat === x.cat).reduce((a, y) => a + y.qty, 0)}</b><div className="n">{x.cat}</div><span className="c">σύνολο κατηγορίας</span></div>}
+            <div className="k-srow">
               <b className="q">{x.qty}</b>
               <div className="n">{x.name}{x.extras.length > 0 && <small>+ {x.extras.join(", ")}</small>}<small className="tb">{x.tables.join(" · ")}</small></div>
               <span className="c">{x.cat}</span>
+            </div>
             </div>
           ))}
         </div>
@@ -282,12 +285,15 @@ export default function KDS() {
           {!psums.length && <div className="k-empty">Καμία παραγγελία σε αναμονή ή delivery σε εκκρεμότητα 👌</div>}
           {psums.length > 0 && <div className="k-srow k-phead"><b className="q">Σύν.</b><div className="n">Είδος</div><span className="pc">⏸</span><span className="pc">🛵</span><span className="c">Κατηγορία</span></div>}
           {psums.map((x, i) => (
-            <div key={i} className="k-srow">
+            <div key={i} style={{ display: "contents" }}>
+            {(i === 0 || psums[i - 1].cat !== x.cat) && (() => { const g = psums.filter((y) => y.cat === x.cat); const tk = g.reduce((a, y) => a + y.take, 0), dl = g.reduce((a, y) => a + y.deliv, 0); return <div className="k-srow k-pcat"><b className="q">{tk + dl}</b><div className="n">{x.cat}</div><span className="pc">{tk || "–"}</span><span className="pc">{dl || "–"}</span><span className="c">σύνολο κατηγορίας</span></div>; })()}
+            <div className="k-srow">
               <b className="q">{x.take + x.deliv}</b>
               <div className="n">{x.name}{x.extras.length > 0 && <small>+ {x.extras.join(", ")}</small>}<small className="tb">{x.who.join(" · ")}{x.sent > 0 ? ` · στην κουζίνα: ${x.sent}` : ""}</small></div>
               <span className="pc">{x.take || "–"}</span>
               <span className="pc">{x.deliv || "–"}</span>
               <span className="c">{x.cat}</span>
+            </div>
             </div>
           ))}
           {pendV.length > 0 && (
@@ -372,6 +378,7 @@ function Shell({ children, big }) {
         .k-srow.cx{border-color:#ef4444}
         .k-srow .pc{min-width:2.6em;text-align:center;font-weight:900;font-size:1.25em;color:#fbbf24}
         .k-phead{background:transparent;border:0;padding:2px 14px;color:#8fa3c8}.k-phead .q,.k-phead .n,.k-phead .pc,.k-phead .c{font-size:.85em!important;font-weight:700!important;color:#8fa3c8!important}
+        .k-pcat{background:#1e3a5f;border-color:#3b82f6;margin-top:8px}.k-pcat .n{font-size:1.25em!important;text-transform:uppercase;letter-spacing:.03em}.k-pcat .q,.k-pcat .pc{color:#fff!important}
         .k-ptot{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:6px}.k-ptot span{background:#1c2740;border:1px solid #2b3b5e;border-radius:999px;padding:8px 14px;font-weight:700}.k-ptot b{color:#fbbf24;font-size:1.15em}
         .k-plist{margin-top:14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px}.k-pord{background:#141c2f;border:1px solid #2b3b5e;border-left:5px solid #f59e0b;border-radius:12px;padding:10px 12px;font-size:.95em;display:flex;flex-direction:column;gap:5px}.k-pord.dl{border-left-color:#38bdf8}
         .k-pord .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}.k-pord .ph b{font-size:1.1em}.k-pord small{color:#a5b4d4}
