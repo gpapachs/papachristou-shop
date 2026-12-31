@@ -179,7 +179,8 @@ export default function KDS() {
   const byTime = (() => {
     const g = [];
     for (const x of timed) {
-      const k = x.t ? x.t.label : "—";
+      const hh = x.t ? Math.floor(x.t.min / 60) % 24 : null;
+      const k = x.t ? String(hh).padStart(2, "0") + ":00 – " + String((hh + 1) % 24).padStart(2, "0") + ":00" : "—";
       let G = g.find((y) => y.k === k);
       if (!G) g.push((G = { k, orders: [], due: 0, n: 0, cats: new Map() }));
       G.orders.push(x.c); G.due += x.c.due || 0;
