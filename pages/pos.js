@@ -2675,10 +2675,10 @@ function Register({ user, ui, setUi, ext, setExt, onPhone, say, onErr, onOut }) 
           </div>
         </div>
       )}
-      {rp && cur && (
+      {rp && (rp !== true || cur) && (
         <div className="pos-kpw" onClick={() => setRp(false)}>
           <div className="rg-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="mh">🖨 Επανεκτύπωση · {tk ? tk.table_name : ""}</div>
+            <div className="mh">🖨 Επανεκτύπωση · {rp === true ? (tk ? tk.table_name : "") : ((f && f.open.find((x) => x.id === rp)) || {}).table_name || ""}</div>
             <ReprintChooser deliv={rp !== true || (tk && tk.kind !== "table")} ticketId={rp === true ? cur : rp} onDone={() => setRp(false)} say={say} onErr={onErr} />
             <button className="pos-btn x-cancel" onClick={() => setRp(false)}>Άκυρο</button>
           </div>
