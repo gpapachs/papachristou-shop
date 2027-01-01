@@ -15,6 +15,7 @@ import OrdersHistory from "../components/admin/OrdersHistory";
 import Sales from "../components/admin/Sales";
 import StatsHub from "../components/admin/StatsHub";
 import Forecast from "../components/admin/Forecast";
+import TableStats from "../components/admin/TableStats";
 import Receipts from "../components/admin/Receipts";
 import ProductCard from "../components/admin/ProductCard";
 import { Icon, Switch, Toasts, toast } from "../components/admin/ui";
@@ -95,6 +96,7 @@ const TABS = [
   ["log", "Ημερολόγιο κινήσεων", "receipt", "Ποιος έκανε τι στο POS: ακυρώσεις, εκπτώσεις/αλλαγές τιμής, μεταφορές, «τελείωσε», παραδόσεις ταμείου.", "pos"],
   ["hub", "Συνολικά στατιστικά (POS + Site)", "stats", "Τζίρος, κανάλια, πληρωμές, ώρες, σερβιτόροι και είδη — ταμείο, κινητά και online μαζί.", "rep"],
   ["fc", "Πρόβλεψη παραγωγής", "stats", "Πόσα θα πουλήσουμε αύριο: είδη, κιλά σούβλας, ώρες αιχμής — από ιστορικό, τάση, καιρό και αργίες.", "rep"],
+  ["tbl", "Στατιστικά τραπεζιών", "stats", "Πληρότητα ανά ημέρα και ώρα, διάρκεια παραμονής, άτομα ανά τραπέζι, χρόνος αλλαγής.", "rep"],
   ["stats", "Στατιστικά", "stats", "Πωλήσεις, κανάλια & προϊόντα", "rep"],
   ["receipts", "Αποδείξεις", "receipt", "Αποδείξεις λιανικής των online παραγγελιών", "rep"],
   ["apps", "Εφαρμογές", "apps", "Εφαρμογή στο κινητό, ειδοποιήσεις και οι υπόλοιπες εφαρμογές του καταστήματος.", "sys"],
@@ -119,15 +121,16 @@ const POS_SIDE = [
   ["log", "Ημερολόγιο κινήσεων", "clock", "Ποιος έκανε τι και πότε.", "staff"],
   ["hub", "Στατιστικά", "stats", "Τζίρος, κανάλια, πληρωμές, σερβιτόροι, είδη.", "rep"],
   ["fc", "Πρόβλεψη παραγωγής", "stats", "Είδη, κιλά και ώρες αιχμής για αύριο.", "rep"],
+  ["tbl", "Στατιστικά τραπεζιών", "stats", "Πληρότητα, διάρκεια, άτομα, χρόνος αλλαγής.", "rep"],
   ["receipts", "Αποδείξεις", "receipt", "Αποδείξεις λιανικής.", "rep"],
 ];
 const POS_SECTIONS = [["today", "📍 Σήμερα"], ["pos", "🍽 Ρυθμίσεις POS"], ["cat", "📋 Κατάλογος"], ["staff", "👥 Προσωπικό"], ["rep", "📊 Αναφορές"]];
 const POS_MBAR = ["phome", "day", "pos:floor", "menu"];
 const POS_QUICK = [["day", "💶", "Ταμείο ημέρας", "#16a34a"], ["pos:floor", "🗺", "Πλάνο τραπεζιών", "#0f766e"], ["menu", "📋", "Μενού & τιμές", "#ea580c"], ["pos:printers", "🖨", "Εκτυπωτές", "#475569"], ["users", "👥", "Χρήστες", "#7c3aed"], ["hub", "📈", "Στατιστικά", "#2563eb"], ["pos:features", "🎛", "Λειτουργίες", "#be185d"], ["pos:general", "⚙️", "Live / δοκιμές", "#b45309"]];
 // stats.psitopoleiopapachristou.gr: μόνο στατιστικά (διαχειριστές)
-const STATS_TABS = ["hub", "fc", "day", "stats", "receipts"];
+const STATS_TABS = ["hub", "fc", "tbl", "day", "stats", "receipts"];
 // σύντομοι τίτλοι για την κάτω μπάρα του κινητού
-const SHORT = { fc: "Πρόβλεψη", phome: "Αρχική", "pos:floor": "Πλάνο", "pos:printers": "Εκτυπωτές", "pos:ticket": "Δελτίο", "pos:docs": "Παραστατικά", "pos:general": "Γενικά", "pos:features": "Λειτουργίες", "pos:extras": "Έξτρα", "pos:items": "Είδη POS", home: "Αρχική", orders: "Παραγγελίες", customers: "Πελάτες", menu: "Μενού", res: "Κρατήσεις", site: "Site", day: "Ταμείο", hub: "Σύνολο", stats: "Site στατ.", receipts: "Αποδείξεις", log: "Κινήσεις", pos: "POS", users: "Χρήστες", backup: "Backup", apps: "Εφαρμογές" };
+const SHORT = { fc: "Πρόβλεψη", tbl: "Τραπέζια", phome: "Αρχική", "pos:floor": "Πλάνο", "pos:printers": "Εκτυπωτές", "pos:ticket": "Δελτίο", "pos:docs": "Παραστατικά", "pos:general": "Γενικά", "pos:features": "Λειτουργίες", "pos:extras": "Έξτρα", "pos:items": "Είδη POS", home: "Αρχική", orders: "Παραγγελίες", customers: "Πελάτες", menu: "Μενού", res: "Κρατήσεις", site: "Site", day: "Ταμείο", hub: "Σύνολο", stats: "Site στατ.", receipts: "Αποδείξεις", log: "Κινήσεις", pos: "POS", users: "Χρήστες", backup: "Backup", apps: "Εφαρμογές" };
 const SECTIONS = [["today", "📍 Σήμερα"], ["shop", "🏪 Κατάστημα"], ["pos", "🍽 POS & προσωπικό"], ["rep", "📊 Αναφορές"], ["sys", "⚙️ Σύστημα"]];
 // κάτω μπάρα κινητού: τα βασικά + «Όλα»
 const MBAR = ["home", "orders", "day", "menu"];
@@ -652,6 +655,7 @@ export default function Admin() {
         {tab === "stats" && <Sales />}
         {tab === "hub" && <StatsHub />}
         {tab === "fc" && <Forecast />}
+        {tab === "tbl" && <TableStats />}
         {tab === "receipts" && <Receipts />}
         {tab === "day" && <DayReport call={dayCall} />}
         {tab === "backup" && <Backups />}
