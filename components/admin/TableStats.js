@@ -152,10 +152,10 @@ export default function TableStats() {
       <div className="ts-grid2">
         <div className="ts-card">
           <h4>Ανά ημέρα της εβδομάδας</h4>
-          <table className="ts-t">
-            <thead><tr><th>Ημέρα</th><th>Τραπέζια</th><th>Άτομα</th><th>Διάρκεια</th><th>Τζίρος τραπεζιών</th></tr></thead>
+          <div className="ts-scroll"><table className="ts-t">
+            <thead><tr><th>Ημέρα</th><th>Τραπέζια</th><th>Άτομα</th><th>Διάρκεια</th><th>Τζίρος</th></tr></thead>
             <tbody>{st.byWd.map((r) => <tr key={r.wd}><td>{r.wd} <small>({r.days})</small></td><td>{num(r.n, 0)}</td><td>{num(r.cov)}</td><td>{r.medDur != null ? r.medDur + "′" : "–"}</td><td>{eur(r.amt)}</td></tr>)}</tbody>
-          </table>
+          </table></div>
           <p className="ts-hint">Μέσοι όροι ανά ημέρα· σε παρένθεση πόσες ημέρες μετρήθηκαν.</p>
         </div>
         <div className="ts-card">
